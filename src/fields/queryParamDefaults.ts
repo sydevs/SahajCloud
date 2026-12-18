@@ -15,12 +15,12 @@ const param = ({ req }: Args, name: string): string | undefined => {
  * A field's `defaultValue`: the positive id, fitting the id column, that the admin create link
  * carries under the field's own name (`?parent=12`).
  *
- * ⚠ **A field opts in by calling this or `optionFromLink`, so a crafted link sets only what a
+ * ⚠ **A field opts in by calling this or `defaultFromQueryParam`, so a crafted link sets only what a
  * collection chose to allow.** It only seeds the form. Access and `filterOptions` judge the value
  * on save, but not for a field hidden by its `admin.condition` (`Regions.parent`), so seed a
  * conditional field only while its condition holds.
  */
-export const idFromLink =
+export const idFromQueryParam =
   (name: string) =>
   (args: Args): number | undefined => {
     const raw = param(args, name)
@@ -30,7 +30,7 @@ export const idFromLink =
   }
 
 /** A field's `defaultValue`: the one of its `options` the link names (`?level=venue`), else `fallback`. */
-export const optionFromLink =
+export const defaultFromQueryParam =
   (name: string, options: ReadonlyArray<{ value: string }>, fallback: string) =>
   (args: Args): string =>
     options.find((option) => option.value === param(args, name))?.value ?? fallback

@@ -4,7 +4,7 @@ import { formatAdminURL } from 'payload/shared'
 
 /**
  * A collection's admin create page, with `params` in the query. Payload seeds
- * no field from a query, so a field reads its own with `idFromLink` or `optionFromLink`.
+ * no field from a query, so a field reads its own with `idFromQueryParam` or `defaultFromQueryParam`.
  *
  * ⚠ Not beside `adminDocPath`: `adminUrl.ts` reaches `serverEnv` through
  * `getServerUrl`, and every caller of this one is a client component

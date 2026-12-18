@@ -101,7 +101,7 @@ It supplies no `validate`, which would replace Payload's own `text` validator
 
 ## Create-link prefill
 
-`idFromLink` and `optionFromLink` (`src/fields/linkDefaults.ts`) are a field's `defaultValue`, filled from the
+`idFromQueryParam` and `defaultFromQueryParam` (`src/fields/queryParamDefaults.ts`) are a field's `defaultValue`, filled from the
 admin create link (`regions/create?parent=12&level=venue`). The param is the field's own name, and a field
 opts in by calling one, so a link fills only what a collection chose to allow. `adminCreatePath` builds the
 link, and `NewChildDocumentButton` links to it.

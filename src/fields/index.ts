@@ -37,7 +37,7 @@ export { addressFields } from './addressFields'
 
 export { legacyMigrationFields } from './legacyFields'
 
-export { idFromLink, optionFromLink } from './linkDefaults'
+export { defaultFromQueryParam, idFromQueryParam } from './queryParamDefaults'
 
 export { hideUntilCreated } from './hideUntilCreated'
 

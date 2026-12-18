@@ -2,7 +2,7 @@ import type { RelationshipField, RelationshipFieldValidation } from 'payload'
 
 import { relationship } from 'payload/shared'
 
-import { idFromLink } from '@/fields/linkDefaults'
+import { idFromQueryParam } from '@/fields/queryParamDefaults'
 import { relationId, relationUnchanged } from '@/lib/utilities/relationId'
 
 import { homePageId, PAGE_ANCESTOR_LIMIT, pageAncestry } from './webPath'
@@ -91,7 +91,7 @@ export const pageParentField: RelationshipField = {
   maxDepth: 0,
   filterOptions: parentFilterOptions,
   validate: validateParent,
-  defaultValue: idFromLink('parent'),
+  defaultValue: idFromQueryParam('parent'),
   admin: {
     position: 'sidebar',
     description: 'The page this one sits under. Its address becomes the start of this one’s.',

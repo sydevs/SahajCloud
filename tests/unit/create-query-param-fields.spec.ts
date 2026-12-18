@@ -23,7 +23,7 @@ const read = (field: Seeded, search: string) =>
 
 const pageParent = pageParentField as unknown as Seeded
 
-describe('fields that read their create link', () => {
+describe('fields that read their create-page query parameters', () => {
   const level = fieldOf(Regions.fields, 'level')
   const regionParent = fieldOf(Regions.fields, 'parent')
 

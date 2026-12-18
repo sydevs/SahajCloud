@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { idFromLink, optionFromLink } from '@/fields/linkDefaults'
+import { defaultFromQueryParam, idFromQueryParam } from '@/fields/queryParamDefaults'
 
 type Api = 'GraphQL' | 'local' | 'REST'
 const req = (query: Record<string, unknown>, payloadAPI: Api = 'local') => ({
   req: { payloadAPI, query },
 })
 
-describe('idFromLink', () => {
-  const parent = idFromLink('parent')
+describe('idFromQueryParam', () => {
+  const parent = idFromQueryParam('parent')
 
   it('reads the id from the param named for the field', () => {
     expect(parent(req({ parent: '1002002' }))).toBe(1002002)
@@ -41,8 +41,12 @@ describe('idFromLink', () => {
   })
 })
 
-describe('optionFromLink', () => {
-  const level = optionFromLink('level', [{ value: 'country' }, { value: 'venue' }], 'country')
+describe('defaultFromQueryParam', () => {
+  const level = defaultFromQueryParam(
+    'level',
+    [{ value: 'country' }, { value: 'venue' }],
+    'country',
+  )
 
   it('reads a listed option', () => {
     expect(level(req({ level: 'venue' }))).toBe('venue')
