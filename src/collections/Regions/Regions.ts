@@ -4,7 +4,14 @@ import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
 import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
-import { hideUntilCreated, legacyMigrationFields, publicUrlFields, slugField } from '@/fields'
+import {
+  defaultFromQueryParam,
+  hideUntilCreated,
+  idFromQueryParam,
+  legacyMigrationFields,
+  publicUrlFields,
+  slugField,
+} from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
@@ -117,13 +124,6 @@ export const Regions: CollectionConfig = {
   },
   fields: [
     {
-      // Renders nothing. It seeds level and parent from the URL when the
-      // Atlas sidebar's "add child region" (+) links open the create form.
-      name: 'createPrefill',
-      type: 'ui',
-      admin: { components: { Field: '@/components/admin/RegionCreatePrefill' } },
-    },
-    {
       type: 'tabs',
       tabs: [
         {
@@ -137,7 +137,7 @@ export const Regions: CollectionConfig = {
                   type: 'select',
                   label: 'Type',
                   required: true,
-                  defaultValue: 'country',
+                  defaultValue: defaultFromQueryParam('level', REGION_LEVEL_OPTIONS, 'country'),
                   options: [...REGION_LEVEL_OPTIONS],
                   admin: {
                     components: { Field: '@/components/admin/ToggleGroupField' },
@@ -164,6 +164,13 @@ export const Regions: CollectionConfig = {
                   relationTo: 'regions',
                   maxDepth: 1,
                   hooks: { beforeValidate: [requireParent] },
+                  // A parent beside a level that takes none sits hidden in the form, and `requireParent` lets it save.
+                  defaultValue: (args) =>
+                    levelTakesParent(
+                      defaultFromQueryParam('level', REGION_LEVEL_OPTIONS, 'country')(args),
+                    )
+                      ? idFromQueryParam('parent')(args)
+                      : undefined,
                   filterOptions: async (args) => {
                     // Exactly one level up, except City (Country or Region).
                     // See ALLOWED_PARENT_LEVELS. A Country, or an unset
@@ -372,7 +379,7 @@ export const Regions: CollectionConfig = {
                 custom: {
                   collectionSlug: 'regions',
                   label: 'New Venue',
-                  params: { childLevel: 'venue' },
+                  params: { level: 'venue' },
                 } satisfies NewChildDocument,
                 components: { Field: '@/components/admin/NewChildDocumentButton' },
               },
