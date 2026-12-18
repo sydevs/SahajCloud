@@ -846,6 +846,20 @@ describe('a track with no search listings', () => {
     expect(JSON.stringify(banner)).not.toMatch(/search/i)
   })
 
+  it('reads a stored iframe record as unlisted, whatever search results it holds', () => {
+    const { model } = installForRecord({
+      nominatedPages: null,
+      site: { ...SITE, track: 'iframe' },
+      embedMetadata,
+      owned: false,
+      region: ONTARIO,
+      language: 'en',
+      pages: atPage(failing),
+    })
+    expect(model.situation).toBe('live-unlisted')
+    expect(model.failures).toEqual([])
+  })
+
   it('reports a clean check, not search problems', () => {
     const banner = checkOutcome({
       path: '/free-classes',

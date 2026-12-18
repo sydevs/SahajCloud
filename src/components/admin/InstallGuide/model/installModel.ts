@@ -137,10 +137,10 @@ export function buildInstallModel(args: {
   track: Track | null
   /** True while the tab is running verification or the checks. */
   busy?: boolean
-  /** Whether to list "Your map pages". Off for a surface with no room for the card. */
-  listMapPages?: boolean
 }): InstallModel {
   const { embedMetadata, site, track, busy = false } = args
+  // The chosen track, else the stored one: a surface with no tab open has only the record.
+  const searchListings = hasSearchListings(track?.id ?? site?.track)
   // One store, one lookup: the atlas address's record is whichever `site.page` names (#1396).
   const verification = setupPageRecord({ site, canonical: { pages: args.pages } })
   const atlasUrl = site?.page ?? null
@@ -148,18 +148,17 @@ export function buildInstallModel(args: {
   const reported = reportedMountsFor(embedMetadata, { domain: site?.domain, page: atlasUrl })
   const candidate = reported[0] ?? null
   // A track with no search listings ignores any results stored from an earlier track.
-  const results = hasSearchListings(track?.id) ? (verification?.seo?.results ?? []) : []
+  const results = searchListings ? (verification?.seo?.results ?? []) : []
   const failures = results.filter((result) => result.status === 'fail')
-  const mapPages =
-    args.listMapPages && hasSearchListings(track?.id)
-      ? mapPageRows({
-          site,
-          language: args.language,
-          embedMetadata,
-          nominatedPages: args.nominatedPages,
-          canonical: { pages: args.pages },
-        })
-      : []
+  const mapPages = searchListings
+    ? mapPageRows({
+        site,
+        language: args.language,
+        embedMetadata,
+        nominatedPages: args.nominatedPages,
+        canonical: { pages: args.pages },
+      })
+    : []
   const pages = mapPagesVerdict(mapPages)
 
   const stepStatus: Partial<Record<StepId, StepStatus>> = {}
@@ -242,7 +241,7 @@ export function buildInstallModel(args: {
           ? refused
             ? 'failed'
             : 'seen'
-          : liveSituation(problems, hasSearchListings(track?.id))
+          : liveSituation(problems, searchListings)
 
   return {
     situation,
@@ -765,7 +764,6 @@ export function installForRecord(args: RecordArgs): {
     pages,
     language: args.language,
     track: null,
-    listMapPages: hasSearchListings(site?.track),
   })
   return {
     model,

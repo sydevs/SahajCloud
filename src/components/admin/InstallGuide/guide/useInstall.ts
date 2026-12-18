@@ -157,19 +157,8 @@ export function useInstall(props: InstallGuideProps) {
         language,
         track: activeTrack,
         busy,
-        listMapPages: hasPage,
       }),
-    [
-      type,
-      embedMetadata,
-      nominatedPages,
-      site,
-      mapPageRecords,
-      language,
-      activeTrack,
-      busy,
-      hasPage,
-    ],
+    [type, embedMetadata, nominatedPages, site, mapPageRecords, language, activeTrack, busy],
   )
 
   const milestones = buildMilestones({
