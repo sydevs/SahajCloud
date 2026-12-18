@@ -244,7 +244,7 @@ describe('ResponsibilityEmail', () => {
         ),
       )
 
-    const waiting = await html(['waiting'])
+    const waiting = await html(['unopened'])
     expect(waiting).toContain('Lyon app')
     expect(waiting).toContain(guideUrl)
     expect(waiting).not.toContain('Map page')

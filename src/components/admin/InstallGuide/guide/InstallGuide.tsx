@@ -74,9 +74,7 @@ export function InstallGuide(props: InstallGuideProps): React.ReactElement {
       {ready && working && activeTrack?.more ? (
         <FollowOnSection install={install} more={activeTrack.more} number={next()} />
       ) : null}
-      {ready ? (
-        <MakeItYours appearance={appearance} editUrl={editUrl} number={next()} />
-      ) : null}
+      {ready ? <MakeItYours appearance={appearance} editUrl={editUrl} number={next()} /> : null}
       {/* Last, and unnumbered: a problem to fix rather than a step in the install. */}
       {model.problems.includes('room') ? <SizingSection /> : null}
     </InstallLayout>

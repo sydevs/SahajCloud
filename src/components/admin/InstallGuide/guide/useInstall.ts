@@ -28,11 +28,7 @@ import { type BannerContent, checkOutcome, SITUATIONS } from '../model/banners'
 import { alreadyVerified, buildInstallModel } from '../model/installModel'
 import { buildMilestones, type RegionStanding } from '../model/milestones'
 import { tracksFor } from '../steps/steps'
-import {
-  SURFACE_WORDING,
-  TRACK_META,
-  TRACKS_BY_PLATFORM,
-} from '../steps/trackMeta'
+import { SURFACE_WORDING, TRACK_META, TRACKS_BY_PLATFORM } from '../steps/trackMeta'
 
 const POLL_MS = 10_000
 

@@ -406,7 +406,6 @@ describe('stepForCheck', () => {
   it('sends a missing sitemap entry to the router code, whose _SiteMap it is', () => {
     expect(stepForCheck(track, 'sitemap')).toBe('paste-routers')
   })
-
 })
 
 /**
@@ -494,8 +493,7 @@ describe('hostHints', () => {
 })
 
 describe('readAtlasAddress', () => {
-  const read = (input: string, wix = false) =>
-    readAtlasAddress(input, wix ? 'wix' : undefined)
+  const read = (input: string, wix = false) => readAtlasAddress(input, wix ? 'wix' : undefined)
 
   it('takes the path out of a whole address, which is what a volunteer copies', () => {
     expect(read('https://www.sahajayoga.org.uk/classes')).toEqual({

@@ -1,10 +1,10 @@
 import type { Notice, TrackId } from '../steps/trackMeta'
 
-import { PLATFORM_LABELS } from '../steps/trackMeta'
-
 import { isValidWixPrefix } from '@/lib/atlas/wixPrefix'
 import type { Platform } from '@/lib/clients/site'
 import { siteHosts, TRACKS } from '@/lib/clients/site'
+
+import { PLATFORM_LABELS } from '../steps/trackMeta'
 
 /** The platforms whose atlas address is one lowercase word after the domain. */
 const ONE_LEVEL_PLATFORMS: Platform[] = ['wix', 'squarespace']
@@ -135,7 +135,8 @@ export function readAtlasAddress(input: string, trackId?: TrackId): AtlasAddress
   // prefix is exactly that, and a Squarespace URL slug takes no slash and no
   // capital, so any other address could never be the page the steps build.
   const platform = trackId ? TRACKS[trackId].platform : undefined
-  const oneLevel = platform && ONE_LEVEL_PLATFORMS.includes(platform) ? PLATFORM_LABELS[platform] : null
+  const oneLevel =
+    platform && ONE_LEVEL_PLATFORMS.includes(platform) ? PLATFORM_LABELS[platform] : null
   if (oneLevel) {
     if (segments.length !== 1) {
       return fail(`On ${oneLevel}, use one word after your domain, like /classes.`, url)

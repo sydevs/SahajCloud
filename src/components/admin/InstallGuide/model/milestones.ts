@@ -190,7 +190,11 @@ function appMilestones(model: InstallModel): Milestone[] {
       candidate ? (situation === 'quiet' ? 'quiet' : 'done') : 'todo',
       lastSeen ? `Last opened ${lastSeen}` : undefined,
     ),
-    milestone('channel', 'Share and downloads connected', candidate?.record.channel ? 'done' : 'todo'),
+    milestone(
+      'channel',
+      'Share and downloads connected',
+      candidate?.record.channel ? 'done' : 'todo',
+    ),
   ]
 }
 

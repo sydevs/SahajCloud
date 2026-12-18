@@ -30,9 +30,7 @@ export function PlatformSection({ install, number }: { install: Install; number:
         <>
           {question}{' '}
           {install.saveState === 'idle' ? null : (
-            <span
-              className={install.saveState === 'error' ? styles.saveError : styles.saveState}
-            >
+            <span className={install.saveState === 'error' ? styles.saveError : styles.saveState}>
               {install.saveState === 'saving'
                 ? 'Saving…'
                 : install.saveState === 'saved'
