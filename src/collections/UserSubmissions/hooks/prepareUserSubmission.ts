@@ -42,11 +42,15 @@ export const prepareUserSubmission: CollectionBeforeValidateHook = async ({
   // Checked, not cast: this hook runs before Payload validates the select's
   // options, so an unrecognised string spreads `undefined` from
   // `TYPE_SUBMISSION_KEYS[type]` and 500s where the caller should have had a
-  // 400 naming the field.
-  const raw = typeof data.type === 'string' ? data.type : 'contact'
-  if (!SUBMISSION_TYPES.includes(raw as UserSubmission['type'])) {
+  // 400 naming the field. An omitted `type` has taken its default by now.
+  const raw: unknown = data.type
+  if (typeof raw !== 'string' || !SUBMISSION_TYPES.includes(raw as UserSubmission['type'])) {
+    // A non-string is named by its kind, never echoed back.
+    const got = Array.isArray(raw) ? 'array' : raw === null ? 'null' : typeof raw
     throw new APIError(
-      `\`${raw}\` is not a submission type.`,
+      typeof raw === 'string'
+        ? `\`${raw}\` is not a submission type.`
+        : `\`type\` must be a string, got ${got}.`,
       400,
       { code: 'submission_data_invalid' },
       true,
