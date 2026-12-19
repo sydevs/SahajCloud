@@ -8,8 +8,13 @@ import { testData } from '../utils/testData'
 
 // The view module also holds the components it renders, and Payload's UI
 // package imports stylesheets the unit lane cannot load. Only
-// `dashboardChoiceFor` runs here, and it reads none of them.
-vi.mock('@payloadcms/ui', () => ({}))
+// `dashboardChoiceFor` runs here, and it reads none of them — bar the icons
+// the registrations list builds at module scope.
+vi.mock('@payloadcms/ui', () => ({
+  CalendarIcon: () => null,
+  CheckIcon: () => null,
+  XIcon: () => null,
+}))
 vi.mock('@payloadcms/ui/rsc', () => ({}))
 
 const choiceFor = (overrides: Parameters<typeof testData.dummyUser>[1]) =>

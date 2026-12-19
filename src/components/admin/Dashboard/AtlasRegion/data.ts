@@ -4,11 +4,18 @@ import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/r
 import { loadRegionOverview, type RegionOverviewRow } from '@/lib/atlasOverview/regions'
 import type { OverviewScope } from '@/lib/atlasOverview/scope'
 import type { OverviewStatistics } from '@/lib/atlasOverview/statistics'
+import { managerRoles } from '@/lib/notifications/managerRoles'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
-import { isAdminManager } from '@/plugins/access/adminOnly'
+import { isAdminManager, isManager } from '@/plugins/access/adminOnly'
 import { resolveOwnedRegionIds } from '@/plugins/access/regionSubtreeAccess'
 
-import { type DashboardQuery, type OpenItemsData, paginate } from '../shared/model'
+import {
+  loadManagerRegistrations,
+  parseRegistrationQuery,
+  type RegistrationListData,
+  type RegistrationQuery,
+} from '../../EventRegistrations/data'
+import { type DashboardQuery, offerSections, type OpenItemsData, paginate } from '../shared/model'
 import { loadHomeBase } from '../shared/rows'
 
 interface AtlasRegionHome {
@@ -19,6 +26,10 @@ interface AtlasRegionHome {
   description: string
   items: OpenItemsData
   regions: PaginatedDocs<RegionOverviewRow>
+  /** Read on the Registrations section alone: the reader's own classes, never the region's (#1069). */
+  registrations: null | RegistrationListData
+  /** Whether the reader runs a class of their own, which offers the Registrations section. */
+  runsEvents: boolean
   statistics: OverviewStatistics
 }
 
@@ -33,8 +44,14 @@ export type AtlasRegionData = { allowed: false } | AtlasRegionHome
  */
 export async function getAtlasRegionData(
   req: PayloadRequest,
-  query: DashboardQuery,
+  dashboardQuery: DashboardQuery,
+  registrationQuery: RegistrationQuery = parseRegistrationQuery(undefined),
 ): Promise<AtlasRegionData> {
+  const runsEvents = isManager(req.user) && managerRoles(req.user).includes('program')
+  const query = offerSections(
+    dashboardQuery,
+    runsEvents ? ['items', 'regions', 'registrations'] : ['items', 'regions'],
+  )
   const now = new Date()
   const admin = isAdminManager(req.user)
   const managerId = admin ? null : Number(req.user!.id)
@@ -50,10 +67,11 @@ export async function getAtlasRegionData(
 
   const scope: OverviewScope = { managerId, regionId, role: 'region' }
 
-  const [base, regionRows, managersById] = await Promise.all([
+  const [base, regionRows, managersById, registrations] = await Promise.all([
     loadHomeBase({ now, query, req, scope }),
     loadRegionOverview({ now, req: localeIsolatedReq(req), scope }),
     getRegionManagers(req),
+    query.section === 'registrations' ? loadManagerRegistrations(req, registrationQuery) : null,
   ])
 
   const listed = new Set(regionRows.map((row) => row.id))
@@ -88,6 +106,8 @@ export async function getAtlasRegionData(
       `${managers} manager${managers === 1 ? '' : 's'}`,
     ].join(' · '),
     regions: paginate(levelRows, query.page, query.limit),
+    registrations,
+    runsEvents,
   }
 }
 

@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
 
 import { brandTextColor } from '@/emails/EmailLayout'
 import { EventImportSummaryEmail } from '@/emails/EventImportSummaryEmail'
-import { buildReplyBody, EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
+import { EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
 import {
   type ClassEntry,
   ResponsibilityEmail,
@@ -25,6 +25,7 @@ import {
 } from '@/emails/ResponsibilityEmail'
 import { SignInLinkEmail } from '@/emails/SignInLinkEmail'
 import { buildUserMessageDetails, UserMessageEmail } from '@/emails/UserMessageEmail'
+import { buildReplyBody } from '@/lib/registrations/replyHref'
 import { getEmailBrand, renderEmail } from '@/plugins/email'
 
 /** The rendered HTML alone, so a change to `renderEmail`'s return shape is a one-line fix. */
