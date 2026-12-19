@@ -95,8 +95,8 @@ not their contents but the decisions they encode:
   envelope replies to the registrant so the mail client's own Reply reaches whoever the Reply
   button does (#1193).
 - **`UserMessageEmail`** (#632) is caller-agnostic: the named form's own answers (#832) plus a
-  context block, each row omitted when its value is absent. There is no `Message` section — every
-  answer is a sibling row, whatever the field was named.
+  context block, each row omitted when its value is absent. There is no
+  `Message` section — every answer is a sibling row, whatever the field was named.
 - **`DigestEmail`** (#1070) is one manager's digest for one role, each section present only when
   its own pace is due. Admin-facing and English only.
 - The registrant templates — **`RegistrationConfirmationEmail`**, **`SessionReminderEmail`** (#589)
@@ -118,7 +118,7 @@ The follow-up email once shipped missing four of these, which is why they're wri
 
 | #   | What                                                           | Why it isn't optional                                                                                        |
 | --- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 1   | `getClientEmailBrand(client)`, else the `sahaj-atlas` brand    | Registrant mail is branded per **client service**, not per project. The project brand is a fallback.         |
+| 1   | `getSeekerEmailBrand(client)`, the client `null` where none    | Registrant mail is branded per **website or app**, and as We Meditate where it has nothing of its own.       |
 | 2   | `resolveEmailStrings({ payload, locale, req })`                | The registration stores a `locale` for this. Hardcoded English JSX ships English to every locale.            |
 | 3   | `from:` the brand's name on `USER_EMAIL_FROM`                  | Resend verifies senders per domain, so mail can't send _as_ the client — the display name carries the brand. |
 | 4   | `replyTo: client.supportEmail` when set                        | Otherwise a reply reaches nobody who can answer.                                                             |
@@ -153,7 +153,7 @@ Email glue lives in the plugin (`@/plugins/email`). Only JSX templates live in `
   ```
 
 - **Branding is per-project** by default, through `getEmailBrand(project)`. A template takes branding as a prop, never a hardcoded color: the project slug when the template is its only consumer, or a resolved `EmailBrand` when the sender needs it too — e.g. for the `From` name — so header and body can't resolve to different brands.
-- **Registrant mail is branded per client service**, through `getClientEmailBrand(client)`, which falls back field by field to the `sahaj-atlas` project brand — bar the logo, which falls back to the We Meditate icon. ⚠ Read the client at `depth >= 1` and take the logo's explicit `format=png` variant: the default `auto` negotiates WebP/AVIF from headers an email client never sends, and Outlook renders neither.
+- **The function a sender calls is who it writes to.** A manager reads a project's name, through `getEmailBrand(project)`. A seeker reads the website's or app's, through `getSeekerEmailBrand(client)`, which falls back field by field: the name and the logo to We Meditate's, the colours to the atlas's. ⚠ Read the client at `depth >= 1` and take the logo's explicit `format=png` variant: the default `auto` negotiates WebP/AVIF from headers an email client never sends, and Outlook renders neither.
 - **Sending as a client service is not possible.** Resend verifies senders per domain, so `From` stays a sender constant (above) with the client's public name as display name — `clientPublicTitle` (`src/lib/clients/site.ts`), never its `label`, which is the internal name manager-facing mail uses. The client's `supportEmail` rides on `Reply-To`.
 - **Preview**: render a template in a unit test (`tests/unit/email-templates.spec.ts`), or run `pnpm exec email dev` for the `react-email` CLI's local preview. To see a real message in a real client, use the Mailpit preview scripts, which drive the real send path so they can't drift from production:
 

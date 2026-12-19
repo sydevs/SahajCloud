@@ -197,6 +197,7 @@ async function emailProps({
       of('clients').map(async (item) => {
         const site = detail(item, 'client')
         return {
+          type: site?.type ?? 'website',
           title: item.title,
           domain: site?.domain ?? null,
           issues: site?.issues ?? ['waiting'],

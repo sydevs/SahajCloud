@@ -16,6 +16,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { Snippet } from '@/components/admin/CopyBlock'
+
 const copied = vi.hoisted(() => ({ values: [] as string[], shown: [] as string[] }))
 vi.mock('@payloadcms/ui', () => ({
   CopyToClipboard: ({ value }: { value: string }) => {
@@ -31,13 +33,14 @@ vi.mock('@payloadcms/ui', () => ({
 }))
 
 const { CopyBlock } = await import('@/components/admin/CopyBlock')
-const { tracksFor } = await import('@/components/admin/InstallGuide/steps')
+const { tracksFor } = await import('@/components/admin/InstallGuide/steps/steps')
 
 const VALUES = {
   apiKey: 'abc-123',
   prefix: 'free-classes',
   atlasUrl: '/free-classes',
   cmsUrl: 'https://cms.sahajatlas.com',
+  pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
 }
 
@@ -55,11 +58,7 @@ beforeEach(() => {
   root = createRoot(container)
 })
 
-const render = (snippet: {
-  label: string
-  value: string
-  kind: 'text' | 'html' | 'javascript'
-}) => {
+const render = (snippet: Snippet) => {
   act(() => {
     root.render(createElement(CopyBlock, { snippet }))
   })

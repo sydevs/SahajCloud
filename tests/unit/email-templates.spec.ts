@@ -190,6 +190,7 @@ describe('ResponsibilityEmail', () => {
           regions: [region('Lyon')],
           websites: [
             {
+              type: 'website',
               title: 'Lyon site',
               domain: 'lyon.test',
               issues: ['waiting'],
@@ -222,6 +223,36 @@ describe('ResponsibilityEmail', () => {
     }
   })
 
+  it('gives an app its own status, and no page', async () => {
+    const guideUrl = 'https://cloud.test/x?t=app-guide'
+    const html = (issues: WebsiteEntry['issues']) =>
+      renderHtml(
+        createElement(
+          ResponsibilityEmail,
+          responsibility({
+            websites: [
+              {
+                type: 'app',
+                title: 'Lyon app',
+                domain: null,
+                issues,
+                guideUrl,
+                mapPage: null,
+                viewUrl: null,
+              },
+            ],
+          }),
+        ),
+      )
+
+    const waiting = await html(['unopened'])
+    expect(waiting).toContain('Lyon app')
+    expect(waiting).toContain(guideUrl)
+    expect(waiting).not.toContain('Map page')
+    expect(waiting).toContain('No one has opened the map in the app yet')
+    expect(await html([])).toContain('Opened in your app')
+  })
+
   it('puts each of a website’s issues on its own line', async () => {
     const status = (issues: WebsiteEntry['issues']) =>
       renderHtml(
@@ -230,6 +261,7 @@ describe('ResponsibilityEmail', () => {
           responsibility({
             websites: [
               {
+                type: 'website',
                 title: 'Lyon site',
                 domain: 'lyon.test',
                 issues,
@@ -455,7 +487,7 @@ describe('buildUserMessageDetails', () => {
     })
 
     expect(details.map((detail) => detail.label)).toEqual([
-      'Service',
+      'Sent from',
       'Locale',
       'Path',
       'Host page',
@@ -463,7 +495,7 @@ describe('buildUserMessageDetails', () => {
       'User agent',
       'Received',
     ])
-    expect(details[0]).toEqual({ label: 'Service', value: 'Atlas Widget' })
+    expect(details[0]).toEqual({ label: 'Sent from', value: 'Atlas Widget' })
     expect(details[3]).toEqual({ label: 'Host page', value: 'https://atlas.example.org/embed' })
   })
 
@@ -476,7 +508,7 @@ describe('buildUserMessageDetails', () => {
       receivedAt: '2026-08-03T09:30:00.000Z',
     })
 
-    expect(details.map((detail) => detail.label)).toEqual(['Service', 'Received'])
+    expect(details.map((detail) => detail.label)).toEqual(['Sent from', 'Received'])
   })
 
   it('treats a blank or whitespace-only value as absent', () => {
@@ -486,13 +518,13 @@ describe('buildUserMessageDetails', () => {
       context: { locale: '', path: '   ', hostUrl: 'https://atlas.example.org' },
     })
 
-    expect(details.map((detail) => detail.label)).toEqual(['Service', 'Host page', 'Received'])
+    expect(details.map((detail) => detail.label)).toEqual(['Sent from', 'Host page', 'Received'])
   })
 })
 
 describe('UserMessageEmail', () => {
   const details = [
-    { label: 'Service', value: 'Atlas Widget' },
+    { label: 'Sent from', value: 'Atlas Widget' },
     { label: 'Path', value: '/events/berlin' },
   ]
   // Resolved by the send helper and passed in, so the `From` display name and

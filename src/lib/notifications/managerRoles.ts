@@ -1,6 +1,5 @@
-import type { Manager } from '@/payload-types'
 import { virtualRoles } from '@/plugins/access/config'
-import type { VirtualRoleUser } from '@/plugins/access/types'
+import type { TypedAuthUser, VirtualRoleUser } from '@/plugins/access/types'
 
 /**
  * The four hats an Atlas manager can wear — not access role slugs: `admin` is
@@ -15,7 +14,7 @@ export type ManagerRole = 'admin' | 'program' | 'region' | 'service'
  * this cannot disagree with the access layer (`docs/rules/access.md`).
  */
 export function managerRoles(
-  user: (Partial<Pick<Manager, 'type'>> & VirtualRoleUser) | null | undefined,
+  user: (Partial<Pick<TypedAuthUser, 'type'>> & VirtualRoleUser) | null | undefined,
 ): ManagerRole[] {
   if (!user) return []
   const derived = virtualRoles(user)

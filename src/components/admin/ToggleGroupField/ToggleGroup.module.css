@@ -50,3 +50,9 @@
   color: var(--theme-error-500);
   font-weight: 700;
 }
+
+/* Payload styles the mark on a `<label>` alone, and a group's label is a `<span>`. */
+.field > :global(.field-label) :global(.required) {
+  margin-left: calc(var(--base) * 0.25);
+  color: var(--theme-error-500);
+}

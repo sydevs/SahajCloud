@@ -1,14 +1,14 @@
 'use client'
 
-import type { MapPageRow, PageOption } from './mapPageRows'
+import type { MapPageRow, PageOption } from '../model/mapPageRows'
 
 import { Button, ExternalLinkIcon } from '@payloadcms/ui'
 import React from 'react'
 
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 
-import styles from './InstallGuide.module.css'
-import { pageStatus } from './mapPageRows'
+import styles from '../InstallGuide.module.css'
+import { pageStatus } from '../model/mapPageRows'
 
 const TONE = {
   pass: styles.statusDone,
@@ -33,9 +33,8 @@ export function MapPages(props: {
   return (
     <>
       <p className={styles.intro}>
-        Add the atlas to any page on your website. Once we’ve detected it, it will appear below. If
-        you have multiple pages for a single language, you can select which is the official page
-        below. This feature is used to improve your Google search ranking.
+        Every page where we found the map. If a language has more than one, choose the page that
+        search engines should show.
       </p>
       <div className={`${styles.appearanceTable} ${styles.mapPagesTable}`}>
         <StackedTable

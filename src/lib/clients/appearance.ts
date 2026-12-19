@@ -26,6 +26,20 @@ export const ATLAS_DEFAULT_COLORS = {
 
 export type BrandColorColumn = keyof typeof ATLAS_DEFAULT_COLORS
 
+/** A website's or app's look, as the Atlas tab holds it. */
+export interface Appearance {
+  logoUrl: string | null
+  colors: Record<BrandColorColumn, string | null>
+  /**
+   * Where a seeker's reply lands: the support email, else the sender address
+   * (`USER_EMAIL_FROM`, server-only), since a registration email without one
+   * carries no Reply-To.
+   */
+  replyTo: string
+  /** The mailing-list provider's name while the list is on, else `null`. Absent for an app. */
+  mailingList?: string | null
+}
+
 /** What a manager calls each colour — the Atlas tab's pickers and the Install tab's tiles. */
 export const BRAND_COLOR_LABELS: Record<BrandColorColumn, string> = {
   color1: 'Primary',

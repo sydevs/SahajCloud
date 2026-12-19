@@ -43,7 +43,7 @@ const openapi = {
     '`null` for them. A route that names no region or event, such as `/search`, ' +
     "returns the atlas root. Send `page`, your page's own address, so `/` is answered " +
     "with the view your page shows bare — the script's `home`, which you send as `home` " +
-    'where you know it (empty when it names none), else the region your service claims — and ' +
+    'where you know it (empty when it names none), else the region your website claims — and ' +
     '`/world` is the world ' +
     'list. `canonical` and `alternates` name the pages of the languages the route is listed ' +
     "in: yours where you have one, else We Meditate's.",

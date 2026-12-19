@@ -5,6 +5,7 @@
  */
 import { CONTACT_EMAIL } from '@/lib/contact'
 import type { Manager } from '@/payload-types'
+import type { TypedAuthUser } from '@/plugins/access/types'
 
 /**
  * The support account behind an impersonated request, as `req.user` carries it.
@@ -18,12 +19,13 @@ export interface Impersonator extends Pick<Manager, 'email'> {
 
 /**
  * What this plugin reads off `req.user`, `useAuth().user` or a manager row —
- * every stored column taken from the generated type, so `type` carries its own
- * three values and the literals below are checked against them.
+ * every column taken from the generated types, `type` through `TypedAuthUser`,
+ * so the literals below are checked against them.
  */
 export interface GateUser extends Partial<
-  Pick<Manager, '_verified' | 'currentProject' | 'email' | 'name' | 'type'>
+  Pick<Manager, '_verified' | 'currentProject' | 'email' | 'name'>
 > {
+  type?: TypedAuthUser['type']
   id?: number | string
   collection?: string
   /** The session id Payload's JWT strategy stamps on an authenticated user. */

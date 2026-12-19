@@ -212,7 +212,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       ok: { type: 'boolean', enum: [true] },
       mounts: {
         type: 'integer',
-        description: 'Distinct mounts stored for this service after the merge.',
+        description: 'Distinct mounts stored for this client after the merge.',
       },
       updated: {
         type: 'boolean',

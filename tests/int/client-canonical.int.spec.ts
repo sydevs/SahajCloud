@@ -9,7 +9,11 @@ import { verifyEmbedOnDemand } from '@/collections/Clients/endpoints/verifyEmbed
 import { runVerifyEmbeds } from '@/jobs/VerifyEmbeds/VerifyEmbeds'
 import { MAX_EMBED_MOUNTS, MAX_NOMINATED_PAGES } from '@/lib/clients/embedMetadata'
 import { setupPageRecord } from '@/lib/clients/site'
-import type { RoutingProbeResult, VerificationResult } from '@/lib/clients/verification'
+import {
+  EMPTY_PAGE_RECORD,
+  type RoutingProbeResult,
+  type VerificationResult,
+} from '@/lib/clients/verification'
 import { persistMapPage } from '@/lib/embedVerification/persistMapPage'
 import type { Client } from '@/payload-types'
 
@@ -194,14 +198,14 @@ describe('client canonical ownership + embed metadata', () => {
       }
     })
 
-    it('locks the region and region ownership to admin writes', () => {
-      for (const name of ['region', 'owned']) {
+    it('locks the region and what it owns to admin writes', async () => {
+      for (const name of ['region', 'canonical']) {
         const access = findField(Clients.fields as unknown[], name)?.access as
-          { update?: (args: unknown) => boolean } | undefined
+          { update?: (args: unknown) => boolean | Promise<boolean> } | undefined
         const manager = { req: { user: { collection: 'managers', type: 'manager' } } }
         const admin = { req: { user: { collection: 'managers', type: 'admin' } } }
-        expect(access?.update?.(manager)).toBe(false)
-        expect(access?.update?.(admin)).toBe(true)
+        expect(await access?.update?.(manager)).toBe(false)
+        expect(await access?.update?.(admin)).toBe(true)
       }
     })
 
@@ -279,7 +283,7 @@ describe('client canonical ownership + embed metadata', () => {
         }),
         'canonical.owned',
       )
-      expect(message).toContain('worldwide service owns no region')
+      expect(message).toContain('worldwide map can’t be the official site')
     })
 
     it('lets the sy-atlas-config fallback own with no region of its own', async () => {
@@ -537,6 +541,23 @@ describe('client canonical ownership + embed metadata', () => {
 
   // ── POST /api/clients/report ──────────────────────────────────────────────
 
+  describe('the type of a client', () => {
+    it('is fixed for an admin, whose other changes still save', async () => {
+      const client = await createClient('Fixed Type')
+      await payload.update({
+        collection: 'clients',
+        id: client.id,
+        data: { type: 'app', label: 'Fixed Type Renamed' },
+        overrideAccess: false,
+        user: { id: managerId, collection: 'managers', type: 'admin' } as never,
+      })
+      expect(await readClient(client.id)).toMatchObject({
+        type: 'website',
+        label: 'Fixed Type Renamed',
+      })
+    })
+  })
+
   describe('POST /api/clients/report', () => {
     const OBSERVATION = {
       mode: 'iframe',
@@ -551,6 +572,7 @@ describe('client canonical ownership + embed metadata', () => {
       clientId: number
       /** The service's one domain; `null` for a service with none yet. */
       domain?: string | null
+      type?: Client['type']
       page?: string | null
       embedMetadata?: unknown
       nominatedPages?: unknown
@@ -573,6 +595,7 @@ describe('client canonical ownership + embed metadata', () => {
           id: opts.clientId,
           collection: 'clients',
           enabled: opts.enabled ?? true,
+          type: opts.type ?? 'website',
           roles: ['sahaj-atlas-client'],
           site: {
             domain: opts.domain === undefined ? 'sahajayoga.nl' : opts.domain,
@@ -641,6 +664,34 @@ describe('client canonical ownership + embed metadata', () => {
       )
       expect(res.status).toBe(403)
       expect(await storedMetadata(client.id)).toBeFalsy()
+    })
+
+    it('records an app’s map on the atlas’s own page, and no other', async () => {
+      const app = await createClient('Reporting App', { type: 'app' })
+      const origin = new URL(process.env.SAHAJATLAS_URL!).origin
+      const send = (reported: string, channel: boolean, embedMetadata?: unknown) =>
+        clientEmbedReport.handler(
+          reportReq({
+            clientId: app.id,
+            type: 'app',
+            domain: null,
+            embedMetadata,
+            origin,
+            body: { ...OBSERVATION, origin: reported, pathname: '/', channel },
+          }),
+        )
+      const channelOf = async () => Object.values((await storedMetadata(app.id)) ?? {})[0]?.channel
+
+      expect((await send('https://sahajayoga.nl', true)).status).toBe(403)
+      expect((await send(origin, false)).status).toBe(200)
+      expect(await channelOf()).toBe(false)
+
+      expect((await send(origin, true, await storedMetadata(app.id))).status).toBe(200)
+      expect(await channelOf()).toBe(true)
+
+      // An older installed version, still without the channel.
+      expect((await send(origin, false, await storedMetadata(app.id))).status).toBe(200)
+      expect(await channelOf()).toBe(true)
     })
 
     it('refuses every report from a service with no domain yet', async () => {
@@ -1941,15 +1992,14 @@ describe('client canonical ownership + embed metadata', () => {
     })
 
     it('refuses a page that cannot give each class its own link', async () => {
-      for (const [name, report, track] of [
-        ['Claim In A Frame', { mode: 'iframe' as const }, undefined],
-        ['Claim Unwritable', { urlWritable: false }, undefined],
-        ['Claim Iframe Track', {}, 'iframe' as const],
+      for (const [name, report] of [
+        ['Claim In A Frame', { mode: 'iframe' as const }],
+        ['Claim Unwritable', { urlWritable: false }],
       ] as const) {
         const region = await createRegion(`claim-${name.toLowerCase().replace(/ /g, '-')}`)
         const client = await withReport(
           name,
-          { region: region.id, site: { domain: DOMAIN, page: PAGE, track } },
+          { region: region.id, site: { domain: DOMAIN, page: PAGE } },
           report,
         )
         const { body } = await callClaim(client.id)
@@ -1976,15 +2026,14 @@ describe('client canonical ownership + embed metadata', () => {
       }
     })
 
-    it('passes the uniqueness refusal through, naming the incumbent', async () => {
+    it('passes the uniqueness refusal through', async () => {
       const region = await createRegion('claim-contested')
       await createClient('Claim Incumbent', { region: region.id, canonical: { owned: true } })
       const challenger = await withReport('Claim Challenger', { region: region.id })
 
       const { body } = await callClaim(challenger.id)
       expect(body.status).toBe('taken')
-      expect(body.message).toMatch(/maintainer/)
-      expect(body.message).toContain('Claim Incumbent')
+      expect(body.message).toContain('Ask an admin')
       expect((await readClient(challenger.id)).canonical?.owned ?? false).toBe(false)
     })
 
@@ -2011,7 +2060,6 @@ describe('client canonical ownership + embed metadata', () => {
       const client = await withReport('Claim Listed', {
         region: region.id,
         managers: [lister.id],
-        primaryContact: lister.id,
       })
       const listerUser = { ...lister, collection: 'managers' }
 
@@ -2026,6 +2074,65 @@ describe('client canonical ownership + embed metadata', () => {
 
       expect((await callClaim(client.id, listerUser)).body.status).toBe('claimed')
       expect((await readClient(client.id)).canonical?.owned).toBe(true)
+    })
+
+    describe('Make this website official', () => {
+      const confirmed = {
+        pages: {
+          [MOUNT]: {
+            ...EMPTY_PAGE_RECORD,
+            verified: {
+              domain: DOMAIN,
+              mount: PAGE,
+              widgetVersion: 3,
+              at: '2026-12-01T00:00:00.000Z',
+            },
+          },
+        },
+      }
+
+      const move = (id: number, type: 'admin' | 'manager' = 'admin') =>
+        payload.update({
+          collection: 'clients',
+          id,
+          data: { canonical: { owned: true } },
+          overrideAccess: false,
+          user: { id: managerId, collection: 'managers', type } as never,
+        })
+
+      const contested = async (slug: string, canonical?: typeof confirmed) => {
+        const region = await createRegion(slug)
+        const holder = await createClient(`Holder ${slug}`, {
+          region: region.id,
+          canonical: { owned: true },
+        })
+        const site = await withReport(`Newcomer ${slug}`, { region: region.id, canonical })
+        return { holder, site }
+      }
+      const owns = async (id: number) => (await readClient(id)).canonical?.owned ?? false
+
+      it('takes the region from the website holding it, in one step', async () => {
+        const { holder, site } = await contested('move-ok', confirmed)
+        await move(site.id)
+        expect(await owns(site.id)).toBe(true)
+        expect(await owns(holder.id)).toBe(false)
+      })
+
+      it('moves nothing to a website whose map was never confirmed', async () => {
+        const { holder, site } = await contested('move-unconfirmed')
+        expect(await fieldErrorMessage(move(site.id), 'canonical.owned')).toContain(
+          'can take over once the Install tab shows its map is working',
+        )
+        expect(await owns(holder.id)).toBe(true)
+        expect(await owns(site.id)).toBe(false)
+      })
+
+      it('moves nothing for a manager, even one who looks after the website', async () => {
+        const { holder, site } = await contested('move-manager', confirmed)
+        await move(site.id, 'manager')
+        expect(await owns(site.id)).toBe(false)
+        expect(await owns(holder.id)).toBe(true)
+      })
     })
 
     it('refuses a caller who is not an active manager', async () => {

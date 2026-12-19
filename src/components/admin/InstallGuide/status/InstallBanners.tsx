@@ -1,13 +1,13 @@
 'use client'
 
-import type { BannerContent } from './installModel'
+import type { BannerContent } from '../model/banners'
 
 import React from 'react'
 
 import InfoBanner from '@/components/admin/InfoBanner'
 import type { InfoBannerAction } from '@/components/admin/InfoBanner/InfoBanner'
 
-import styles from './InstallGuide.module.css'
+import styles from '../InstallGuide.module.css'
 
 /**
  * What an install is saying right now, drawn the same way wherever it is shown — the Install tab

@@ -86,8 +86,8 @@ const ROLES: Record<ManagerRole, { heading: string; reason: string }> = {
   },
   region: { heading: 'Your regions', reason: 'you’re a region manager on Sahaj Atlas' },
   service: {
-    heading: 'Your websites',
-    reason: 'you look after the Sahaj Atlas class map on a website',
+    heading: 'Your websites and apps',
+    reason: 'you look after the Sahaj Atlas class map on a website or in an app',
   },
   admin: { heading: 'Sahaj Atlas', reason: 'you’re a Sahaj Atlas administrator' },
 }

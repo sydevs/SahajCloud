@@ -82,7 +82,7 @@ export function pageStatus(row: MapPageRow): {
       return {
         word: 'Class links not served',
         tone: 'warning',
-        note: `Class links here end in ?atlas=…, because your site doesn’t serve the addresses below ${normalizeMountPath(selected.mount)}.`,
+        note: `Class links here end in ?atlas=…, because addresses under ${normalizeMountPath(selected.mount)} don’t work on your site.`,
       }
     case 'failing':
       return {
@@ -94,15 +94,15 @@ export function pageStatus(row: MapPageRow): {
       return {
         word: 'Not in use',
         tone: 'fail',
-        note: `After ${CANONICAL_FAILURE_LIMIT} attempts we cannot find the map here.`,
+        note: `We looked ${CANONICAL_FAILURE_LIMIT} times and did not find the map here.`,
       }
     case 'unchecked':
       return {
         word: 'Pending',
         tone: 'quiet',
         note: isDefault
-          ? 'We’ll automatically check it tonight — press “Check my site” to check it now.'
-          : 'We’ll automatically check it tonight.',
+          ? 'We’ll check it tonight. Press “Check my site” to check it now.'
+          : 'We’ll check it tonight.',
       }
   }
 }
