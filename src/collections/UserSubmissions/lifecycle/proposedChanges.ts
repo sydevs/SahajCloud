@@ -337,37 +337,16 @@ function byDeclaration<T>(items: T[], nameOf: (item: T) => string, rank: Map<str
   )
 }
 
-/** The group's keys in the order the collection declares them. */
-function orderedKeys(value: Record<string, unknown>, fields?: FlattenedField[]): string[] {
-  if (!fields) return Object.keys(value)
-  return byDeclaration(Object.keys(value), (key) => key, declarationRank(fields))
-}
-
 /**
  * Render a group as `label: value` lines: the Events field labels and
  * `formatValue` renderings the reviewer already reads elsewhere in the diff.
  * Empty leaves are dropped.
  */
-function renderGroup(
-  value: Record<string, unknown>,
-  path: string,
-  fields: FlattenedField[] | undefined,
-  /** The whole document, for `admin.condition` — which reads both. */
-  data: Record<string, unknown>,
-): Line[] {
-  const filtered = renderLines(value, path, fields, data, 0, true)
-  if (filtered.length > 0) return filtered
-  // Not every condition means "does not apply" — the address group's mean
-  // "don't reveal these until a place is picked", so a hand-typed submission
-  // (no `mapboxId`) had its whole address filtered away. A condition trims
-  // noise; it is never a reason to show the reviewer nothing.
-  return renderLines(value, path, fields, data, 0, false)
-}
-
 function renderLines(
   value: Record<string, unknown>,
   path: string,
   fields: FlattenedField[] | undefined,
+  /** The whole document, for `admin.condition` — which reads both. */
   data: Record<string, unknown>,
   depth: number,
   respectConditions: boolean,
@@ -379,7 +358,11 @@ function renderLines(
   // and a stored event enumerate theirs in different orders, so insertion order
   // rendered one group two ways across a new submission and an update — and the
   // word diff reported the reshuffle as a change.
-  for (const key of orderedKeys(value, fields)) {
+  const keys = fields
+    ? byDeclaration(Object.keys(value), (name) => name, declarationRank(fields))
+    : Object.keys(value)
+
+  for (const key of keys) {
     const child = value[key]
     const field = fieldNamed(fields, key)
     if (isNoiseField(field, key)) continue
@@ -471,7 +454,14 @@ export function buildProposedChanges(args: {
           { key: 'notes', text: [schedule.zone, ...schedule.notes].join(' · ') },
         ]
       }
-      return renderGroup(value, key, nestedFields(field), side)
+      const groupFields = nestedFields(field)
+      const applicable = renderLines(value, key, groupFields, side, 0, true)
+      if (applicable.length > 0) return applicable
+      // Not every condition means "does not apply" — the address group's mean
+      // "don't reveal these until a place is picked", so a hand-typed submission
+      // (no `mapboxId`) had its whole address filtered away. A condition trims
+      // noise; it is never a reason to show the reviewer nothing.
+      return renderLines(value, key, groupFields, side, 0, false)
     }
     const beforeLines = grouped ? render(args.before) : []
     const afterLines = grouped ? render(args.after) : []
