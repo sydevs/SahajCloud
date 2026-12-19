@@ -10,12 +10,7 @@ import {
   type RegistrationListData,
   type RegistrationQuery,
 } from '../../EventRegistrations/data'
-import {
-  type DashboardQuery,
-  offerSections,
-  type OpenItemsData,
-  sectionHref,
-} from '../shared/model'
+import { type DashboardQuery, offerSections, type OpenItemsData } from '../shared/model'
 import { loadHomeBase } from '../shared/rows'
 
 export interface AtlasManagerData {
@@ -43,16 +38,10 @@ export async function getAtlasManagerData(
     query.section === 'registrations' ? loadManagerRegistrations(req, registrationQuery) : null,
   ])
   const mayCreate = canCreate === true
-  // Every event on this home is the reader's own, so the tile and the section
-  // count one set; `user-submissions` itself stays admin-only (#1069).
-  const analytics = base.statistics.analytics.map((tile) =>
-    tile.key === 'registrations' ? { ...tile, path: sectionHref('', 'registrations') } : tile,
-  )
   return {
     canCreate: mayCreate,
     regionContacts: mayCreate ? [] : await loadRegionContacts(req, scope.managerId),
     registrations,
     ...base,
-    statistics: { ...base.statistics, analytics },
   }
 }

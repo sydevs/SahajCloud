@@ -252,13 +252,18 @@ export async function loadStatistics(args: OverviewArgs): Promise<OverviewStatis
         label: 'Registrations',
         value: signupsNow,
         change: signupsNow - signupsPrevious,
-        ...(readsSubmissions && {
-          path: listPath('user-submissions', [
-            { type: { equals: 'registration' } },
-            { createdAt: { greater_than: addDays(now, -WINDOW_DAYS).toISOString() } },
-            ...(regionIds ? [{ 'event.region': { in: [...regionIds] } }] : []),
-          ]),
-        }),
+        ...(readsSubmissions
+          ? {
+              path: listPath('user-submissions', [
+                { type: { equals: 'registration' } },
+                { createdAt: { greater_than: addDays(now, -WINDOW_DAYS).toISOString() } },
+                ...(regionIds ? [{ 'event.region': { in: [...regionIds] } }] : []),
+              ]),
+            }
+          : // A program manager reads no `user-submissions` list, so their tile opens
+            // the program home's own section instead (#1069) — which lists every
+            // status over all time, not this window.
+            scope.role === 'program' && { path: '?section=registrations' as const }),
       },
       {
         key: 'programs-with-signup',
