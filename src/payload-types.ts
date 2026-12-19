@@ -1661,6 +1661,7 @@ export interface Region {
   webPath?: string | null;
   webUrl?: string | null;
   appUrl?: string | null;
+  contentChangedAt?: string | null;
   legacyId?: number | null;
   legacyData?:
     | {
@@ -2087,6 +2088,7 @@ export interface Event {
    * Who submitted this listing (record-keeping only).
    */
   submitter?: (number | null) | User;
+  contentChangedAt?: string | null;
   /**
    * When the nightly job will next act on this event.
    */
@@ -5301,6 +5303,7 @@ export interface RegionsSelect<T extends boolean = true> {
   webPath?: T;
   webUrl?: T;
   appUrl?: T;
+  contentChangedAt?: T;
   legacyId?: T;
   legacyData?: T;
   updatedAt?: T;
@@ -5433,6 +5436,7 @@ export interface EventsSelect<T extends boolean = true> {
   qualityReport?: T;
   publicStatus?: T;
   submitter?: T;
+  contentChangedAt?: T;
   nextCheckAt?: T;
   registrationsFull?: T;
   offersMailingList?: T;

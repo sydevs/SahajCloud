@@ -2,6 +2,7 @@ import type { AtlasSitemapResolution } from '../../src/endpoints/atlas/sitemap/r
 
 import { describe, expect, it } from 'vitest'
 
+import { wixSitemapEntry } from '../../src/endpoints/atlas/wix/contract'
 import { wixSitemapEntries } from '../../src/endpoints/atlas/wix/shape'
 
 /**
@@ -49,6 +50,24 @@ describe('wixSitemapEntries', () => {
     expect(entries).toEqual([
       { url: '/free-classes/ca/ontario', title: 'Ontario', lastmod: '2026-10-01T00:00:00.000Z' },
     ])
+  })
+
+  it('carries every row’s lastmod, and the contract refuses an entry without one (#1427)', () => {
+    const entries = wixSitemapEntries({
+      resolution: resolution([
+        row('/ca/ontario'),
+        { ...row('/ca/quebec'), lastmod: '2026-11-02T00:00:00.000Z' },
+      ]),
+      prefix: 'free-classes',
+      hosts: ['sahajayoga.ca'],
+    })
+    expect(entries.map((entry) => entry.lastmod)).toEqual([
+      '2026-10-01T00:00:00.000Z',
+      '2026-11-02T00:00:00.000Z',
+    ])
+    const { lastmod: _lastmod, ...undated } = entries[0]
+    expect(wixSitemapEntry.safeParse(entries[0]).success).toBe(true)
+    expect(wixSitemapEntry.safeParse(undated).success).toBe(false)
   })
 
   it('drops a page on another host, however it got into the answer', () => {

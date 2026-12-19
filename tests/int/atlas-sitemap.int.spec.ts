@@ -1,5 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 
+import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { atlasSeo } from '@/endpoints/atlas/seo'
@@ -9,6 +10,7 @@ import type { Event } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
+import { withSchema } from '../utils/withSchema'
 
 /**
  * `GET /api/atlas/sitemap` (#650) — the half that needs a database: resolving
@@ -375,18 +377,6 @@ describe('atlasSitemap endpoint', () => {
       })
       expect(doc._status).toBe('published')
       expect(doc.webUrl).toBeTruthy()
-    })
-
-    it('carries each document’s own updatedAt as lastmod', async () => {
-      const { body } = await callSitemap(nlClient)
-      const row = body.urls.find((url) => url.route === '/netherlands/amsterdam')!
-      const doc = await payload.findByID({
-        collection: 'regions',
-        id: region.amsterdam,
-        depth: 0,
-        overrideAccess: true,
-      })
-      expect(row.lastmod).toBe(doc.updatedAt)
     })
   })
 
@@ -800,6 +790,660 @@ describe('atlasSitemap endpoint', () => {
       )
       expect(published?.loc).toBeTruthy()
       expect(amsterdam.webUrl).not.toBe(published?.loc)
+    })
+  })
+
+  /** #1427: `lastmod` is the page's last change a visitor can see, never `updatedAt`. */
+  describe('lastmod', () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 5))
+    let city: number
+    let quiet: number
+    let one: number
+    let other: number
+
+    const rowsOf = async () =>
+      new Map((await callSitemap(nlClient)).body.urls.map((url) => [url.route, url] as const))
+    const lastmodsOf = async () => {
+      const rows = await rowsOf()
+      return {
+        event: rows.get(`/netherlands/lastmod-city/${one}`)?.lastmod,
+        city: rows.get('/netherlands/lastmod-city')?.lastmod,
+        country: rows.get('/netherlands')?.lastmod,
+      }
+    }
+    const updatedAtOf = async (id: number) =>
+      (
+        await payload.findByID({
+          collection: 'events',
+          id,
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).updatedAt
+
+    beforeAll(async () => {
+      city = await createRegion({
+        name: 'Lastmod City',
+        slug: 'lastmod-city',
+        level: 'city',
+        parent: region.netherlands,
+      })
+      one = await createEvent({ title: 'Lastmod One', region: city })
+      other = await createEvent({ title: 'Lastmod Other', region: city })
+      // Loaded the way the preview fixture is, naming no date.
+      quiet = await payload
+        .create({
+          collection: 'regions',
+          overrideAccess: true,
+          context: { fixture: true },
+          data: {
+            name: 'Quiet City',
+            slug: 'quiet-city',
+            level: 'city',
+            mapboxId: 'sitemap-quiet-city',
+            parent: region.netherlands,
+          } as never,
+        })
+        .then((doc) => doc.id)
+    })
+
+    it.each([
+      ['title', { title: 'Lastmod One, renamed' }],
+      ['schedule', { schedule: { ...SCHEDULE, weekdays: ['TU'] as ['TU'] } }],
+      [
+        'address',
+        {
+          address: {
+            street: '99 Moved St',
+            city: 'Amsterdam',
+            country: 'NL',
+            latitude: 52.37,
+            longitude: 4.89,
+          },
+        },
+      ],
+    ])('moves with a change to the %s, and every region above', async (_name, data) => {
+      const before = await lastmodsOf()
+      await pause()
+      await payload.update({ collection: 'events', id: one, data, overrideAccess: true })
+      const after = await lastmodsOf()
+      expect(after.event! > before.event!).toBe(true)
+      expect(after.city).toBe(after.event)
+      expect(after.country).toBe(after.event)
+    })
+
+    it('does not move for a verification, a reminder, a quality count or a plain re-save', async () => {
+      const before = await lastmodsOf()
+      const updatedAt = await updatedAtOf(one)
+      const doc = await payload.findByID({
+        collection: 'events',
+        id: one,
+        depth: 0,
+        overrideAccess: true,
+      })
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: {
+          qualityOpenCount: 4,
+          nextCheckAt: '2030-01-01T00:00:00.000Z',
+          verificationStage: 'reminded',
+        },
+      })
+      // A script rewriting what a page shows with what it already shows, spelled afresh: the same
+      // instant without milliseconds, a number as a string, rows with new ids.
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: {
+          titleTranslations: (doc.titleTranslations ?? []).map(({ language, value }) => ({
+            language,
+            value,
+          })),
+          address: { ...doc.address, latitude: String(doc.address?.latitude) as never },
+          schedule: {
+            ...doc.schedule!,
+            firstDate: doc.schedule!.firstDate.replace('.000Z', '+00:00'),
+          },
+          languages: [...doc.languages!],
+          region: city,
+          eventType: doc.eventType,
+        },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+      // `updatedAt` is as it was: any write moves it.
+      expect((await updatedAtOf(one)) > updatedAt).toBe(true)
+    })
+
+    it('does not move for a draft save, and moves on publishing it', async () => {
+      const before = await lastmodsOf()
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        draft: true,
+        overrideAccess: true,
+        data: { title: 'Lastmod One, drafted', _status: 'draft' },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: { _status: 'published' },
+      })
+      expect((await lastmodsOf()).event! > before.event!).toBe(true)
+    })
+
+    it('does not move for a manager re-saving the same rows, padded as their read pads them', async () => {
+      const before = await lastmodsOf()
+      const stored = await payload.findByID({
+        collection: 'events',
+        id: one,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const manager = await testData.authUser(
+        payload,
+        await testData.createManager(payload, { type: 'admin' }),
+      )
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        user: manager,
+        data: {
+          titleTranslations: [
+            ...(stored.titleTranslations ?? []).map(({ language, value }) => ({ language, value })),
+            { language: 'fr', value: null },
+          ],
+          address: { street: stored.address?.street },
+        },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+    })
+
+    it('does not move on publishing a draft that changed nothing a visitor sees', async () => {
+      const before = await lastmodsOf()
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id: one,
+        draft: true,
+        overrideAccess: true,
+        data: { qualityOpenCount: 9, _status: 'draft' },
+      })
+      await payload.update({
+        collection: 'events',
+        id: one,
+        overrideAccess: true,
+        data: { _status: 'published' },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+    })
+
+    it('treats a bulk rewrite like any other: only a visible change moves a date', async () => {
+      const where = { id: { in: [one, other] } }
+      const before = await lastmodsOf()
+      const otherBefore = (await rowsOf()).get(`/netherlands/lastmod-city/${other}`)?.lastmod
+      await pause()
+      await payload.update({
+        collection: 'events',
+        where,
+        overrideAccess: true,
+        data: { qualityOpenCount: 1 },
+      })
+      expect(await lastmodsOf()).toEqual(before)
+      await payload.update({
+        collection: 'events',
+        where,
+        overrideAccess: true,
+        data: { onlineUrl: 'https://example.com/bulk' },
+      })
+      const after = await lastmodsOf()
+      expect(after.event! > before.event!).toBe(true)
+      const otherAfter = (await rowsOf()).get(`/netherlands/lastmod-city/${other}`)?.lastmod
+      expect(otherAfter! > otherBefore!).toBe(true)
+    })
+
+    it('dates a region by its own name and parent, not by its shape, bbox or managers', async () => {
+      const own = await payload.create({
+        collection: 'regions',
+        overrideAccess: true,
+        data: {
+          name: 'Own City',
+          slug: 'own-city',
+          level: 'city',
+          mapboxId: 'sitemap-own-city',
+          parent: region.netherlands,
+        } as never,
+      })
+      const dateOf = async () =>
+        (
+          await payload.findByID({
+            collection: 'regions',
+            id: own.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).contentChangedAt
+      const first = await dateOf()
+      expect(first).toBeTruthy()
+      await pause()
+      await payload.update({
+        collection: 'regions',
+        id: own.id,
+        overrideAccess: true,
+        data: { managers: [managerId], bbox: [4, 52, 5, 53] } as never,
+      })
+      expect(await dateOf()).toBe(first)
+      await pause()
+      await payload.update({
+        collection: 'regions',
+        id: own.id,
+        overrideAccess: true,
+        data: { name: 'Own City Renamed' },
+      })
+      const renamed = await dateOf()
+      expect(renamed! > first!).toBe(true)
+
+      // A move changes its breadcrumbs and its path.
+      const land = await createRegion({
+        name: 'Lastmod Land',
+        slug: 'lastmod-land',
+        level: 'country',
+      })
+      await pause()
+      await payload.update({
+        collection: 'regions',
+        id: own.id,
+        overrideAccess: true,
+        data: { parent: land },
+      })
+      expect((await dateOf())! > renamed!).toBe(true)
+    })
+
+    describe('a class leaving or joining a region’s list stamps the regions', () => {
+      let a: number
+      let b: number
+      let mover: number
+      const pause5 = () => new Promise((resolve) => setTimeout(resolve, 5))
+      const stamp = async (id: number) =>
+        (
+          await payload.findByID({
+            collection: 'regions',
+            id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).contentChangedAt
+      const regionDates = async () => ({
+        a: await stamp(a),
+        b: await stamp(b),
+        country: await stamp(region.netherlands),
+      })
+
+      beforeAll(async () => {
+        a = await createRegion({
+          name: 'Move A',
+          slug: 'move-a',
+          level: 'city',
+          parent: region.netherlands,
+        })
+        b = await createRegion({
+          name: 'Move B',
+          slug: 'move-b',
+          level: 'city',
+          parent: region.netherlands,
+        })
+        mover = await createEvent({ title: 'Mover', region: a })
+      })
+
+      it('moves both chains when a class moves from one city to another', async () => {
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { region: b },
+        })
+        const after = await regionDates()
+        expect(after.a! > before.a!).toBe(true)
+        expect(after.b! > before.b!).toBe(true)
+        expect(after.country! > before.country!).toBe(true)
+      })
+
+      it('does not lower a city’s date when its newest class is unpublished', async () => {
+        // An older class stays listed, so the city keeps a row.
+        await createEvent({ title: 'Stays', region: b })
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { title: 'Mover, newest', _status: 'published' },
+        })
+        const before = (await rowsOf()).get('/netherlands/move-b')?.lastmod
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { _status: 'draft' },
+        })
+        const after = (await rowsOf()).get('/netherlands/move-b')?.lastmod
+        expect(after! >= before!).toBe(true)
+      })
+
+      it('stamps no region for a write a visitor does not see', async () => {
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { _status: 'published' },
+        })
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: mover,
+          overrideAccess: true,
+          data: { qualityOpenCount: 7, verificationStage: 'reminded' },
+        })
+        expect(await regionDates()).toEqual(before)
+      })
+
+      it('stamps a venue’s whole chain when a published class is created there, and on trash and restore', async () => {
+        const venue = await createRegion({
+          name: 'Move Venue',
+          slug: 'move-venue',
+          level: 'venue',
+          parent: b,
+        })
+        const chain = async () => ({
+          venue: await stamp(venue),
+          b: await stamp(b),
+          country: await stamp(region.netherlands),
+        })
+        const start = await chain()
+        await pause5()
+        const inVenue = await createEvent({ title: 'In the venue', region: venue })
+        const created = await chain()
+        expect(created.venue! > start.venue!).toBe(true)
+        expect(created.b! > start.b!).toBe(true)
+        expect(created.country! > start.country!).toBe(true)
+
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: inVenue,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        const trashed = await chain()
+        expect(trashed.venue! > created.venue!).toBe(true)
+        expect(trashed.country! > created.country!).toBe(true)
+
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: inVenue,
+          overrideAccess: true,
+          trash: true,
+          data: { deletedAt: null },
+        })
+        const restored = await chain()
+        expect(restored.venue! > trashed.venue!).toBe(true)
+        expect(restored.b! > trashed.b!).toBe(true)
+      })
+
+      it('stays quiet for an autosave over a published class', async () => {
+        const live = await createEvent({ title: 'Autosaved', region: b })
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: live,
+          draft: true,
+          autosave: true,
+          overrideAccess: true,
+          data: { title: 'Autosaved, edited' },
+        })
+        expect(await regionDates()).toEqual(before)
+      })
+
+      it('stamps the region of a class whose write names a narrow select', async () => {
+        // `select: {}` leaves a hook's `doc` as `{ id }`, so the listing cannot be read from it.
+        const narrowed = await createEvent({ title: 'Narrowed', region: b })
+        await payload.update({
+          collection: 'events',
+          id: narrowed,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        const trashed = await stamp(b)
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: narrowed,
+          overrideAccess: true,
+          trash: true,
+          select: {},
+          data: { deletedAt: null },
+        })
+        const restored = await stamp(b)
+        expect(restored! > trashed!).toBe(true)
+
+        await pause5()
+        await payload.delete({
+          collection: 'events',
+          id: narrowed,
+          overrideAccess: true,
+          select: {},
+        })
+        expect((await stamp(b))! > restored!).toBe(true)
+      })
+
+      it('stamps nothing for trashing a class that had already finished, and the old regions when an edit finishes one', async () => {
+        const over = {
+          firstDate: '2020-05-01T10:00:00.000Z',
+          firstDate_tz: 'Europe/London' as const,
+        }
+        const past = await createEvent({ title: 'Long over', region: b, schedule: over })
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: past,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        expect(await regionDates()).toEqual(before)
+
+        // Ending a listed class by an edit takes it off the map, so its city is dated.
+        const live = await createEvent({ title: 'About to end', region: b })
+        const listed = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: live,
+          overrideAccess: true,
+          data: { schedule: { ...SCHEDULE, endingType: 'count', count: 1 } },
+        })
+        const after = await regionDates()
+        expect(after.b! > listed.b!).toBe(true)
+        expect(after.country! > listed.country!).toBe(true)
+      })
+
+      it('dates a class restored from the trash', async () => {
+        const back = await createEvent({ title: 'Brought back', region: b })
+        await payload.update({
+          collection: 'events',
+          id: back,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        const dateOf = async () =>
+          (
+            await payload.findByID({
+              collection: 'events',
+              id: back,
+              depth: 0,
+              overrideAccess: true,
+              trash: true,
+            })
+          ).contentChangedAt
+        const trashed = await dateOf()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: back,
+          overrideAccess: true,
+          trash: true,
+          data: { deletedAt: null },
+        })
+        expect((await dateOf())! > trashed!).toBe(true)
+      })
+
+      it('dates the old and the new parent when a region holding a class moves', async () => {
+        const oldParent = await createRegion({
+          name: 'Reparent Old',
+          slug: 'reparent-old',
+          level: 'region',
+          parent: region.netherlands,
+        })
+        const newParent = await createRegion({
+          name: 'Reparent New',
+          slug: 'reparent-new',
+          level: 'region',
+          parent: region.netherlands,
+        })
+        const mid = await createRegion({
+          name: 'Reparent Mid',
+          slug: 'reparent-mid',
+          level: 'city',
+          parent: oldParent,
+        })
+        await createEvent({ title: 'Under the move', region: mid })
+        const before = { old: await stamp(oldParent), next: await stamp(newParent) }
+        await pause5()
+        await payload.update({
+          collection: 'regions',
+          id: mid,
+          overrideAccess: true,
+          data: { parent: newParent },
+        })
+        expect((await stamp(oldParent))! > before.old!).toBe(true)
+        expect((await stamp(newParent))! > before.next!).toBe(true)
+      })
+
+      it('stamps nothing for a move that validation refuses, even in a bulk write', async () => {
+        const parent = await createRegion({
+          name: 'Refused Parent',
+          slug: 'refused-parent',
+          level: 'region',
+          parent: region.netherlands,
+        })
+        const child = await createRegion({
+          name: 'Refused Child',
+          slug: 'refused-child',
+          level: 'city',
+          parent,
+        })
+        // A city cannot sit beneath another city.
+        const other = await createRegion({
+          name: 'Refused Other',
+          slug: 'refused-other',
+          level: 'city',
+          parent,
+        })
+        const before = { parent: await stamp(parent), other: await stamp(other) }
+        await pause5()
+        const { errors } = await payload.update({
+          collection: 'regions',
+          where: { id: { equals: child } },
+          overrideAccess: true,
+          data: { parent: other },
+        })
+        expect(errors).toHaveLength(1)
+        expect(await stamp(parent)).toBe(before.parent)
+        expect(await stamp(other)).toBe(before.other)
+      })
+
+      it('stamps the region of a class deleted for good', async () => {
+        const before = await regionDates()
+        await pause5()
+        await payload.delete({ collection: 'events', id: mover, overrideAccess: true })
+        expect((await stamp(b))! > before.b!).toBe(true)
+      })
+    })
+
+    it('dates a row a fixture load wrote without a date from its creation, and every row has a lastmod', async () => {
+      const loaded = await payload
+        .create({
+          collection: 'events',
+          overrideAccess: true,
+          context: { fixture: true },
+          data: createData<'events'>({
+            title: 'Unrecorded',
+            languages: ['en'],
+            registrationMode: 'sahaj-atlas',
+            manager: managerId,
+            schedule: SCHEDULE,
+            eventType: 'offline',
+            region: quiet,
+            address: {
+              street: '1 Quiet St',
+              city: 'Utrecht',
+              country: 'NL',
+              latitude: 52.09,
+              longitude: 5.12,
+            },
+            _status: 'published',
+          }),
+        })
+        .then((doc) => doc.id)
+      const rows = await rowsOf()
+      const row = rows.get(`/netherlands/quiet-city/${loaded}`)
+      expect(row).toBeDefined()
+      const stored = (
+        await payload.findByID({ collection: 'events', id: loaded, depth: 0, overrideAccess: true })
+      ).contentChangedAt
+      expect(stored).toEqual(expect.any(String))
+      expect(row?.lastmod).toBe(stored)
+      expect(rows.get('/netherlands/quiet-city')?.lastmod).toEqual(expect.any(String))
+      for (const [route, url] of rows) {
+        expect(url.lastmod, route).toEqual(expect.any(String))
+      }
+    })
+
+    it('dates a row written beneath the hooks by its creation', async () => {
+      const bare = await createEvent({ title: 'Beneath the hooks', region: quiet })
+      await withSchema(payload, (tx) =>
+        tx.execute(sql`UPDATE "events" SET "content_changed_at" = NULL WHERE "id" = ${bare}`),
+      )
+      const created = (
+        await payload.findByID({ collection: 'events', id: bare, depth: 0, overrideAccess: true })
+      ).createdAt
+      expect((await rowsOf()).get(`/netherlands/quiet-city/${bare}`)?.lastmod).toBe(created)
+    })
+
+    it('dates a region by the newest of itself and the classes beneath it', async () => {
+      const rows = await rowsOf()
+      const newest = [
+        rows.get(`/netherlands/lastmod-city/${one}`),
+        rows.get(`/netherlands/lastmod-city/${other}`),
+      ]
+        .map((row) => row!.lastmod!)
+        .sort()
+        .at(-1)
+      expect(rows.get('/netherlands/lastmod-city')?.lastmod).toBe(newest)
     })
   })
 

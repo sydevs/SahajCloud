@@ -110,7 +110,9 @@ on `req.context.fixture`** — mail, a queued job, a vendor call:
 | `Lectures/hooks/populateFromNirmalaVidya.ts`                             | fetch the lecture from Nirmala Vidya    |
 
 **A new hook with an outside effect owes the same early return.** An image still uploads through
-the app, with the `preview-` prefix, so the nightly sweep can reap it.
+the app, with the `preview-` prefix, so the nightly sweep can reap it. The region stamps
+(`Events/hooks/stampRegions.ts`) stand down too, and `stampContentChange` keeps the
+`contentChangedAt` an entry names, else dates a published row from its creation.
 
 **`direct`** writes a row beneath every hook with `payload.db`, for a state only a paid or external
 path reaches — a Cloudflare Stream clip (`stream.ts`), a vendor's verdict. Say which in its

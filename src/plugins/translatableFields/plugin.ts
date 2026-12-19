@@ -23,8 +23,10 @@ import {
   isEmptyText,
   isOfferedIn,
   pickTranslation,
+  ROWS_SUFFIX,
   type TranslationRow,
   upsertTranslation,
+  withholdsRows,
   writeLanguage,
 } from './resolve'
 
@@ -171,7 +173,7 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
     const { translatable: _declared, ...custom } = field.custom as Record<string, unknown>
     const entry: Translatable = {
       path: `${prefix}${field.name}`,
-      rowsPath: `${prefix}${field.name}Translations`,
+      rowsPath: `${prefix}${field.name}${ROWS_SUFFIX}`,
       options: translatableOptions,
       isEmpty: field.type === 'richText' ? isEmptyRichText : isEmptyText,
     }
@@ -179,7 +181,7 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
 
     const { name, label, required, hooks: _hooks, admin = {}, ...valueField } = field
     const rows: ArrayField = {
-      name: `${name}Translations`,
+      name: `${name}${ROWS_SUFFIX}`,
       type: 'array',
       label: label ?? toWords(name),
       admin: {
@@ -368,7 +370,7 @@ function writePlainValues(slug: string, found: Translatable[]): CollectionBefore
 /** API clients get the computed fields, never the rows. */
 function withholdRows(found: Translatable[]): CollectionAfterReadHook {
   return ({ doc, req }) => {
-    if (!req.user || req.user.collection === 'managers') return doc
+    if (!withholdsRows(req)) return doc
     for (const entry of found) deletePath(doc as Record<string, unknown>, entry.rowsPath)
     return doc
   }

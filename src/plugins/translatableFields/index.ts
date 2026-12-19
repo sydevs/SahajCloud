@@ -6,4 +6,4 @@ export {
   translatableFieldsPlugin,
   translationRowsOf,
 } from './plugin'
-export { isEmptyText, pickTranslation, type TranslationRow } from './resolve'
+export { isEmptyText, pickTranslation, ROWS_SUFFIX, type TranslationRow } from './resolve'

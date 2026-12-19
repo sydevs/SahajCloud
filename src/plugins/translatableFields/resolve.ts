@@ -1,5 +1,10 @@
+import type { PayloadRequest } from 'payload'
+
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { isRecord } from '@/lib/utilities/isRecord'
+
+/** The suffix `translatableFieldsPlugin` gives a translatable field's rows: `title` → `titleTranslations`. */
+export const ROWS_SUFFIX = 'Translations'
 
 /** One stored translation of a field. */
 export interface TranslationRow<V = unknown> {
@@ -14,12 +19,25 @@ export interface PickedTranslation<V = unknown> {
   language: string
 }
 
+/**
+ * Whether a read by this request has the language rows taken out of it: a signed-in caller who is
+ * not a manager. A job, with no user, reads them all.
+ */
+export const withholdsRows = (req: Pick<PayloadRequest, 'user'>): boolean =>
+  Boolean(req.user) && req.user?.collection !== 'managers'
+
 /** Whether a text row holds nothing to read. */
 export const isEmptyText = (value: unknown) => typeof value !== 'string' || value.trim() === ''
 
 /** Whether a rich-text row holds nothing to read. */
 export const isEmptyRichText = (value: unknown) =>
   !isRecord(value) || lexicalToPlainText(value).trim() === ''
+
+/** Whether a row holds nothing to read: a manager's read pads one per language offered. */
+export const isEmptyRow = (row: unknown): boolean =>
+  isRecord(row) &&
+  'language' in row &&
+  (typeof row.value === 'string' ? isEmptyText(row.value) : isEmptyRichText(row.value))
 
 /**
  * Whether a document listing `offered` is held in `language`. One listing no
