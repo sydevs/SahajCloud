@@ -441,18 +441,11 @@ export function buildProposedChanges(args: {
     // value, which is already the shortest honest way to show it.
     const grouped =
       !isReference(field) && (isBlockValue(args.before[key]) || isBlockValue(args.after[key]))
-    const render = (side: Record<string, unknown>): Line[] => {
+    const labelled = (side: Record<string, unknown>): Line[] => {
       const value = side[key]
       if (!isBlockValue(value)) {
         const text = formatValue(value, field)
         return text === null ? [] : [{ key, text }]
-      }
-      const schedule = key === 'schedule' && describeSchedule(value as Partial<EventSchedule>)
-      if (schedule) {
-        return [
-          { key: 'sentence', text: schedule.sentence },
-          { key: 'notes', text: [schedule.zone, ...schedule.notes].join(' · ') },
-        ]
       }
       const groupFields = nestedFields(field)
       const applicable = renderLines(value, key, groupFields, side, 0, true)
@@ -463,11 +456,33 @@ export function buildProposedChanges(args: {
       // noise; it is never a reason to show the reviewer nothing.
       return renderLines(value, key, groupFields, side, 0, false)
     }
-    const beforeLines = grouped ? render(args.before) : []
-    const afterLines = grouped ? render(args.after) : []
+    const render = (side: Record<string, unknown>): Line[] => {
+      const value = side[key]
+      const schedule =
+        isBlockValue(value) &&
+        key === 'schedule' &&
+        describeSchedule(value as Partial<EventSchedule>)
+      if (!schedule) return labelled(side)
+      return [
+        { key: 'sentence', text: schedule.sentence },
+        { key: 'notes', text: [schedule.zone, ...schedule.notes].join(' · ') },
+      ]
+    }
     const joined = (lines: Line[]) => (lines.length > 0 ? lines.map(display).join('\n') : null)
-    const before = grouped ? joined(beforeLines) : formatValue(args.before[key], field)
-    const after = grouped ? joined(afterLines) : formatValue(args.after[key], field)
+    let beforeLines = grouped ? render(args.before) : []
+    let afterLines = grouped ? render(args.after) : []
+    let before = grouped ? joined(beforeLines) : formatValue(args.before[key], field)
+    let after = grouped ? joined(afterLines) : formatValue(args.after[key], field)
+    // The patch reported this key, so something stored under it differs. Where
+    // the rendering says otherwise, show the fields themselves: a schedule
+    // sentence names no anchor for a running series, and `firstDate` is what the
+    // rule and `lastDate` are computed from. Accept writes it either way.
+    if (grouped && before === after) {
+      beforeLines = labelled(args.before)
+      afterLines = labelled(args.after)
+      before = joined(beforeLines)
+      after = joined(afterLines)
+    }
     if (before === after) continue
 
     changes.push({

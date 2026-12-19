@@ -444,6 +444,18 @@ describe('group blocks', () => {
     expect(keys).toEqual(['Venue Name', 'Street', 'City'])
   })
 
+  it('reports nothing when only a hidden key moved', () => {
+    // The fallback that surfaces a hidden schedule move must not surface noise:
+    // a Mapbox id is an opaque search result with nothing for a reviewer to judge.
+    expect(
+      buildProposedChanges({
+        before: { address: { mapboxId: 'x', city: 'Berlin' } },
+        after: { address: { mapboxId: 'y', city: 'Berlin' } },
+        fields: EVENT_FIELDS,
+      }),
+    ).toEqual([])
+  })
+
   it('diffs a group by whole lines, never by run-together fragments', () => {
     const [change] = buildProposedChanges({
       before: { address: { street: 'Hauptstr. 19', city: 'Berlin' } },
@@ -614,16 +626,20 @@ describe('schedule', () => {
     ])
   })
 
-  it('reports no change when only a running series’ anchor moved', () => {
-    // The wizard re-anchors the first date whenever a weekday is picked.
+  it('shows a moved anchor the sentence does not name', () => {
+    // A running series' sentence names no first date, and the wizard re-anchors
+    // one whenever a weekday is picked — but Accept writes the anchor the rule
+    // and `lastDate` are computed from, so a lone move cannot read as no change.
     const moved = { ...SUNDAYS, firstDate: '2025-01-12T23:00:00.000Z' }
-    expect(
-      buildProposedChanges({
-        before: { schedule: SUNDAYS },
-        after: { schedule: moved },
-        fields: EVENT_FIELDS,
-      }),
-    ).toEqual([])
+    const [change] = buildProposedChanges({
+      before: { schedule: SUNDAYS },
+      after: { schedule: moved },
+      fields: EVENT_FIELDS,
+    })
+    expect(change.lines?.filter((line) => line.kind !== 'same')).toEqual([
+      { kind: 'removed', label: 'First Date & Time', text: '19 Jan 2025, 23:00 UTC' },
+      { kind: 'added', label: 'First Date & Time', text: '12 Jan 2025, 23:00 UTC' },
+    ])
   })
 
   it('falls back to labelled lines when there is no first date to read', () => {

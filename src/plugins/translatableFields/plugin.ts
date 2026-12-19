@@ -229,10 +229,9 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
       required,
       virtual: true,
       // Not read-only, which Payload makes a virtual field by default: a plain
-      // write of this name is a real write (`writePlainValues`), and the
-      // proposal intake reads read-only as system-written. The declared
-      // condition is inert under `disabled` and is carried for a reader of the
-      // config: the rows are what the admin form hides by it.
+      // write of this name is a real write (`writePlainValues`), and the proposal
+      // intake reads read-only as system-written. The condition is inert under
+      // `disabled`, and carried so a reader of the config judges it on one field.
       admin: { disabled: true, readOnly: false, condition: admin.condition },
       hooks: { afterRead: [readTranslation(entry)] },
     } as Field

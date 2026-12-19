@@ -16,11 +16,10 @@ const EMPTY: Summary = {
 }
 
 /**
- * Read the schedule group's values from form state, where its sub-fields sit
- * as flat paths: `{groupPath}.{subField}`, and each break's at
- * `{groupPath}.exclusions.{row}.{subField}`. Taken as whatever sits at the
- * group's own level, so a schedule field added to `Events.ts` reaches the
- * banner with no edit here.
+ * The group's sub-fields sit at flat paths — `{groupPath}.{subField}`, a break's
+ * at `{groupPath}.exclusions.{row}.{subField}`. Read as whatever sits at the
+ * group's own level, so a field added to `Events.ts` reaches the banner with no
+ * edit here.
  */
 function extractScheduleValues(formState: FormState, groupPath: string): Partial<EventSchedule> {
   const prefix = `${groupPath}.`
@@ -54,5 +53,8 @@ export function summarizeSchedule(formState: FormState, groupPath: string): Summ
 
   const description = describeSchedule(values)
   if (!description) return null
-  return { title: description.sentence, detail: [description.zone, ...description.notes].join(' · ') }
+  return {
+    title: description.sentence,
+    detail: [description.zone, ...description.notes].join(' · '),
+  }
 }
