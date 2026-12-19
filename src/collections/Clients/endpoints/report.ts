@@ -12,6 +12,7 @@ import {
   mergeNominations,
   parseMountKey,
 } from '@/lib/clients/embedMetadata'
+import { mapSite } from '@/lib/clients/mapSite'
 import { siteHosts } from '@/lib/clients/site'
 import { errorResponse, parseBody, requireClientAccess } from '@/lib/endpoints'
 import { LOCALE_CODES } from '@/lib/locales'
@@ -110,6 +111,13 @@ export const embedReportBody = z.object({
     .optional()
     .catch(undefined)
     .describe("The embed's home view as its script names it; `null` when it names none."),
+  channel: z
+    .boolean()
+    .optional()
+    .catch(undefined)
+    .describe(
+      'Whether the app around the map answers the `SahajAtlasHost` channel. Sent only by a map an app opened.',
+    ),
   alternates: z
     .array(
       z
@@ -136,7 +144,7 @@ export const embedReportBody = z.object({
     .optional()
     .catch(undefined)
     .describe(
-      'Other pages this page names as translations of itself, each on this service’s own ' +
+      'Other pages this page names as translations of itself, each on this website’s own ' +
         'domain. Stored as pending map pages and checked on a later nightly pass; until one ' +
         'has loaded the page, a named page yields no canonical, alternate or sitemap row. ' +
         'A list longer than the cap is ignored, and so is any entry off the domain.',
@@ -170,14 +178,14 @@ const MOUNT_KEY_MESSAGES = {
 
 /** Declared internal: the widget's own telemetry channel, not an integrator surface (`docs/rules/openapi.md`). */
 const openapi = {
-  tags: ['Services'],
+  tags: ['Websites & Apps'],
   'x-internal': true,
   summary: 'Report an embed',
   description:
     'Used by the Sahaj Atlas widget to tell the CMS which page it is embedded on, one ' +
     'record per `origin` and `pathname`, and which other pages that page names as its own ' +
     "translations (`alternates`). Every page named, and the request's origin, must be on " +
-    "the client's domain.",
+    "the client's domain, which for an app is the atlas's own.",
   operationId: 'clientEmbedReport',
   requestBody: {
     required: true,
@@ -233,10 +241,10 @@ export const clientEmbedReport: Endpoint = {
     }
 
     // `req.user` is the full client doc — the API-key strategy loads it, which
-    // is why origin enforcement reads `site.domain` off it too. Reading
+    // is why origin enforcement reads the map's address off it too. Reading
     // `embedMetadata` from there keeps the no-op path free of any query.
     const client = req.user as Client
-    const hosts = siteHosts(client.site?.domain)
+    const hosts = siteHosts(mapSite(client).domain)
     if (!isHostAllowed(mount.host, hosts)) {
       req.payload.logger.warn({
         msg: 'clientEmbedReport: reported mount host is not the service’s domain',

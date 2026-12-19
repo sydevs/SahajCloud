@@ -14,7 +14,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { createElement } from 'react'
 
-import { CLIENT_IDS } from '@/fixture/clients'
 import { PAGE } from '@/fixture/content-ids'
 import { EVENT_IDS } from '@/fixture/events'
 import { ID } from '@/fixture/ids'
@@ -27,6 +26,9 @@ import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
 loadEnvFiles()
+
+// Imported once the env is loaded: this file reads `SAHAJATLAS_URL` as it loads.
+const { CLIENT_IDS } = await import('@/fixture/clients')
 
 /** Who assigns everything below. */
 const ASSIGNER = { id: ID.managers.admin, name: 'Anna Schmidt', email: 'anna.schmidt@example.org' }
@@ -93,6 +95,16 @@ const SCENARIOS: Scenario[] = [
     label: 'website · live, two things to fix',
     note: 'the map is too small to browse, and a search check fails: the Status row lists both',
     managed: { clients: [CLIENT_IDS.tooSmall] },
+  },
+  {
+    label: 'app · map works',
+    note: 'asked to look after a mobile app that shows the map',
+    managed: { clients: [CLIENT_IDS.atlasApp] },
+  },
+  {
+    label: 'app · nobody opened the map for a long while',
+    note: 'asked to look after a mobile app whose map went quiet',
+    managed: { clients: [CLIENT_IDS.quietApp] },
   },
   {
     label: 'atlas · region, website and classes together',
@@ -209,7 +221,9 @@ async function main() {
         name: 'Jean Moreau',
         project: 'sahaj-atlas' as const,
         bounced: { ...bounced, url: null },
-        items: [{ kind: 'class' as const, title: 'Thursday Evening Meditation', url: server }],
+        items: [
+          { collection: 'events' as const, title: 'Thursday Evening Meditation', url: server },
+        ],
         region: 'Lyon',
         supportEmail: 'contact@sydevelopers.com',
       },
@@ -221,7 +235,7 @@ async function main() {
         name: 'SahajCloud support',
         project: 'wemeditate-web' as const,
         bounced: { ...bounced, url: server },
-        items: [{ kind: 'page' as const, title: 'Welcome to meditation', url: server }],
+        items: [{ collection: 'pages' as const, title: 'Welcome to meditation', url: server }],
         region: null,
         supportEmail: 'contact@sydevelopers.com',
       },
@@ -233,7 +247,7 @@ async function main() {
         name: 'SahajCloud support',
         project: 'sahaj-atlas' as const,
         bounced: { ...bounced, url: server },
-        items: [{ kind: 'website' as const, title: 'Sahaja Yoga Lyon', url: server }],
+        items: [{ collection: 'clients' as const, title: 'Sahaja Yoga Lyon', url: server }],
         region: null,
         supportEmail: 'contact@sydevelopers.com',
       },

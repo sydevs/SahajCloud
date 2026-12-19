@@ -66,7 +66,7 @@ const FALLBACK_CLIENT_MEMO_KEY = 'atlas:canonicalFallbackClientId'
  * for a row in hand. Canonical URLs, the sitemap, the SEO root, the fallback client and
  * registrant emails all read it, so a condition added to one alone leaves the rest stale.
  */
-const CANONICAL_ELIGIBLE = [
+export const CANONICAL_ELIGIBLE = [
   { 'canonical.owned': { equals: true } },
   // An inactive service has not been signed off: a correctness rule, not a read mode.
   { enabled: { equals: true } },

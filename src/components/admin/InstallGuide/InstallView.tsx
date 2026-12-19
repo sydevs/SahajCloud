@@ -6,8 +6,8 @@ import { executeAccess } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import { ownedHost } from '@/lib/clients/site'
+import type { Appearance } from '@/lib/clients/appearance'
+import { mapSite } from '@/lib/clients/mapSite'
 import { serverEnv } from '@/lib/env/server'
 import { getLanguageOptions } from '@/lib/locales'
 import { MAILING_LIST_PROVIDER_LABELS } from '@/lib/mailingList/types'
@@ -16,9 +16,10 @@ import type { Client } from '@/payload-types'
 import { USER_EMAIL_FROM } from '@/plugins/email'
 
 import { CenteredNotice } from '../CenteredNotice'
-import { type Appearance, InstallGuide } from './InstallGuide'
+import { InstallGuide } from './guide/InstallGuide'
 import styles from './InstallGuide.module.css'
 import { loadInstallRecord } from './installRecord'
+import { loadRegionLinks } from '../RegionOwnership/regionLinks'
 
 /**
  * The Install tab's server half (#1055).
@@ -46,7 +47,7 @@ export default async function InstallView(
     <SetDocumentStepNav
       collectionSlug="clients"
       id={Number.isInteger(clientId) ? clientId : undefined}
-      pluralLabel="Services"
+      pluralLabel="Websites & Apps"
       useAsTitle={req.payload.collections.clients.config.admin?.useAsTitle}
       view="Install"
     />
@@ -59,34 +60,21 @@ export default async function InstallView(
   )
 
   if (!Number.isInteger(clientId)) {
-    return notice(
-      'Not yet',
-      'Save this service first. There is nothing to install until it has a key.',
-    )
+    return notice('Not yet', 'Save this website or app first.')
   }
 
-  // The gate. `overrideAccess: false` with the caller's own `req` is what makes
-  // the document-manager path decide, exactly as it does for the edit view.
-  let client: Client
-  try {
-    client = await req.payload.findByID({
-      collection: 'clients',
-      id: clientId,
-      depth: 0,
-      overrideAccess: false,
-      req,
-    })
-  } catch {
-    return notice(
-      'Not available',
-      'You do not manage this service, so its install details are not shown.',
-    )
-  }
+  const unavailable = () => notice('Not available', 'You do not manage this website or app.')
 
-  if (!client.roles?.includes('sahaj-atlas-client')) {
+  // ⚠ The #1126 gate: `loadInstallRecord` reads as the caller (`readAsRequestUser`) before any
+  // `overrideAccess` read, so nothing below it runs for a row the caller may not see.
+  const record = await loadInstallRecord(req, clientId)
+  if (!record) return unavailable()
+  const { client } = record
+
+  if (!record.atlas) {
     return notice(
       'No atlas to install',
-      'This service does not use the Sahaj Atlas yet. An admin can turn it on under Edit → Config → Access.',
+      `This ${client.type} does not use the Sahaj Atlas yet. An admin can turn it on under Edit → Config → Access.`,
     )
   }
 
@@ -94,28 +82,40 @@ export default async function InstallView(
   // `Cache-Control: no-store` guards it. What keeps that safe is a
   // cookie-authenticated — hence uncacheable — route and no session replay:
   // check both before changing either.
+  const apiKey = await revealApiKey(props, clientId)
+  let appearance: Appearance
+  try {
+    appearance = await readAppearance(props, clientId, client.type)
+  } catch {
+    return unavailable()
+  }
+  const editUrl = formatAdminURL({
+    adminRoute: req.payload.config.routes.admin,
+    path: `/collections/clients/${clientId}`,
+  })
+
   return (
     <>
       {stepNav}
       <InstallGuide
-        apiKey={await revealApiKey(props, clientId)}
+        apiKey={apiKey}
         clientId={clientId}
         cmsUrl={getServerUrl()}
-        editUrl={formatAdminURL({
-          adminRoute: req.payload.config.routes.admin,
-          path: `/collections/clients/${clientId}`,
-        })}
-        initialEmbedMetadata={(client.embedMetadata ?? null) as EmbedMetadata | null}
-        initialNominatedPages={client.nominatedPages}
+        editUrl={editUrl}
+        initial={{
+          embedMetadata: client.embedMetadata,
+          nominatedPages: client.nominatedPages,
+          canonical: client.canonical,
+          enabled: client.enabled,
+          site: client.site,
+        }}
         initialLanguage={client.language ?? null}
-        initialPages={client.canonical?.pages ?? null}
-        initialOwned={ownedHost(client) !== null}
-        initialSite={client.site ?? null}
+        initialSite={mapSite(client)}
         languageOptions={getLanguageOptions()}
-        appearance={await readAppearance(props, client)}
-        regionName={
-          (await loadInstallRecord(props.initPageResult.req, client.id))?.regionName ?? null
-        }
+        appearance={appearance}
+        region={record.region}
+        regionLinks={await loadRegionLinks(req, clientId)}
+        type={client.type}
         widgetUrl={serverEnv.SAHAJATLAS_URL}
       />
     </>
@@ -123,7 +123,27 @@ export default async function InstallView(
 }
 
 /** What the Install tab's "Make it yours" previews, as the record holds it. */
-async function readAppearance(props: DocumentViewServerProps, client: Client): Promise<Appearance> {
+async function readAppearance(
+  props: DocumentViewServerProps,
+  clientId: number,
+  type: Client['type'],
+): Promise<Appearance> {
+  // As the caller, so a field they may not read stays unread.
+  const client = await props.initPageResult.req.payload.findByID({
+    collection: 'clients',
+    id: clientId,
+    depth: 0,
+    select: {
+      logo: true,
+      color1: true,
+      color2: true,
+      color3: true,
+      supportEmail: true,
+      mailingList: true,
+    },
+    overrideAccess: false,
+    req: props.initPageResult.req,
+  })
   const list = client.mailingList
   return {
     logoUrl: await readLogoUrl(props, client.logo),
@@ -133,7 +153,9 @@ async function readAppearance(props: DocumentViewServerProps, client: Client): P
       color3: client.color3 ?? null,
     },
     replyTo: client.supportEmail || USER_EMAIL_FROM,
-    mailingList: list?.provider ? MAILING_LIST_PROVIDER_LABELS[list.provider] : null,
+    ...(type === 'app'
+      ? {}
+      : { mailingList: list?.provider ? MAILING_LIST_PROVIDER_LABELS[list.provider] : null }),
   }
 }
 
@@ -158,7 +180,7 @@ async function readLogoUrl(
 }
 
 /**
- * The service's own API key, in plaintext, or `null`.
+ * The website's or app's own API key, in plaintext, or `null`.
  *
  * ⚠ **The `apiKey` field's `update` lock is evaluated here**, the last gate
  * Payload's own reveal endpoint applies: `managersOnlyFieldAccess` passes a

@@ -3,18 +3,17 @@ import type { PayloadRequest } from 'payload'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import type { UserMessageContext } from '@/emails/UserMessageEmail'
 
-/** Said in an email subject when the relaying service cannot be resolved. */
-const UNKNOWN_CLIENT = 'Unknown service'
+const UNKNOWN_SOURCE = 'Unknown website or app'
 
 /**
- * The relaying service's name, for an email subject.
+ * The name of the website or app a message came through.
  *
  * Read here rather than populated at `depth: 1` so the submission read stays a
  * single narrow query — and so a deleted client degrades to a label instead of
  * throwing in a job nobody is watching.
  */
-export async function clientNameFor(req: PayloadRequest, clientId: number | null): Promise<string> {
-  if (clientId == null) return UNKNOWN_CLIENT
+export async function messageSource(req: PayloadRequest, clientId: number | null): Promise<string> {
+  if (clientId == null) return UNKNOWN_SOURCE
 
   const client = await req.payload.findByID({
     collection: 'clients',
@@ -26,9 +25,7 @@ export async function clientNameFor(req: PayloadRequest, clientId: number | null
     req,
   })
 
-  return typeof client?.label === 'string' && client.label.trim() !== ''
-    ? client.label
-    : UNKNOWN_CLIENT
+  return client?.label?.trim() || UNKNOWN_SOURCE
 }
 
 /**

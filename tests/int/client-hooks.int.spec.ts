@@ -23,35 +23,7 @@ describe('Client Hooks', () => {
     await cleanup()
   })
 
-  describe('validateClientData', () => {
-    it('adds primaryContact to managers array if missing', async () => {
-      // Create two managers
-      const manager1 = await testData.createManager(payload, {
-        name: 'Manager 1',
-        type: 'admin' as const,
-      })
-      const manager2 = await testData.createManager(payload, {
-        name: 'Manager 2',
-        type: 'admin' as const,
-      })
-
-      // Create client with primaryContact not in managers list
-      const client = (await payload.create({
-        collection: 'clients',
-        data: {
-          label: 'Test Client',
-          managers: [manager1.id], // Only manager1
-          primaryContact: manager2.id, // manager2 not in list
-          roles: ['wemeditate-web-client'],
-        },
-      })) as Client
-
-      // primaryContact should have been added to managers
-      const managerIds = client.managers?.map((m) => (typeof m === 'object' ? m.id : m))
-      expect(managerIds).toContain(manager2.id)
-      expect(managerIds).toContain(manager1.id)
-    })
-
+  describe('usage stats', () => {
     it('initializes usage stats on create', async () => {
       const client = await testData.createClient(payload, adminUserId)
 
@@ -120,45 +92,6 @@ describe('Client Hooks', () => {
       })) as Client
 
       expect(updated.clientId).toBe(original)
-    })
-  })
-
-  describe('primaryContact conditional requirement', () => {
-    it('allows a single-manager client with no primaryContact', async () => {
-      const solo = await testData.createManager(payload, {
-        name: 'Solo Manager',
-        type: 'admin' as const,
-      })
-
-      // The primaryContact field is hidden (condition false) for a single
-      // manager, so its `required` is skipped — creating without it succeeds.
-      const client = (await payload.create({
-        collection: 'clients',
-        data: {
-          label: 'Single-manager client',
-          managers: [solo.id],
-          roles: ['wemeditate-web-client'],
-        },
-      })) as Client
-
-      expect(client.id).toBeDefined()
-      expect(client.primaryContact ?? null).toBeNull()
-    })
-
-    it('requires primaryContact when more than one manager is assigned', async () => {
-      const m1 = await testData.createManager(payload, { name: 'Mgr One', type: 'admin' as const })
-      const m2 = await testData.createManager(payload, { name: 'Mgr Two', type: 'admin' as const })
-
-      await expect(
-        payload.create({
-          collection: 'clients',
-          data: {
-            label: 'Multi-manager client without contact',
-            managers: [m1.id, m2.id],
-            roles: ['wemeditate-web-client'],
-          },
-        }),
-      ).rejects.toThrow()
     })
   })
 

@@ -6,14 +6,13 @@ import React from 'react'
 import { SummaryCard } from '@/components/admin/SummaryCard'
 import { primaryPageUrl } from '@/lib/clients/site'
 
-import { InstallProgressBar } from './InstallProgress'
 import { loadInstallRecord } from './installRecord'
+import { InstallProgressBar } from './status/InstallProgress'
 
 /**
- * Where this service's atlas lives, read-only, at the top of the Atlas tab. The
- * Install tab owns all of it, so this shows the answer and links there rather than
- * offering a second place to change it. A server component, so it reads the row
- * itself: `site` is `admin.disabled`, which keeps it out of form state.
+ * Where this website's or app's atlas lives, read-only: the Install tab owns all of it, so this
+ * links there. A server component, because `site` is `admin.disabled` and so out of the form state
+ * a client component would read.
  */
 const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) => {
   const id = (data as { id?: unknown } | undefined)?.id
@@ -21,7 +20,7 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
 
   const record = await loadInstallRecord(req, id)
   if (!record) return null
-  const { client, owned, regionName, milestones } = record
+  const { client, owned, region, milestones } = record
   const installUrl = formatAdminURL({
     adminRoute: payload.config.routes.admin,
     path: `/collections/clients/${id}/install`,
@@ -30,19 +29,21 @@ const InstallSummary: UIFieldServerComponent = async ({ data, payload, req }) =>
   return (
     <SummaryCard
       items={[
-        { label: 'Embed location', value: primaryPageUrl(client.site) ?? 'Not set yet' },
+        ...(client.type === 'website'
+          ? [{ label: 'Embed location', value: primaryPageUrl(client.site) ?? 'Not set yet' }]
+          : []),
         {
           label: 'Region',
-          value: `${regionName ?? 'Worldwide'}${
+          value: `${region.name ?? 'Worldwide'}${
             owned
-              ? regionName === null
-                ? ' — classes in regions without a site of their own are linked to your website'
-                : ' — all classes in this region are linked to your website'
+              ? region.name === null
+                ? ' — this website is the official site for classes in regions without one of their own'
+                : ' — this website is the official site for its classes'
               : ''
           }`,
         },
       ]}
-      link={{ href: installUrl, label: 'Change these on the Install tab' }}
+      link={{ href: installUrl, label: 'Open the Install tab' }}
     >
       <InstallProgressBar milestones={milestones} />
     </SummaryCard>

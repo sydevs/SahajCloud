@@ -184,14 +184,16 @@ export const Managers: CollectionConfig = {
             {
               name: 'managedClients',
               type: 'join',
+              label: 'Managed Websites & Apps',
               collection: 'clients',
               on: 'managers',
-              // ⚠ Atlas services only: this join is the `atlas-service-manager`
-              // role, and a manager listed on an app's key looks after no atlas.
+              // ⚠ Atlas keys only: this join is the `atlas-service-manager` role, and a
+              // manager listed on a key without the atlas role looks after no atlas.
               where: { roles: { contains: 'sahaj-atlas-client' } },
               admin: {
                 condition: hideUntilCreated,
-                description: 'Sahaj Atlas services — websites — this manager looks after.',
+                description:
+                  'Websites and apps with the Sahaj Atlas that this manager looks after.',
               },
             },
           ],

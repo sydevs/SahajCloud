@@ -33,7 +33,7 @@ const KIND: Record<OpenItemsRow['kind'], { icon: LucideIcon; label: string }> = 
   proposal: { icon: FilePlus, label: 'Proposed event' },
   refusal: { icon: UserX, label: 'Sign-up' },
   'delivery-failed': { icon: MailWarning, label: 'Undelivered' },
-  service: { icon: Globe, label: 'Website' },
+  service: { icon: Globe, label: 'Website or app' },
 }
 
 function StatusPill({ status }: { status: OpenItemsRow['statuses'][number] }) {

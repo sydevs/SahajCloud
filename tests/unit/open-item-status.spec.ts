@@ -397,8 +397,7 @@ describe('openItem', () => {
       const { placing } = openItem(service({ searchProblem: false, tooSmall: BOX }), NOW)
       expect(actionPrompt(placing)).toEqual({
         after: '.',
-        before:
-          'Your atlas embed is too small. It’s currently 220×640 pixels, but it needs to be at least 280×360 pixels. Check ',
+        before: 'The map is 220×640 pixels on your page. It needs at least 280×360 pixels. Check ',
         href: PAGE,
         link: 'your site',
       })
@@ -464,6 +463,22 @@ describe('openItem', () => {
       })
     })
 
+    it('asks whether an app nobody opened for a long while still works', () => {
+      const item = openItem(
+        {
+          id: 47,
+          kind: 'service',
+          notInstalled: null,
+          quietSince: '2026-08-04T07:00:00.000Z',
+          title: 'Atlas App',
+        },
+        NOW,
+      )
+      expect(item.statuses.map((s) => s.key)).toEqual(['app-quiet'])
+      expect(item.placing.lines).toEqual(['Last opened 4 Aug 2026'])
+      expect(item.since).toBe('2026-08-04T07:00:00.000Z')
+    })
+
     const notInstalled = (state: 'not-detected' | 'unconfirmed'): OpenItemRow => ({
       addedAt: '2026-11-04T07:00:00.000Z',
       id: 43,
@@ -471,7 +486,7 @@ describe('openItem', () => {
       notInstalled: state,
       title: 'Yoga Essonne',
     })
-    const followUp = { after: ' and follow up with the service.', link: 'Review the install' }
+    const followUp = { after: ' and follow up with its managers.', link: 'Review the install' }
 
     it('lists a service that never installed, dated from when it was added', () => {
       const item = openItem(notInstalled('not-detected'), NOW)

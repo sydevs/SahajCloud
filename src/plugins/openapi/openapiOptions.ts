@@ -24,9 +24,21 @@ export const openapiOptions = {
   adjustGeneratedSpec: (spec: Spec) => {
     spec.components ??= {}
     spec.components.schemas = { ...spec.components.schemas, ...CUSTOM_ENDPOINT_SCHEMAS }
+    nameComponentsValidly(spec)
     restoreFindByIdResponses(spec)
   },
 } satisfies PluginOptions
+
+/**
+ * payload-oapi names each component and `operationId` after a collection's label, spaces removed,
+ * so `Website / App` names one `Website/App`: not a legal component name, and a `$ref` to it reads
+ * as a path into a component called `Website`. The plural's `&` breaks a generated client's
+ * `listWebsites&Apps` the same way.
+ */
+function nameComponentsValidly(spec: Spec): void {
+  const renamed = JSON.stringify(spec).replace(/(Websites?)[/&](Apps?)/g, '$1$2')
+  Object.assign(spec, JSON.parse(renamed))
+}
 
 const MUTATE_RESPONSE_REF = /^#\/components\/responses\/Mutate(\w+)Response$/
 

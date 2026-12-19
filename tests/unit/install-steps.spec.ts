@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
+import { hostHints, readAtlasAddress } from '../../src/components/admin/InstallGuide/model/address'
+import {
+  tracksFor,
+  WORDPRESS_DEFAULT_PATH,
+  WORDPRESS_PLUGIN_ZIP_URL,
+} from '../../src/components/admin/InstallGuide/steps/steps'
+import { CONTENT_ELEMENT_ID } from '../../src/components/admin/InstallGuide/steps/templates'
 import {
   type Action,
-  hostHints,
   type PlatformId,
   PLATFORM_LABELS,
-  readAtlasAddress,
-  signalFor,
   SIZING_HELP,
   type Step,
   stepForCheck,
@@ -14,11 +18,7 @@ import {
   TRACK_META,
   type TrackId,
   TRACKS_BY_PLATFORM,
-  tracksFor,
-  WORDPRESS_DEFAULT_PATH,
-  WORDPRESS_PLUGIN_ZIP_URL,
-} from '../../src/components/admin/InstallGuide/steps'
-import { CONTENT_ELEMENT_ID } from '../../src/components/admin/InstallGuide/templates'
+} from '../../src/components/admin/InstallGuide/steps/trackMeta'
 import { asksInSiteLanguage, hasSearchListings } from '../../src/lib/clients/site'
 
 /**
@@ -34,6 +34,7 @@ const VALUES = {
   prefix: 'free-classes',
   atlasUrl: '/free-classes',
   cmsUrl: 'https://cms.sahajatlas.com',
+  pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
 }
 
@@ -58,8 +59,9 @@ describe('the four platform choices', () => {
     expect(Object.keys(PLATFORM_LABELS)[0]).toBe('custom')
   })
 
-  it('offers the five platforms', () => {
+  it('offers the five website platforms, and one for apps', () => {
     expect(Object.keys(PLATFORM_LABELS).sort()).toEqual([
+      'app',
       'custom',
       'iframe',
       'squarespace',
@@ -83,20 +85,14 @@ describe('the four platform choices', () => {
     expect(reachable.sort()).toEqual(TRACK_IDS.sort())
   })
 
-  it('tells the volunteer how to recognise their own site, per track', () => {
+  it('tells the volunteer how to recognise their own site, per website track', () => {
     for (const id of TRACK_IDS) {
-      expect(tracks[id].recognise.length, id).toBeGreaterThan(0)
+      expect(Boolean(tracks[id].recognise), id).toBe(tracks[id].platform !== 'app')
     }
   })
 })
 
 describe('every track', () => {
-  it('agrees with the CMS about which tracks get search checks', () => {
-    for (const id of Object.keys(TRACK_META) as TrackId[]) {
-      expect(TRACK_META[id].searchListings !== false, id).toBe(hasSearchListings(id))
-    }
-  })
-
   it('asks for the language wherever the CMS checks the site against it', () => {
     // A language failure is marked on the picker, so a track without one would hide it.
     for (const id of Object.keys(TRACK_META) as TrackId[]) {
@@ -181,7 +177,9 @@ describe('every track', () => {
     for (const id of TRACK_IDS) {
       for (const snippet of allSteps(tracks[id]).flatMap(snippetsOf)) {
         expect(snippet.value, `${id}/${snippet.label}`).not.toContain('undefined')
-        expect(snippet.value, `${id}/${snippet.label}`).not.toContain('${')
+        // Gradle fills these two in itself.
+        const value = snippet.value.replaceAll(/\$\{(property\(|applicationId\})/g, '')
+        expect(value, `${id}/${snippet.label}`).not.toContain('${')
       }
     }
   })
@@ -347,13 +345,13 @@ describe('Squarespace', () => {
 
   it('is one track, with no search listings to promise', () => {
     expect(TRACKS_BY_PLATFORM.squarespace).toEqual(['squarespace'])
-    expect(track.searchListings).toBe(false)
+    expect(hasSearchListings(track.id)).toBe(false)
     expect(track.more).toBeUndefined()
   })
 
   it('names the plan that runs code, and offers the iframe track below it', () => {
     expect(track.requires?.title).toMatch(/Core/)
-    expect(track.requires?.text).toMatch(/Public/)
+    expect(JSON.stringify(track.steps)).toMatch(/choose Public/)
     expect(track.requires?.action).toMatchObject({ label: /Iframe only/, to: 'iframe' })
   })
 
@@ -385,7 +383,7 @@ describe('Squarespace', () => {
 
 describe('readAtlasAddress — a Squarespace slug', () => {
   it('holds a Squarespace address to one lowercase word, naming Squarespace', () => {
-    const read = (input: string) => readAtlasAddress(input, { oneLevel: 'Squarespace' })
+    const read = (input: string) => readAtlasAddress(input, 'squarespace')
     expect(read('https://site.org/classes').path).toBe('/classes')
     expect(read('https://site.org/about/classes').problem).toMatch(/On Squarespace/)
     expect(read('https://site.org/Classes').problem).toMatch(/lowercase/)
@@ -408,14 +406,6 @@ describe('stepForCheck', () => {
   it('sends a missing sitemap entry to the router code, whose _SiteMap it is', () => {
     expect(stepForCheck(track, 'sitemap')).toBe('paste-routers')
   })
-
-  it('groups the three head checks into one signal', () => {
-    expect(signalFor('title')).toBe('head')
-    expect(signalFor('canonical')).toBe('head')
-    expect(signalFor('json-ld')).toBe('head')
-    expect(signalFor('body')).toBe('body')
-    expect(signalFor('sitemap')).toBe('sitemap')
-  })
 })
 
 /**
@@ -437,15 +427,10 @@ describe('SIZING_HELP', () => {
 })
 
 describe('hostHints', () => {
-  const hints = (
-    url: string,
-    platform: PlatformId,
-    options: { trackId?: TrackId | null; saved?: string | null } = {},
-  ) =>
+  const hints = (url: string, trackId: TrackId, options: { saved?: string | null } = {}) =>
     hostHints({
-      address: readAtlasAddress(url, { oneLevel: platform === 'wix' ? 'Wix' : undefined }),
-      platform,
-      trackId: options.trackId ?? null,
+      address: readAtlasAddress(url, trackId),
+      trackId,
       savedDomain: options.saved === undefined ? URL.parse(url)?.hostname : options.saved,
     })
   const titles = (list: ReturnType<typeof hints>) => list.map((hint) => hint.title)
@@ -459,7 +444,7 @@ describe('hostHints', () => {
     const list = hints('https://sahajayoga.ca/classes', 'custom', { saved: 'other.org' })
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({ tone: 'warning' })
-    expect(list[0].title).toBe('This moves the service to sahajayoga.ca')
+    expect(list[0].title).toBe('This moves your map to sahajayoga.ca')
   })
 
   it('treats the www twin as the same site, and a first address as no move', () => {
@@ -496,10 +481,10 @@ describe('hostHints', () => {
 
   it('points a WordPress.com address at the WordPress.com track, until it is chosen', () => {
     const url = 'https://sahajayoga.wordpress.com/classes'
-    const [hint] = hints(url, 'wordpress', { trackId: 'wp-selfhosted' })
+    const [hint] = hints(url, 'wp-selfhosted')
     expect(hint).toMatchObject({ action: { label: 'Switch to WordPress.com', to: 'wp-com' } })
     expect(hint.tone).toBeUndefined()
-    expect(hints(url, 'wordpress', { trackId: 'wp-com' })).toEqual([])
+    expect(hints(url, 'wp-com')).toEqual([])
   })
 
   it('is not fooled by a lookalike domain', () => {
@@ -508,8 +493,7 @@ describe('hostHints', () => {
 })
 
 describe('readAtlasAddress', () => {
-  const read = (input: string, wix = false) =>
-    readAtlasAddress(input, { oneLevel: wix ? 'Wix' : undefined })
+  const read = (input: string, wix = false) => readAtlasAddress(input, wix ? 'wix' : undefined)
 
   it('takes the path out of a whole address, which is what a volunteer copies', () => {
     expect(read('https://www.sahajayoga.org.uk/classes')).toEqual({
@@ -538,7 +522,7 @@ describe('readAtlasAddress', () => {
   it('keeps a nested page anywhere but Wix', () => {
     expect(read('https://site.org/about/classes').path).toBe('/about/classes')
     expect(read('https://site.org/about/classes', true).problem).toMatch(
-      /straight after your domain/,
+      /one word after your domain/,
     )
   })
 

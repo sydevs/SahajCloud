@@ -1,0 +1,7 @@
+.status {
+  margin-top: calc(var(--base) * 0.5);
+}
+
+.status :global(.banner) {
+  margin-bottom: 0;
+}
