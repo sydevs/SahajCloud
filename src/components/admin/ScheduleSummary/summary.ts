@@ -56,5 +56,5 @@ export function summarizeSchedule(formState: FormState, groupPath: string): Summ
 
   const description = describeSchedule(values)
   if (!description) return null
-  return { title: description.sentence, detail: description.notes.join(' · ') }
+  return { title: description.sentence, detail: [description.zone, ...description.notes].join(' · ') }
 }

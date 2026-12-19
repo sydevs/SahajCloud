@@ -478,7 +478,7 @@ export function buildProposedChanges(args: {
       if (schedule) {
         return [
           { key: 'sentence', text: schedule.sentence },
-          { key: 'notes', text: schedule.notes.join(' · ') },
+          { key: 'notes', text: [schedule.zone, ...schedule.notes].join(' · ') },
         ]
       }
       return renderGroup(value, key, nestedFields(field), side)

@@ -10,6 +10,7 @@ import type { FormState } from 'payload'
 
 import { describe, expect, it } from 'vitest'
 
+import { liveScheduleSummary } from '@/components/admin/EventImport/scheduleSummary'
 import { summarizeSchedule } from '@/components/admin/ScheduleSummary/summary'
 import { describeSchedule } from '@/lib/schedule/summary'
 import type { EventSchedule } from '@/types/schedule'
@@ -34,7 +35,8 @@ describe('describeSchedule', () => {
       }),
     ).toEqual({
       sentence: 'Every week on Sunday, Tuesday at 6:00–6:30 PM',
-      notes: ['New York time'],
+      zone: 'New York time',
+      notes: [],
     })
   })
 
@@ -44,17 +46,17 @@ describe('describeSchedule', () => {
       interval: 1,
       weekdays: ['TU'],
     }
-    expect(described({ ...weekly, ...BERLIN })?.notes).toEqual(['Berlin time'])
+    expect(described({ ...weekly, ...BERLIN })?.notes).toEqual([])
     expect(
       described({ ...weekly, firstDate: '2027-01-05T17:30:00.000Z', firstDate_tz: 'Europe/Berlin' })
         ?.notes,
-    ).toEqual(['Berlin time', 'Starting 5 Jan 2027'])
+    ).toEqual(['Starting 5 Jan 2027'])
   })
 
   it('names the single date of a one-off', () => {
     expect(
       described({ firstDate: '2026-06-10T09:00:00.000Z', firstDate_tz: 'Asia/Tokyo' }),
-    ).toEqual({ sentence: 'Once, on 10 Jun 2026 at 6:00 PM', notes: ['Tokyo time'] })
+    ).toEqual({ sentence: 'Once, on 10 Jun 2026 at 6:00 PM', zone: 'Tokyo time', notes: [] })
   })
 
   it('ends an `until` series on its own last day, not the next one', () => {
@@ -140,7 +142,7 @@ describe('describeSchedule', () => {
           { startDate: '2027-04-01T00:00:00.000Z' },
         ],
       })?.notes,
-    ).toEqual(['Berlin time', 'Breaks: 24 Dec 2026 – 2 Jan 2027 (Holidays); 1 Apr 2027'])
+    ).toEqual(['Breaks: 24 Dec 2026 – 2 Jan 2027 (Holidays); 1 Apr 2027'])
   })
 
   it.each([
@@ -148,9 +150,7 @@ describe('describeSchedule', () => {
     ['Etc/GMT-3', 'UTC+3'],
     ['America/Argentina/Buenos_Aires', 'Buenos Aires time'],
   ])('names the zone %s as %s', (zone, name) => {
-    expect(described({ firstDate: BERLIN.firstDate, firstDate_tz: zone as 'UTC' })?.notes).toEqual([
-      name,
-    ])
+    expect(described({ firstDate: BERLIN.firstDate, firstDate_tz: zone as 'UTC' })?.zone).toBe(name)
   })
 
   it('has nothing to say about an unparseable first date', () => {
@@ -183,5 +183,14 @@ describe('schedule banner', () => {
       title: 'Every week on Monday at 6:30 PM',
       detail: 'Berlin time · Breaks: 24 Dec 2026',
     })
+  })
+})
+
+describe('import results row', () => {
+  it('names the zone beside the sentence', () => {
+    // Nothing else on the row says which zone the clock times are read in.
+    expect(liveScheduleSummary({ ...BERLIN, recurrenceType: 'WEEKLY', interval: 1 }, false)).toBe(
+      'Every week on Monday at 6:30 PM · Berlin time',
+    )
   })
 })

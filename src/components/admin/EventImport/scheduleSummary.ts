@@ -1,6 +1,7 @@
 /**
  * A class's schedule in a few words, for the import result's Details column:
- * "Every week on Tuesday at 7:00 PM", "One-off on 12 Nov · 18:00", "On-demand".
+ * "Every week on Tuesday at 7:00 PM · London time", "One-off on 12 Nov · 18:00",
+ * "On-demand".
  *
  * Two readers, because two sources: a created class's live schedule (which
  * may have been edited since), and a skipped row's CSV cells, which may be
@@ -35,13 +36,18 @@ function shortDate(iso: string): string {
 const withTime = (text: string, time: null | string | undefined): string =>
   time ? `${text} · ${time}` : text
 
-/** A created class's schedule as it stands now, in the Events form's own words. */
+/**
+ * A created class's schedule as it stands now, in the Events form's own words.
+ * An import carries whatever a volunteer uploaded, so the row names the zone
+ * its clock times are read in — nothing else on the row says.
+ */
 export function liveScheduleSummary(
   schedule: Partial<EventSchedule> | null | undefined,
   inactive: boolean | null | undefined,
 ): string {
   if (inactive || !schedule) return 'On-demand'
-  return describeSchedule(schedule)?.sentence ?? 'On-demand'
+  const described = describeSchedule(schedule)
+  return described ? `${described.sentence} · ${described.zone}` : 'On-demand'
 }
 
 /** A skipped row's schedule cells, echoed as the volunteer wrote them. */

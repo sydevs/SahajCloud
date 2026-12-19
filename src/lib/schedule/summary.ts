@@ -13,7 +13,9 @@ import { minutesOfDay } from './time'
 interface ScheduleDescription {
   /** e.g. `Every week on Sunday, Tuesday at 6:00–6:30 PM`. */
   sentence: string
-  /** The zone, a future start, the breaks — each a short phrase. */
+  /** The zone the sentence's clock times are read in, e.g. `New York time`. */
+  zone: string
+  /** A future start and the breaks — each a short phrase, and often none. */
   notes: string[]
 }
 
@@ -115,7 +117,7 @@ export function describeSchedule(
   const date = formatShortDate(schedule.firstDate, timeZone)
 
   if (!schedule.recurrenceType) {
-    return { sentence: `Once, on ${date} at ${time}`, notes: [zone] }
+    return { sentence: `Once, on ${date} at ${time}`, zone, notes: [] }
   }
 
   // The rule falls back to the first date for a day the fields leave out.
@@ -131,6 +133,7 @@ export function describeSchedule(
 
   return {
     sentence: `${phrase} at ${time}${ending(schedule)}`,
-    notes: [zone, ...(upcoming ? [`Starting ${date}`] : []), ...(skipped ? [skipped] : [])],
+    zone,
+    notes: [...(upcoming ? [`Starting ${date}`] : []), ...(skipped ? [skipped] : [])],
   }
 }
