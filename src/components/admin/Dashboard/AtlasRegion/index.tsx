@@ -4,6 +4,8 @@ import { SetStepNav } from '@payloadcms/ui'
 
 import { getAtlasRegionData } from './data'
 import { CenteredNotice } from '../../CenteredNotice'
+import { parseRegistrationQuery } from '../../EventRegistrations/data'
+import { RegistrationsList } from '../../EventRegistrations/RegistrationsList'
 import styles from '../shared/Dashboard.module.css'
 import { AddProgramButton, HomeHeader } from '../shared/HomeHeader'
 import { parseDashboardQuery } from '../shared/model'
@@ -23,7 +25,11 @@ type AtlasRegionProps = {
  * anything is read.
  */
 export default async function AtlasRegion({ req, searchParams }: AtlasRegionProps) {
-  const data = await getAtlasRegionData(req, parseDashboardQuery(searchParams))
+  const data = await getAtlasRegionData(
+    req,
+    parseDashboardQuery(searchParams),
+    parseRegistrationQuery(searchParams),
+  )
   if (!data.allowed) {
     return (
       <CenteredNotice fullHeight title="You don’t look after this region">
@@ -31,7 +37,7 @@ export default async function AtlasRegion({ req, searchParams }: AtlasRegionProp
       </CenteredNotice>
     )
   }
-  const { items, regions, statistics } = data
+  const { items, regions, registrations, runsEvents, statistics } = data
 
   return (
     <section aria-label="Your regions" className={styles.home}>
@@ -50,10 +56,15 @@ export default async function AtlasRegion({ req, searchParams }: AtlasRegionProp
         tabs={[
           { count: items.progress?.open ?? items.counts.all, label: 'Open items', value: 'items' },
           { count: null, label: 'Regions overview', value: 'regions' },
+          ...(runsEvents
+            ? [{ count: null, label: 'Registrations', value: 'registrations' as const }]
+            : []),
         ]}
       />
       {items.query.section === 'regions' ? (
         <RegionOverviewTable label="Region" rows={regions} subtree />
+      ) : items.query.section === 'registrations' ? (
+        <RegistrationsList data={registrations} />
       ) : (
         <OpenItemsList
           data={items}

@@ -1,4 +1,4 @@
-/* Layout for this tab alone. The tabs, buttons, table and pager come from the CMS theme. */
+/* The registrations list, on an event's tab and a home's section. The tabs, buttons, table and pager come from the CMS theme. */
 .registrations {
   margin: var(--base) 0 calc(var(--base) * 2);
 }
@@ -14,29 +14,64 @@
   margin-top: calc(var(--base) / 8);
   color: var(--theme-elevation-650);
 }
-.answers {
-  /* An answer runs to 2000 characters, so the cell bounds its own width rather
-     than letting one reply stretch the table past the viewport. */
-  max-width: calc(var(--base) * 18);
-  margin: 0;
+.muted {
+  color: var(--theme-elevation-500);
 }
-/* Stacked, the cell is the whole row, and 360px is what would overflow a phone
-   instead. Lifted inside the wrapper's own query rather than scoped to the
-   other side of it, so no fractional viewport width falls between the two. */
-@media (max-width: 700px) {
-  .answers {
-    max-width: none;
-  }
+/* `LinkButton`, with an icon and weight so a row with answers stands out. */
+.answersLink {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--base) / 4);
+  font-weight: 550;
 }
-.answers dt {
+.answersLink svg {
+  flex: none;
+  color: var(--project-accent, var(--theme-elevation-800));
+}
+/* Payload sizes the drawer's panel inline to the viewport less a gutter; a
+   registration reads as a sidebar, so this caps it. */
+.drawer :global(.drawer__content) {
+  max-width: calc(var(--base) * 24);
+}
+.headerTitle {
+  flex: 1;
+  min-width: 0;
+}
+.subheading {
+  margin: calc(var(--base) * 0.25) 0 0;
   color: var(--theme-elevation-650);
-}
-.answers dd {
-  margin: 0 0 calc(var(--base) / 4);
+  font-size: calc(var(--admin-body-size) * 1.1);
   overflow-wrap: anywhere;
 }
-.answers div:last-child dd {
-  margin-bottom: 0;
+.details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--base) * 0.75);
+  padding-bottom: calc(var(--base) * 2);
+}
+.answer {
+  align-self: stretch;
+  margin: 0;
+  padding: calc(var(--base) * 0.75) var(--base);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+}
+.answer figcaption {
+  margin-bottom: calc(var(--base) * 0.5);
+  color: var(--theme-elevation-650);
+  font-weight: 600;
+}
+/* The visitor's own words, set as a quotation and a step up, to be read rather than scanned. */
+.answer blockquote {
+  margin: 0;
+  padding-left: calc(var(--base) * 0.75);
+  border-left: 3px solid var(--project-accent, var(--theme-elevation-400));
+  color: var(--theme-text);
+  font-size: calc(var(--admin-body-size) * 1.15);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .recommendations {
   margin: 0;

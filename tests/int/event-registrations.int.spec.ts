@@ -8,6 +8,7 @@ import {
   acceptedRegistrationsCsv,
   countAcceptedRegistrations,
   loadEventRegistrations,
+  loadManagerRegistrations,
 } from '@/components/admin/EventRegistrations/data'
 import type { RegistrationQuery } from '@/components/admin/EventRegistrations/data'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
@@ -17,7 +18,11 @@ import { createRestClientAs } from '../utils/restRequest'
 import { createData, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
-/** The event's own Registrations view (#1069). The three homes live in `atlas-overview.int.spec.ts`. */
+/**
+ * The event's own Registrations view (#1069), and the homes' Registrations
+ * section over every event a manager runs. The rest of the three homes lives
+ * in `atlas-overview.int.spec.ts`.
+ */
 describe('Event registrations', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
@@ -365,6 +370,57 @@ describe('Event registrations', () => {
       })
 
       expect((await openTab(assignee))?.registrations.docs[0]?.name).toBe('Ada Lovelace')
+    })
+
+    describe('a home’s Registrations section', () => {
+      const openSection = async (user: AuthManager) =>
+        loadManagerRegistrations(await request(user), { filter: 'accepted', page: 1 })
+
+      /** The archived class an earlier case trashed counts too, as on its own tab. */
+      it('lists every event the manager runs, newest first, naming each event', async () => {
+        const second = await testData.createEvent(payload, {
+          title: 'Second program',
+          manager: assignee.id,
+          region: cityId,
+        })
+        await register(second.id, 'Newest Registrant', { status: 'accepted' })
+
+        const data = await openSection(assignee)
+
+        expect(
+          data?.registrations.docs.map((row) => [row.name, row.event.title, row.event.href]),
+        ).toEqual([
+          [
+            'Newest Registrant',
+            'Second program',
+            `/admin/collections/events/${second.id}/registrations`,
+          ],
+          [
+            'Archived Registrant',
+            'Archived program',
+            expect.stringMatching(/^\/admin\/collections\/events\/\d+\/registrations$/),
+          ],
+          ['Ada Lovelace', 'Tab program', `/admin/collections/events/${tabEventId}/registrations`],
+        ])
+        expect(data?.counts.accepted).toBe(3)
+      })
+
+      /** `owner` manages the region these events sit in, and runs none of them. */
+      it('shows a region manager none of their region’s registrants', async () => {
+        expect(await openSection(owner)).toBeNull()
+        expect(await openSection(stranger)).toBeNull()
+      })
+
+      it('lists nothing for an admin or an inactive manager', async () => {
+        const retired = await testData.authUser(
+          payload,
+          await testData.createManager(payload, { type: 'inactive' }),
+        )
+        await testData.createEvent(payload, { manager: retired.id, region: cityId })
+
+        expect(await openSection(admin)).toBeNull()
+        expect(await openSection(retired)).toBeNull()
+      })
     })
   })
 })

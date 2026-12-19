@@ -5,7 +5,7 @@ import { loadRegionOverview, type RegionOverviewRow } from '@/lib/atlasOverview/
 import type { OverviewStatistics } from '@/lib/atlasOverview/statistics'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 
-import { type DashboardQuery, type OpenItemsData, paginate } from '../shared/model'
+import { type DashboardQuery, offerSections, type OpenItemsData, paginate } from '../shared/model'
 import { loadHomeBase } from '../shared/rows'
 
 export interface AtlasAdminData {
@@ -33,7 +33,7 @@ export async function getAtlasAdminData(
   const scope = { role: 'admin' } as const
 
   const [base, countries, spam] = await Promise.all([
-    loadHomeBase({ now, query, req, scope }),
+    loadHomeBase({ now, query: offerSections(query, ['items', 'regions']), req, scope }),
     loadRegionOverview({ countriesOnly: true, now, req: localeIsolatedReq(req), scope }),
     spamSignups({ now, overrideAccess: false, req: localeIsolatedReq(req) }),
   ])

@@ -121,3 +121,37 @@ export function formatTimeOfDay(value: Instant, timeZone: string): string {
     format(value, 'en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }),
   )
 }
+
+/**
+ * A wall-clock span from minutes since midnight, e.g. `6:00–6:30 PM`, or the
+ * start alone without an end. Zone-free: the caller has already read both ends
+ * in the zone it means.
+ */
+export function formatClockRange(startMinutes: number, endMinutes?: number | null): string {
+  const clock = formatter('en-US', {
+    timeZone: 'UTC',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  })
+  const at = (minutes: number) => new Date(Date.UTC(2000, 0, 1, 0, minutes))
+  const text =
+    endMinutes != null && endMinutes > startMinutes
+      ? clock.formatRange(at(startMinutes), at(endMinutes))
+      : clock.format(at(startMinutes))
+  // ICU pads the dash with thin spaces, which read as a gap in a monospace line.
+  return normalizeSpaces(text).replace(/\s*–\s*/, '–')
+}
+
+/**
+ * The zone as a reader names it, e.g. `New York time`, from its IANA name. An
+ * abbreviation is ambiguous (IST) or bare (GMT+5:30) outside the US.
+ *
+ * ⚠ **POSIX inverts the sign in the name**: `Etc/GMT-3` is UTC+3.
+ */
+export function formatZoneName(timeZone: string): string {
+  if (timeZone === 'UTC' || timeZone === 'Etc/GMT') return 'UTC'
+  const posix = /^Etc\/GMT([+-])(\d+)$/.exec(timeZone)
+  if (posix) return `UTC${posix[1] === '+' ? '−' : '+'}${posix[2]}`
+  return `${(timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ')} time`
+}

@@ -11,8 +11,24 @@ import styles from './LinkButton.module.css'
  * Payload's leave guard catches a click on any link and answers "Leave without
  * saving" before the handler runs.
  */
-export const LinkButton = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
-  <button className={styles.linkButton} onClick={onClick} type="button">
+export const LinkButton = ({
+  children,
+  className,
+  label,
+  onClick,
+}: {
+  children: ReactNode
+  className?: string
+  /** An accessible name, where the visible text alone does not say what it opens. */
+  label?: string
+  onClick: () => void
+}) => (
+  <button
+    aria-label={label}
+    className={className ? `${styles.linkButton} ${className}` : styles.linkButton}
+    onClick={onClick}
+    type="button"
+  >
     {children}
   </button>
 )

@@ -126,7 +126,18 @@
   color: var(--theme-success-600);
 }
 
-/* Word-level: one neutral block, with only the edits carrying colour. */
+/* A line-level diff reads as one block, its rows flush. */
+.event-submission-changes__lines {
+  border-radius: var(--style-radius-s);
+  overflow: hidden;
+}
+
+.event-submission-changes__lines > .event-submission-changes__line {
+  border-radius: 0;
+}
+
+/* An unchanged line in a line-level diff, and a word-level diff's one block. */
+.event-submission-changes__line--same,
 .event-submission-changes__line--words {
   background: var(--theme-elevation-50);
   color: var(--theme-elevation-800);

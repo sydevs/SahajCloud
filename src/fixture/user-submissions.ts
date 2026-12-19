@@ -220,7 +220,8 @@ export default fixture('user-submissions', [
     },
   },
 
-  // Proposals: a new event awaiting review, a change that was accepted, a refusal, and one with a reviewer named.
+  // Proposals: a new event awaiting review, a change that was accepted, a refusal, one with a
+  // reviewer named, and a correction to a running class's time, days and venue.
   {
     id: 1_026_040,
     data: {
@@ -306,6 +307,26 @@ export default fixture('user-submissions', [
           city: 'Fixture Saltmere',
           latitude: 51.202,
           longitude: 0.304,
+        },
+      },
+    },
+  },
+  {
+    id: 1_026_044,
+    data: {
+      type: 'proposal',
+      uuid: 'fixture-proposal-005',
+      event: EVENT_IDS.thursday,
+      user: ID.users.bruno,
+      status: 'pending',
+      submissionData: answers(['note', 'We now also meet on Tuesdays, a little later.']),
+      proposed: {
+        address: { venueName: 'Fixture Lantern Annexe', street: '16 Blossom Lane' },
+        schedule: {
+          firstDate: at({ days: -62, hour: 19 }),
+          firstDate_tz: TZ,
+          endTime: null,
+          weekdays: ['TU', 'TH'],
         },
       },
     },
