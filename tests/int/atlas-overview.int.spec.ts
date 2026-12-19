@@ -429,7 +429,7 @@ describe('Atlas overview', () => {
       const data = await load({ section: 'registrations' })
       expect(data.runsEvents).toBe(true)
       expect(data.items.query.section).toBe('registrations')
-      expect(data.registrations?.eventCount).toBe(1)
+      expect(data.registrations?.eventsCovered).toBe(1)
     })
 
     /** A section a home does not offer opens its first, so no tab is left unmarked. */

@@ -95,7 +95,7 @@ export function RegistrationsList({
       </CenteredNotice>
     )
   }
-  const { counts, eventCount, filter, registrations } = data
+  const { counts, eventsCovered, filter, registrations } = data
   const rows = registrations.docs
 
   // A filter with nothing under it is a tab that only ever opens an empty
@@ -178,7 +178,7 @@ export function RegistrationsList({
                   )),
                   heading: 'Registered on',
                 },
-                ...(eventCount > 1
+                ...(eventsCovered > 1
                   ? [
                       {
                         accessor: 'event',

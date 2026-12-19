@@ -49,8 +49,12 @@ export type RegistrationRow = {
 
 /** One page of registrations across a set of events, and each filter's count. */
 export type RegistrationListData = {
-  /** How many events the list spans; past one, each row names its event. */
-  eventCount: number
+  /**
+   * The events this list covers, not the events its current page shows — a
+   * count that does not come and go between pages. Past one, each row names
+   * its event.
+   */
+  eventsCovered: number
   filter: RegistrationFilter
   /** Every registration under any filter: none at all is its own empty state. */
   total: number
@@ -261,7 +265,7 @@ async function loadRegistrationList(
   ])
   const byId = new Map(events.map((event) => [event.id, rowEvent(event)]))
   return {
-    eventCount: events.length,
+    eventsCovered: events.length,
     filter: query.filter,
     counts: { accepted, pending, withdrawn },
     total: accepted + pending + withdrawn,
