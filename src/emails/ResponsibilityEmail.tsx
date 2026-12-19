@@ -3,9 +3,9 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Fragment } from 'react'
 import { Link, Text } from 'react-email'
 
-import type { InstallProblem } from '@/components/admin/InstallGuide/installModel'
+import type { InstallProblem } from '@/components/admin/InstallGuide/model/installModel'
 import { mailtoHref } from '@/lib/utilities/mailto'
-import type { ProjectSlug } from '@/payload-types'
+import type { Client, ProjectSlug } from '@/payload-types'
 import type { EmailBrand } from '@/plugins/email'
 import { EMAIL_ICON_TONES, getEmailBrand, PROJECT_PURPOSE } from '@/plugins/email'
 
@@ -53,20 +53,24 @@ interface RegionEntry {
 }
 
 /**
- * What a website's map still needs, in the Install tab's own vocabulary:
- * `waiting` before the widget has reported it, `failed` when we could not open
- * the page it reported from, then that tab's standing problems.
+ * What a website's or app's map still needs, in the Install tab's own vocabulary:
+ * `waiting` before a website's widget has reported it and `unopened` before an app's has,
+ * `failed` when we could not open the page it reported from, `quiet` once nobody has opened an
+ * app's map for a while, then that tab's standing problems.
  */
-export type InstallIssue = 'waiting' | 'failed' | InstallProblem
+export type InstallIssue = 'waiting' | 'unopened' | 'failed' | 'quiet' | InstallProblem
 
 const INSTALL_ISSUE_TEXT: Record<InstallIssue, string> = {
   waiting: 'We can’t find the map on your site yet. The install guide shows how to add it.',
+  unopened: 'No one has opened the map in the app yet. The install guide shows how to add it.',
+  quiet: 'No one has opened the map in the app for a long while.',
   failed: 'Your site reported the map, but we couldn’t open the page to confirm it.',
   room: 'The map is too small for visitors to browse.',
   search: 'Search engines can’t read part of it.',
 }
 
 export interface WebsiteEntry {
+  type: Client['type']
   title: string
   domain: null | string
   /** None once the map works there. */
@@ -274,14 +278,14 @@ function websiteSection(
   const named = (site: WebsiteEntry) => site.domain ?? site.title
   const siteNames = websites.map(named)
   const names = joinList(siteNames)
-  const short = subjectNames(siteNames, 'websites')
+  const short = subjectNames(siteNames, 'websites and apps')
   const opening = assigner
     ? `${assigner} has listed you as the person who looks after the Sahaja Yoga class map on ${names}.`
     : `You're now the person who looks after the Sahaja Yoga class map on ${names}.`
 
   return {
     key: 'websites',
-    heading: websites.length === 1 ? `Your class map on ${names}` : 'Your websites',
+    heading: websites.length === 1 ? `Your class map on ${names}` : 'Your websites and apps',
     preview: opening,
     subject: assigner
       ? `${assigner} asked you to look after the class map on ${short}`
@@ -295,12 +299,16 @@ function websiteSection(
             brand={brand}
             title={named(site)}
             details={[
-              { label: 'Map page', value: site.mapPage ?? 'Not chosen yet' },
+              ...(site.type === 'website'
+                ? [{ label: 'Map page', value: site.mapPage ?? 'Not chosen yet' }]
+                : []),
               {
                 label: 'Status',
                 value:
                   site.issues.length === 0 ? (
-                    <span style={found}>✓ Found on your site</span>
+                    <span style={found}>
+                      {site.type === 'app' ? '✓ Opened in your app' : '✓ Found on your site'}
+                    </span>
                   ) : (
                     <span style={notFound}>
                       {lines(site.issues.map((issue) => INSTALL_ISSUE_TEXT[issue]))}
@@ -324,7 +332,7 @@ function websiteSection(
         ))}
         <NextSteps
           steps={[
-            'If the map stops loading, we’ll say so in a short summary email, about once a month.',
+            'If the map stops working, we’ll say so in a short summary email, about once a month.',
           ]}
         />
       </>

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { formatLabels } from 'payload/shared'
 import { describe, expect, it } from 'vitest'
 
 import { collections } from '../../src/collections'
@@ -64,7 +65,36 @@ const NOT_DOCUMENTED = [
   'get /api/globals/wm-web-translations/translation-reference',
 ] as const
 
-type Declared = { method: string; path: string }
+type Declared = {
+  method: string
+  path: string
+  custom?: { openapi?: { tags?: string[] } }
+}
+
+/**
+ * payload-oapi tags a collection's generated operations with its plural label verbatim
+ * (`naming.js`), so an endpoint naming anything else lands a section of its own in the published
+ * spec — `'Services'` matched until the label became `Websites & Apps`. A collection declaring no
+ * label takes the one Payload derives from its slug at sanitize, which is what oapi reads.
+ */
+const taggedCollectionEndpoints = (): { endpoint: string; tag: string; label: string }[] =>
+  (
+    collections as readonly {
+      slug: string
+      labels?: { plural?: unknown }
+      endpoints?: Declared[]
+    }[]
+  ).flatMap((collection) => {
+    const plural = collection.labels?.plural ?? formatLabels(collection.slug).plural
+    const label = typeof plural === 'string' ? plural : collection.slug
+    return (collection.endpoints || []).flatMap((endpoint) =>
+      (endpoint.custom?.openapi?.tags ?? []).map((tag) => ({
+        endpoint: `${endpoint.method} /api/${collection.slug}${endpoint.path}`,
+        tag,
+        label,
+      })),
+    )
+  })
 
 /** `METHOD /api/path` for every endpoint this repo declares on a collection. */
 const declaredEndpoints = (): string[] =>
@@ -156,6 +186,12 @@ describe('custom endpoint coverage (OpenAPI)', () => {
   it('keeps no exemption for an endpoint the collections no longer declare', () => {
     const declared = new Set(declaredEndpoints())
     expect(MANAGER_ONLY.filter((key) => !declared.has(key))).toEqual([])
+  })
+
+  it('tags every collection endpoint with its collection’s plural label', () => {
+    const tagged = taggedCollectionEndpoints()
+    expect(tagged.length, 'no tagged collection endpoint found').toBeGreaterThan(0)
+    expect(tagged.filter(({ label, tag }) => tag !== label)).toEqual([])
   })
 
   it('documents every root and global endpoint an API client can call', () => {

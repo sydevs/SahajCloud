@@ -15,7 +15,7 @@ import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Event, UserSubmission } from '@/payload-types'
-import { getClientEmailBrand, getEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
+import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
 
 const PAGINATION_LIMIT = 200
 
@@ -90,7 +90,7 @@ async function sendFollowUp(
   // replies routed to the service. Same shape as the confirmation and reminder
   // — see the checklist in `docs/rules/email.md`.
   const client = typeof registration.client === 'object' ? registration.client : null
-  const brand = client ? getClientEmailBrand(client) : getEmailBrand('sahaj-atlas')
+  const brand = getSeekerEmailBrand(client)
   const strings = await resolveEmailStrings({
     payload,
     // `locale` is a submission pair now, not a column — `deliverRegistration`

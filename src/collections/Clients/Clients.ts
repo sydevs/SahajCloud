@@ -45,7 +45,6 @@ import { clientEmbedReport } from './endpoints/report'
 import { verifyEmbedOnDemand } from './endpoints/verifyEmbed'
 import { ensureClientId } from './hooks/ensureClientId'
 import { validateCanonicalOwnership } from './hooks/validateCanonicalOwnership'
-import { validateClientData } from './hooks/validateClientData'
 import {
   CREDENTIAL_KEYS,
   validateMailingList,
@@ -208,13 +207,12 @@ const siteDomainValidate = (value: string | null | undefined) =>
     : 'A domain is a bare host, such as sahajayoga.ca.'
 
 /**
- * Shows the Config, Usage and Diagnostics tabs to admins alone.
- *
- * ⚠ **A false condition also skips server-side validation**, so a write with no
- * user (a job, a seed, an `overrideAccess` endpoint) must pass, or no `required` and
- * no JSON Schema check in these tabs runs for it. `lockTabs` makes a manager's skip safe.
+ * Shows the Config and Usage tabs, and the System section, to admins alone.
+ * ⚠ **A false condition also skips server-side validation**, so a write with no user (a job, a
+ * seed) must pass, or no `required` and no JSON Schema check there runs for it. The fields' own
+ * write locks (`lockTabs`, `adminWrites`) make a manager's skip safe.
  */
-const adminTabs: Condition = (_data, _siblingData, { user }) => !user || isAdminManager(user)
+const adminsOnly: Condition = (_data, _siblingData, { user }) => !user || isAdminManager(user)
 
 /**
  * Every data field of a conditional tab, write-locked to whoever the tab is shown
@@ -268,9 +266,12 @@ const usageCounter = (name: string, type: 'number' | 'date', description: string
     ? { name, type, defaultValue: 0, admin: { readOnly: true, description } }
     : { name, type, admin: { readOnly: true, description } }
 
+/** The System section's write rule: an admin's, as the condition hiding it says (`adminsOnly`). */
+const adminWrites = { create: adminOnlyFieldAccess, update: adminOnlyFieldAccess }
+
 /** Each conditional tab's write rule, keyed on the condition that hides it (`lockTabs`). */
 const TAB_WRITE_RULES = new Map<Condition, FieldAccess>([
-  [adminTabs, adminOnlyFieldAccess],
+  [adminsOnly, adminOnlyFieldAccess],
   [isAtlasClient, atlasWrites],
 ])
 
@@ -320,108 +321,6 @@ const PROVIDER_SETUP: Record<MailingListProvider, string> = {
     'In CleverReach, open Account → Extras → REST API and create an app. Copy its Client ID here and use its Client Secret as the API key. The List ID is your group’s ID.',
 }
 
-/**
- * Where a client's mailing-list provider is configured. Choosing a provider is what
- * turns the list on. **Shown on the Atlas tab, so only to a service with the atlas
- * role** — delivery reads a stored list whatever the roles, so a service without the
- * role keeps one it already has and simply cannot edit it here.
- */
-const mailingListGroup: Field = {
-  name: 'mailingList',
-  type: 'group',
-  label: 'Mailing List',
-  // ⚠ **The security boundary, not a nicety.** Self-access lets a published key read
-  // its own row whole over `GET /api/clients/me`, which project membership never
-  // reaches, so without this lock a service would read back its own provider secret.
-  // `admin.condition` covers only the UI.
-  access: {
-    read: managersOnlyFieldAccess,
-    create: managersOnlyFieldAccess,
-    update: managersOnlyFieldAccess,
-  },
-  admin: {
-    description: 'Add people who sign up for news on this site to your own mailing list.',
-  },
-  // `required` plus a false `admin.condition` is the whole "required once a provider
-  // is chosen" rule: Payload skips `required` while the condition is false.
-  fields: [
-    {
-      type: 'row',
-      fields: [
-        {
-          name: 'provider',
-          type: 'select',
-          label: 'Mailing List Provider',
-          options: MAILING_LIST_PROVIDERS.map((value) => ({
-            label: MAILING_LIST_PROVIDER_LABELS[value],
-            value,
-          })),
-          enumName: 'enum_clients_mailing_list_provider',
-          admin: {
-            // Half the row beside CleverReach's Client ID; the whole row when that is hidden.
-            width: '50%',
-            style: { flexGrow: 1 },
-            description: 'Leave empty if this service has no mailing list.',
-            custom: { descriptions: PROVIDER_SETUP },
-            components: { Description: '@/components/admin/SelectDescription' },
-          },
-        },
-        {
-          name: 'clientId',
-          type: 'text',
-          label: 'Client ID',
-          required: true,
-          admin: {
-            width: '50%',
-            condition: (data) => providerShows(data, 'clientId'),
-            description: 'From your CleverReach app.',
-          },
-        },
-      ],
-    },
-    {
-      name: 'listId',
-      type: 'text',
-      label: 'List ID',
-      required: true,
-      admin: {
-        condition: (data) => hasMailingList(data),
-        description: 'The list new subscribers are added to.',
-      },
-    },
-    ...secretField({
-      name: 'apiKey',
-      label: 'API Key',
-      writeAccess: managersOnlyFieldAccess,
-      verify: verifyMailingListKey,
-      dependsOn: CREDENTIAL_KEYS.filter((key) => key !== 'apiKey'),
-      setDescription: 'We check this key with your mailing list provider first.',
-      admin: { condition: (data) => hasMailingList(data) },
-    }),
-    {
-      name: 'doubleOptIn',
-      type: 'checkbox',
-      defaultValue: true,
-      label: 'Email a confirmation link first',
-      admin: {
-        condition: (data) => providerShows(data, 'doubleOptIn'),
-        description: 'People are only added after they click the link in that email.',
-      },
-    },
-    {
-      name: 'doiFlowId',
-      type: 'text',
-      label: 'Confirmation flow ID',
-      required: true,
-      admin: {
-        condition: (data) =>
-          providerShows(data, 'doiFlowId') && data?.mailingList?.doubleOptIn !== false,
-        description: 'The CleverReach form that sends the confirmation email. Copy its Flow ID.',
-      },
-    },
-  ],
-}
-
 export const Clients: CollectionConfig = {
   slug: 'clients',
   auth: {
@@ -432,13 +331,13 @@ export const Clients: CollectionConfig = {
     disableLocalStrategy: true, // Only API key authentication
   },
   labels: {
-    singular: 'Service',
-    plural: 'Services',
+    singular: 'Website / App',
+    plural: 'Websites & Apps',
   },
   admin: {
     group: 'System',
     useAsTitle: 'label',
-    defaultColumns: ['label', 'domain', 'enabled'],
+    defaultColumns: ['label', 'type', 'domain', 'enabled'],
     /**
      * The service's own atlas, so a manager sees their colours and logo on the real
      * map while they choose them (#1110). ⚠ **A region change re-resolves this and
@@ -520,20 +419,39 @@ export const Clients: CollectionConfig = {
           // a listed manager could otherwise PATCH their key new roles,
           // themselves new co-managers, or their site a region it does not own.
           label: 'Config',
-          admin: { condition: adminTabs },
+          admin: { condition: adminsOnly },
           fields: [
             previewTargetField(
               { autoClose: true, unavailable: 'atlas-tab-only' },
               'config__preview_target',
             ),
             {
+              // Chosen once: a key is for one website or one app, and what the
+              // record asks, checks and claims follows from which.
+              name: 'type',
+              type: 'select',
+              required: true,
+              options: [
+                { label: 'Website', value: 'website' },
+                { label: 'Mobile App', value: 'app' },
+              ],
+              enumName: 'enum_clients_type',
+              access: { update: () => false },
+              admin: {
+                // No `defaultValue`, so nothing is chosen until the admin picks: a choice
+                // they did not make would be permanent.
+                components: { Field: '@/components/admin/ToggleGroupField' },
+                description:
+                  'This can’t be changed later. A website and an app need separate records.',
+              },
+            },
+            {
               name: 'label',
               type: 'text',
               required: true,
               label: 'Internal Name',
               admin: {
-                description:
-                  'How this service is known inside SahajCloud. Never shown to the public.',
+                description: 'Only shown inside SahajCloud.',
               },
             },
             {
@@ -542,14 +460,14 @@ export const Clients: CollectionConfig = {
               defaultValue: false,
               label: 'Active',
               index: true,
-              admin: { description: 'This service’s API key works only while this is on.' },
+              admin: { description: 'The API key works only while this is on.' },
             },
             {
               name: 'notes',
               type: 'textarea',
               label: 'Notes',
               admin: {
-                description: 'Purpose and usage notes for this client',
+                description: 'Anything another admin should know.',
               },
             },
             // Roles field (non-localized multi-select)
@@ -564,60 +482,51 @@ export const Clients: CollectionConfig = {
                 'sahaj-atlas-client',
               ]),
               admin: {
-                description: 'What this service’s API key may read and write, in every locale.',
+                description: 'What the API key may read and write, in every locale.',
                 components: {
                   afterInput: ['@/components/admin/PermissionsTable'],
                 },
               },
             },
             {
-              type: 'row',
-              fields: [
-                {
-                  name: 'managers',
-                  type: 'relationship',
-                  relationTo: 'managers',
-                  hasMany: true,
-                  required: true,
-                  admin: {
-                    description: 'Users who can manage this client',
-                  },
+              name: 'managers',
+              type: 'relationship',
+              relationTo: 'managers',
+              hasMany: true,
+              required: true,
+              admin: {
+                description:
+                  'Who looks after this website or app. Type an email address to invite someone new.',
+                // As on `Regions.managers`: the empty `afterInput` is what re-renders the
+                // contacts table after a save.
+                components: {
+                  Field: '@/components/admin/ManagerPicker',
+                  Description: '@/components/admin/ManagerContacts',
+                  afterInput: [],
                 },
-                {
-                  name: 'primaryContact',
-                  type: 'relationship',
-                  relationTo: 'managers',
-                  hasMany: false,
-                  required: true,
-                  admin: {
-                    description:
-                      'Primary user contact for this client. Only needed when more than one manager is assigned.',
-                    // Hidden (and not required) with a single manager — that
-                    // lone manager is implicitly the primary contact.
-                    condition: (data) => Array.isArray(data?.managers) && data.managers.length > 1,
-                  },
-                },
-              ],
+              },
             },
             {
-              // One column for two things, on purpose: where the map opens, and
-              // the region whose atlas links this service's site may own. Empty
-              // is Worldwide — the map opens on the world, and the site owns no
-              // region (`sy-atlas-config`'s fallback client aside).
+              // One column for two things, on purpose: where the map opens, and the region
+              // whose atlas links this website may own. Empty is Worldwide, which owns none
+              // (`sy-atlas-config`'s fallback client aside), and an app owns none either.
               name: 'region',
               type: 'relationship',
               relationTo: 'regions',
               admin: {
                 condition: isAtlasClient,
                 placeholder: 'Worldwide',
-                description:
-                  'Where the map opens, and the region whose atlas links this service’s site becomes the home for. Leave empty for a worldwide map.',
+                // The words under it depend on the type, and on who holds the region's links.
+                components: {
+                  Description: '@/components/admin/RegionOwnership',
+                  afterInput: [],
+                },
               },
             },
           ],
         },
         {
-          // Shown to a service with the atlas role alone, mailing list included.
+          // Shown to a client with the atlas role alone, mailing list included.
           // Where the atlas lives is the Install tab's, shown here read-only.
           label: 'Atlas',
           admin: { condition: isAtlasClient },
@@ -631,44 +540,142 @@ export const Clients: CollectionConfig = {
               },
             },
             {
-              // Optional: `clientPublicTitle` falls back to `site.domain` at read
-              // time rather than copying it in, so a later domain change is not
-              // frozen behind a stale title.
-              name: 'title',
-              type: 'text',
-              label: 'Public Title',
-              admin: {
-                description:
-                  'The name registrants see, e.g. in their confirmation emails. Leave empty to use the site’s domain.',
-              },
-            },
-            {
               name: 'supportEmail',
               type: 'email',
               admin: {
-                description:
-                  'This sets the Reply-To on registration emails, so replies reach you instead of us.',
+                description: 'Replies to registration emails go here.',
                 // What a reply reaches with this left empty: the message's own sender.
                 placeholder: USER_EMAIL_FROM,
               },
             },
+            // Choosing a provider is what turns the list on. Shown on the Atlas tab, so only to a
+            // website with the atlas role: delivery reads a stored list whatever the roles, so one
+            // without the role keeps the list it has and cannot edit it here.
             {
-              name: 'logo',
-              type: 'upload',
-              relationTo: 'images',
-              admin: {
-                description: 'Logo shown in registrant emails.',
+              name: 'mailingList',
+              type: 'group',
+              label: 'Mailing List',
+              // ⚠ **The security boundary, not a nicety.** Self-access lets a published key read
+              // its own row whole over `GET /api/clients/me`, which project membership never
+              // reaches, so without this lock a service would read back its own provider secret.
+              // `admin.condition` covers only the UI.
+              access: {
+                read: managersOnlyFieldAccess,
+                create: managersOnlyFieldAccess,
+                update: managersOnlyFieldAccess,
               },
+              admin: {
+                // A list is reached through the region its website claims, and an app claims none.
+                condition: (data) => data?.type !== 'app',
+                description:
+                  'Add people who sign up for news on this site to your own mailing list.',
+              },
+              // `required` plus a false `admin.condition` is the whole "required once a provider
+              // is chosen" rule: Payload skips `required` while the condition is false.
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'provider',
+                      type: 'select',
+                      label: 'Mailing List Provider',
+                      options: MAILING_LIST_PROVIDERS.map((value) => ({
+                        label: MAILING_LIST_PROVIDER_LABELS[value],
+                        value,
+                      })),
+                      enumName: 'enum_clients_mailing_list_provider',
+                      admin: {
+                        // Half the row beside CleverReach's Client ID; the whole row when that is hidden.
+                        width: '50%',
+                        style: { flexGrow: 1 },
+                        description: 'Leave empty if this website has no mailing list.',
+                        custom: { descriptions: PROVIDER_SETUP },
+                        components: { Description: '@/components/admin/SelectDescription' },
+                      },
+                    },
+                    {
+                      name: 'clientId',
+                      type: 'text',
+                      label: 'Client ID',
+                      required: true,
+                      admin: {
+                        width: '50%',
+                        condition: (data) => providerShows(data, 'clientId'),
+                        description: 'From your CleverReach app.',
+                      },
+                    },
+                  ],
+                },
+                {
+                  name: 'listId',
+                  type: 'text',
+                  label: 'List ID',
+                  required: true,
+                  admin: {
+                    condition: (data) => hasMailingList(data),
+                    description: 'The list new subscribers are added to.',
+                  },
+                },
+                ...secretField({
+                  name: 'apiKey',
+                  label: 'API Key',
+                  writeAccess: managersOnlyFieldAccess,
+                  verify: verifyMailingListKey,
+                  dependsOn: CREDENTIAL_KEYS.filter((key) => key !== 'apiKey'),
+                  setDescription: 'We check this key with your mailing list provider first.',
+                  admin: { condition: (data) => hasMailingList(data) },
+                }),
+                {
+                  name: 'doubleOptIn',
+                  type: 'checkbox',
+                  defaultValue: true,
+                  label: 'Email a confirmation link first',
+                  admin: {
+                    condition: (data) => providerShows(data, 'doubleOptIn'),
+                    description: 'People are only added after they click the link in that email.',
+                  },
+                },
+                {
+                  name: 'doiFlowId',
+                  type: 'text',
+                  label: 'Confirmation flow ID',
+                  required: true,
+                  admin: {
+                    condition: (data) =>
+                      providerShows(data, 'doiFlowId') && data?.mailingList?.doubleOptIn !== false,
+                    description:
+                      'The CleverReach form that sends the confirmation email. Copy its Flow ID.',
+                  },
+                },
+              ],
             },
             {
-              // Unnamed, so it groups the pickers on screen and stores nothing of its own:
-              // the colours stay top-level `color1`–`color3`.
+              // Unnamed, so it groups the fields on screen and stores nothing of its own:
+              // the title, logo and colours stay top-level columns.
               type: 'group',
-              label: 'Branding Colors',
-              admin: {
-                components: { Label: '@/components/admin/AtlasPreview/BrandingColorsLabel' },
-              },
+              label: 'Branding',
               fields: [
+                {
+                  // Optional: `clientPublicTitle` falls back to `site.domain` at read
+                  // time rather than copying it in, so a later domain change is not
+                  // frozen behind a stale title.
+                  name: 'title',
+                  type: 'text',
+                  label: 'Public Title',
+                  admin: {
+                    description:
+                      'The name in registration emails. If empty, a website uses its domain and an app uses “We Meditate”.',
+                  },
+                },
+                {
+                  name: 'logo',
+                  type: 'upload',
+                  relationTo: 'images',
+                  admin: {
+                    description: 'Shown in registration emails.',
+                  },
+                },
                 {
                   type: 'row',
                   fields: [
@@ -715,7 +722,6 @@ export const Clients: CollectionConfig = {
                 },
               ],
             },
-            mailingListGroup,
           ],
         },
         {
@@ -723,7 +729,7 @@ export const Clients: CollectionConfig = {
           name: 'usage',
           label: 'Usage',
           description: 'API usage statistics',
-          admin: { condition: adminTabs },
+          admin: { condition: adminsOnly },
           fields: [
             previewTargetField(
               { autoClose: true, unavailable: 'atlas-tab-only' },
@@ -760,113 +766,6 @@ export const Clients: CollectionConfig = {
             usageCounter('highUsageDays', 'number', 'Count of days exceeding threshold'),
             usageCounter('lastHighUsageAt', 'date', 'Last date threshold was exceeded'),
             usageCounter('firstRequestAt', 'date', 'First API request (tracking start)'),
-          ],
-        },
-        {
-          // What the CMS observed, for an admin working out why a service owns
-          // nothing. Every value here is written by the server, bar `owned`.
-          label: 'Diagnostics',
-          admin: { condition: adminTabs },
-          fields: [
-            previewTargetField(
-              { autoClose: true, unavailable: 'atlas-tab-only' },
-              'diagnostics__preview_target',
-            ),
-            {
-              name: 'canonical',
-              type: 'group',
-              label: 'Region Ownership',
-              fields: [
-                {
-                  // Written by the claim (the Install tab's Check) and cleared by
-                  // the VerifyEmbeds job after repeated failures. An admin may
-                  // release it here; `validateCanonicalOwnership` holds the rest.
-                  name: 'owned',
-                  type: 'checkbox',
-                  defaultValue: false,
-                  label: 'This service’s site is the home for its region’s atlas links',
-                  index: true,
-                },
-                jsonField({
-                  // Written only by the VerifyEmbeds job and verify-on-demand, from what
-                  // the CMS saw on each page itself — never by a client report, so a
-                  // forged report can nominate a page but never reshape a public URL
-                  // (sydevs/SahajAtlasWeb#667).
-                  name: 'pages',
-                  label: 'Pages checked by us',
-                  schemaTitle: 'ClientMapPages',
-                  schema: { type: 'object', additionalProperties: mapPageRecordSchema },
-                  admin: {
-                    readOnly: true,
-                    description:
-                      'Every map page the CMS loaded itself, the Atlas address included. A page counts for its language once verified. Its “routingProbe” verdict is whether the site was seen to serve addresses below the page, and it shapes public links: none yet means “query”.',
-                  },
-                }),
-                {
-                  name: 'nextVerifyAt',
-                  type: 'date',
-                  // A real indexed column, not part of the JSON above: it is the
-                  // VerifyEmbeds job's only query predicate, so it has to stay cheap
-                  // (the role `events.nextCheckAt` plays for ExpireEvents).
-                  index: true,
-                  admin: { hidden: true },
-                },
-                {
-                  // Compatibility for the widget, which still selects the
-                  // primary page as `canonical.embed` (its `routing=path`
-                  // prefix). Computed, never stored; removed with the
-                  // SahajAtlasWeb change that reads `site` instead.
-                  name: 'embed',
-                  type: 'text',
-                  virtual: true,
-                  admin: { hidden: true },
-                  hooks: { afterRead: [({ data, req }) => siteOf(req, data).then(primaryPageUrl)] },
-                },
-              ],
-            },
-            jsonField({
-              // Observed data, not configuration — written only by
-              // `POST /api/clients/report`, hence read-only here. One record per
-              // mount, keyed by origin + pathname; see ./embedMetadata.ts.
-              name: 'embedMetadata',
-              label: 'Pages reported by the widget',
-              schemaTitle: 'ClientEmbedMetadata',
-              schema: embedMetadataJsonSchema,
-              admin: {
-                readOnly: true,
-                description:
-                  'What the widget said about each page it loaded on, in a visitor’s browser. Its “routing” is what the embed was asked to do, so it can differ from what our own check found.',
-              },
-            }),
-            jsonField({
-              // Named by the site rather than observed on it — written only by
-              // `POST /api/clients/report`, from the pages the host page lists
-              // as its own translations. Keyed by origin + pathname, as the
-              // reports beside it are; `mergeNominations` in
-              // @/lib/clients/embedMetadata is the merge.
-              name: 'nominatedPages',
-              label: 'Pages the site says it has',
-              schemaTitle: 'ClientNominatedPages',
-              // Closed, and both keys required, as `embedMetadata`'s records are:
-              // the report endpoint is the column's one writer, so a record
-              // missing a key or inventing one is a bug rather than an old row.
-              schema: z
-                .record(
-                  z.string(),
-                  z.strictObject({
-                    locale: z.string().describe('The language the site publishes this page in.'),
-                    lastSeen: z
-                      .string()
-                      .describe('ISO 8601 stamp of the most recent report naming this page.'),
-                  }),
-                )
-                .nullable(),
-              admin: {
-                readOnly: true,
-                description:
-                  'Pages the site named as translations of a page the widget runs on, before anyone has visited them. Listed as pending and checked on the next nightly pass; a page counts for its language only once that check has loaded it.',
-              },
-            }),
           ],
         },
       ]),
@@ -961,6 +860,136 @@ export const Clients: CollectionConfig = {
         afterRead: [({ data, req }) => siteOf(req, data).then((site) => site?.domain ?? null)],
       },
     },
+    {
+      // What the CMS observed, for an admin working out what a website or app is
+      // doing. Every value here is the server's alone.
+      type: 'collapsible',
+      label: 'System',
+      admin: { initCollapsed: true, condition: adminsOnly },
+      fields: [
+        {
+          name: 'canonical',
+          type: 'group',
+          label: false,
+          admin: { hideGutter: true },
+          access: adminWrites,
+          fields: [
+            {
+              // The home for its region's atlas links, never a switch (`docs/rules/clients.md`).
+              // `admin.disabled` keeps it out of form state, so saving a form opened
+              // before a claim cannot write the older answer back. An admin sends it alone,
+              // from Make this website official.
+              name: 'owned',
+              type: 'checkbox',
+              defaultValue: false,
+              index: true,
+              admin: { disabled: true },
+            },
+            {
+              type: 'collapsible',
+              label: 'Pages checked by us',
+              admin: { initCollapsed: true },
+              fields: [
+                jsonField({
+                  // Written only by the VerifyEmbeds job and verify-on-demand, from what
+                  // the CMS saw on each page itself — never by a client report, so a
+                  // forged report can nominate a page but never reshape a public URL
+                  // (sydevs/SahajAtlasWeb#667).
+                  name: 'pages',
+                  label: false,
+                  schemaTitle: 'ClientMapPages',
+                  schema: { type: 'object', additionalProperties: mapPageRecordSchema },
+                  admin: {
+                    readOnly: true,
+                    description:
+                      'Every map page we loaded ourselves. “routingProbe” says whether addresses under the page work, which decides the shape of public links. None yet means “query”.',
+                  },
+                }),
+              ],
+            },
+            {
+              name: 'nextVerifyAt',
+              type: 'date',
+              // A real indexed column, not part of the JSON above: it is the
+              // VerifyEmbeds job's only query predicate, so it has to stay cheap
+              // (the role `events.nextCheckAt` plays for ExpireEvents).
+              index: true,
+              admin: { hidden: true },
+            },
+            {
+              // Compatibility for the widget, which still selects the
+              // primary page as `canonical.embed` (its `routing=path`
+              // prefix). Computed, never stored; removed with the
+              // SahajAtlasWeb change that reads `site` instead.
+              name: 'embed',
+              type: 'text',
+              virtual: true,
+              admin: { hidden: true },
+              hooks: { afterRead: [({ data, req }) => siteOf(req, data).then(primaryPageUrl)] },
+            },
+          ],
+        },
+        {
+          type: 'collapsible',
+          label: 'Pages reported by the widget',
+          admin: { initCollapsed: true },
+          fields: [
+            jsonField({
+              // Observed data, not configuration — written only by
+              // `POST /api/clients/report`, hence read-only here. One record per
+              // mount, keyed by origin + pathname; see ./embedMetadata.ts.
+              name: 'embedMetadata',
+              label: false,
+              access: adminWrites,
+              schemaTitle: 'ClientEmbedMetadata',
+              schema: embedMetadataJsonSchema,
+              admin: {
+                readOnly: true,
+                description:
+                  'What the map said about each page it opened on. “routing” is what the embed asked for, so it can differ from our own check.',
+              },
+            }),
+          ],
+        },
+        {
+          type: 'collapsible',
+          label: 'Pages the site says it has',
+          admin: { initCollapsed: true },
+          fields: [
+            jsonField({
+              // Named by the site rather than observed on it — written only by
+              // `POST /api/clients/report`, from the pages the host page lists
+              // as its own translations. Keyed by origin + pathname, as the
+              // reports beside it are; `mergeNominations` in
+              // @/lib/clients/embedMetadata is the merge.
+              name: 'nominatedPages',
+              label: false,
+              access: adminWrites,
+              schemaTitle: 'ClientNominatedPages',
+              // Closed, and both keys required, as `embedMetadata`'s records are:
+              // the report endpoint is the column's one writer, so a record
+              // missing a key or inventing one is a bug rather than an old row.
+              schema: z
+                .record(
+                  z.string(),
+                  z.strictObject({
+                    locale: z.string().describe('The language the site publishes this page in.'),
+                    lastSeen: z
+                      .string()
+                      .describe('ISO 8601 stamp of the most recent report naming this page.'),
+                  }),
+                )
+                .nullable(),
+              admin: {
+                readOnly: true,
+                description:
+                  'Pages the site named as translations of a page the map runs on, before anyone opened them. Each counts for its language once the nightly check has loaded it.',
+              },
+            }),
+          ],
+        },
+      ],
+    },
     ...legacyMigrationFields([
       {
         name: 'clientId',
@@ -968,7 +997,7 @@ export const Clients: CollectionConfig = {
         admin: {
           readOnly: true,
           description:
-            'Public identifier for this service. Auto-generated, or the Atlas public key for imported services.',
+            'Public identifier. Auto-generated, or the Atlas public key for an imported one.',
         },
       },
     ]),
@@ -981,11 +1010,6 @@ export const Clients: CollectionConfig = {
     ...secretFieldEndpoints('clients'),
   ],
   hooks: {
-    beforeChange: [
-      validateClientData,
-      ensureClientId,
-      validateCanonicalOwnership,
-      validateMailingList,
-    ],
+    beforeChange: [ensureClientId, validateCanonicalOwnership, validateMailingList],
   },
 }

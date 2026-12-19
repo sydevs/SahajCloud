@@ -143,7 +143,6 @@ describe('Clients access', () => {
       label: 'OTHER SERVICE',
       roles: ['wemeditate-web-client'],
       managers: [listedManager.id],
-      primaryContact: listedManager.id,
       apiKey: OTHER_API_KEY,
     })
 
@@ -656,7 +655,7 @@ describe('Clients access', () => {
       )
     })
 
-    it('leaves a manager writing every one of those fields', async () => {
+    it('leaves an admin writing every one of those fields', async () => {
       // The counterpart that keeps the refusals honest: the same claim, on an
       // equally unclaimed region, lands and resolves an owner. Without it every
       // `toBeUndefined` above would pass against a claim path that never worked.
@@ -744,6 +743,39 @@ describe('Clients access', () => {
 
     it('answers null for a row that does not exist', async () => {
       expect(await loadInstallRecord(managerReq(adminManager), 99_999_999)).toBeNull()
+    })
+
+    /**
+     * The holder is named twice over, and the two names are for different readers: `region.heldBy`
+     * crosses to the browser with every listed manager's Install tab, while `holder` stays on the
+     * record for the admin-only Config tab. A holder row folded into `region` would ship the
+     * internal name an admin gave the other website.
+     */
+    it('names the holder publicly in the standing and internally beside it', async () => {
+      const region = await testData.createRegionNode(payload, {
+        prefix: 'clients-access',
+        slug: 'heldia',
+        level: 'country',
+      })
+      await testData.createClient(payload, adminManager.id, {
+        label: 'HOLDER INTERNAL NAME',
+        title: 'Holder Public Title',
+        roles: ['sahaj-atlas-client'],
+        region,
+        canonical: { owned: true },
+        site: { domain: 'holder.example', page: '/classes' },
+      })
+      const probe = await testData.createClient(payload, listedManager.id, {
+        label: 'Held Region Probe',
+        roles: ['sahaj-atlas-client'],
+        region,
+        site: { domain: 'held-probe.example', page: '/classes' },
+      })
+
+      const record = await loadInstallRecord(managerReq(adminManager), probe.id)
+
+      expect(record?.region.heldBy).toBe('holder.example')
+      expect(record?.holder?.label).toBe('HOLDER INTERNAL NAME')
     })
   })
 

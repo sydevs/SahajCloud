@@ -27,6 +27,7 @@ export const LayoutBlock: Block = {
       name: 'style',
       type: 'select',
       required: true,
+      defaultValue: 'grid',
       options: [
         {
           label: 'Grid',

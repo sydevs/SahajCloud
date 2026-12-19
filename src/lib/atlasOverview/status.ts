@@ -126,9 +126,19 @@ export type OpenItemRow =
       intake: string
       receivedAt: string
     }
-  | ({ kind: 'service'; id: number; title: string } & (
+  | ({
+      kind: 'service'
+      id: number
+      title: string
+    } & (
       | {
           notInstalled: null
+          /** When an app's map was last opened, once that is long enough ago to ask about. */
+          quietSince: string
+        }
+      | {
+          notInstalled: null
+          quietSince?: undefined
           /** When the check this row reports last ran. */
           checkedAt: string
           /** The page the map belongs on, while the nightly check cannot find it there. */
@@ -242,6 +252,14 @@ const STATUS_TABLE = {
   },
   'search-problem': {
     label: 'Search problem',
+    pill: 'warning',
+    rank: 3,
+    filter: null,
+    counts: true,
+  },
+  // In no filter, like the three above.
+  'app-quiet': {
+    label: 'Still working?',
     pill: 'warning',
     rank: 3,
     filter: null,
@@ -425,7 +443,7 @@ function eventStatuses(event: OpenItemEvent, now: Date): OpenItemStatus[] {
 }
 
 /**
- * What is wrong with a service's map, said in a volunteer's terms (#1055): which
+ * What is wrong with a website's or app's map, said in a volunteer's terms (#1055): which
  * page and which check is the Install tab's to say, and the row links there.
  *
  * ⚠ **A missing map hides the other two from its first miss**, not the Install
@@ -444,6 +462,21 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
           `Added ${shortDate(row.addedAt)}`,
         ],
         action,
+      }),
+    ]
+  }
+  if (row.quietSince !== undefined) {
+    const last = shortDate(row.quietSince)
+    return [
+      status('app-quiet', {
+        lines: [`Last opened ${last}`],
+        action,
+        prompt: {
+          before: `No one has opened the map in this app since ${last}. `,
+          link: 'Review the install',
+          after: '.',
+        },
+        promptLines: [],
       }),
     ]
   }
@@ -471,9 +504,7 @@ function serviceStatuses(row: Extract<OpenItemRow, { kind: 'service' }>): OpenIt
         lines: [`${box} pixels — needs at least ${MIN_EMBED_BOX}`, ...lines],
         action,
         prompt: {
-          before:
-            `Your atlas embed is too small. It’s currently ${box} pixels, but it needs to be ` +
-            `at least ${MIN_EMBED_BOX} pixels. Check `,
+          before: `The map is ${box} pixels on your page. It needs at least ${MIN_EMBED_BOX} pixels. Check `,
           link: 'your site',
           href: row.tooSmall.page,
           after: '.',
@@ -530,7 +561,7 @@ const PROMPTS: Partial<Record<OpenItemStatusKey, ActionPrompt>> = {
     after: ' and confirm it as spam or release it.',
   },
   'delivery-failed': { link: 'Open the row', after: ' and send it again.' },
-  'not-installed': { link: 'Review the install', after: ' and follow up with the service.' },
+  'not-installed': { link: 'Review the install', after: ' and follow up with its managers.' },
   'search-problem': { link: 'Review the install', after: ' so that Google can read your map.' },
   'no-manager': { link: 'Assign a manager', after: ' so someone keeps this listing up to date.' },
   recommendations: { link: 'Improve the listing', after: ' so it is easier to find.' },
@@ -598,7 +629,7 @@ export function openItem(row: OpenItemRow, now: Date): OpenItem {
         : row.kind === 'service'
           ? row.notInstalled
             ? row.addedAt
-            : row.checkedAt
+            : (row.quietSince ?? row.checkedAt)
           : row.receivedAt,
     counts: statuses.some((s) => s.counts),
     filters: [...new Set(statuses.flatMap((s) => (s.filter === null ? [] : [s.filter])))],

@@ -26,7 +26,7 @@ import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
 
 export interface SendUserMessageArgs {
   payload: Payload
-  /** Name of the API client service the message came through — the subject prefix. */
+  /** Name of the website or app the message came through — the subject prefix. */
   clientName: string
   /** The sender's answers to the form's own questions, in authoring order. */
   answers: UserMessageRow[]

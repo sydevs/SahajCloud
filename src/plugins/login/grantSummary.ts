@@ -2,10 +2,11 @@ import type { CollectionSlug, Field, Payload, PayloadRequest, Where } from 'payl
 
 import { flattenAllFields } from 'payload'
 
-import { buildInstallModel } from '@/components/admin/InstallGuide/installModel'
+import { buildInstallModel } from '@/components/admin/InstallGuide/model/installModel'
 import type { InstallIssue } from '@/emails/ResponsibilityEmail'
 import { getCanonicalUrl } from '@/lib/atlas/ownerPages'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
+import { mapSite } from '@/lib/clients/mapSite'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
 import { computeCommunityVerdict } from '@/lib/eventVerification/communityFeedback'
@@ -109,7 +110,8 @@ export type ItemDetails =
     }
   | {
       kind: 'client'
-      /** The site's own host, or `null` before the Install tab has one. */
+      type: Client['type']
+      /** The site's own host, or `null` before the Install tab has one. An app has none. */
       domain: null | string
       /** What still stands between the site and a working map, in Install tab order; none once it works. */
       issues: InstallIssue[]
@@ -566,19 +568,24 @@ async function countClasses(region: Region, req: PayloadRequest): Promise<number
 }
 
 /**
- * A website's host, the page the map belongs on, and what its install still needs — read off
- * the same model as the Install tab's banners, so the email and the tab cannot disagree.
+ * What a website's or app's install still needs, read off the same model as the Install tab's
+ * banners, so the email and the tab cannot disagree.
  */
 function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({
+    type: client.type,
     embedMetadata: client.embedMetadata,
     nominatedPages: client.nominatedPages,
-    site: client.site,
+    site: mapSite(client),
     pages: client.canonical?.pages,
     track: null,
   })
   const issues: InstallIssue[] =
-    situation === 'waiting' || situation === 'failed' ? [situation] : problems
-  return { kind: 'client', domain, issues, mapPage: primaryPageUrl(client.site) }
+    situation === 'waiting'
+      ? [client.type === 'app' ? 'unopened' : 'waiting']
+      : situation === 'failed' || situation === 'quiet'
+        ? [situation]
+        : problems
+  return { kind: 'client', type: client.type, domain, issues, mapPage: primaryPageUrl(client.site) }
 }

@@ -178,7 +178,6 @@ describe('Managers access (#821)', () => {
       expect((readEvent.manager as Manager).email).toBe('event-manager@example.com')
       expect((readRegion.managers as Manager[])[0]!.email).toBe('event-manager@example.com')
       expect((readClient.managers as Manager[])[0]!.email).toBe('event-manager@example.com')
-      expect((readClient.primaryContact as Manager).email).toBe('event-manager@example.com')
       expect(JSON.stringify(readEvent.activityLog)).toContain(REMINDER_DESTINATION)
     })
   })
@@ -249,14 +248,13 @@ describe('Managers access (#821)', () => {
       const self = (await payload.findByID({
         collection: 'clients',
         id: client.id,
-        select: { label: true, managers: true, primaryContact: true },
+        select: { label: true, managers: true },
         depth: 1,
         overrideAccess: false,
         req: clientReq(),
       })) as Client
 
       expect(self.managers).toEqual([eventManager.id])
-      expect(self.primaryContact).toBe(eventManager.id)
     })
 
     it('still reads contactEmail, which is public by design', async () => {

@@ -1,8 +1,23 @@
+import { serverEnv } from '@/lib/env/server'
+
 import { at } from './at'
 import { ID } from './ids'
 import { MANAGER_IDS } from './managers'
 import { REGION_IDS } from './regions'
 import { fixture } from './types'
+
+/** What an app's map reports: the atlas's own page, opened in a WebView. */
+const appOpened = (lastSeen: string, { channel = false } = {}) => ({
+  [new URL('/', serverEnv.SAHAJATLAS_URL).href]: {
+    mode: 'inline' as const,
+    topLevel: true,
+    urlWritable: true,
+    paramPersisted: true,
+    routing: 'path' as const,
+    channel,
+    lastSeen,
+  },
+})
 
 export const CLIENT_IDS = {
   appOnly: 1_022_004,
@@ -11,6 +26,12 @@ export const CLIENT_IDS = {
   hosted: 1_022_007,
   emptyRegion: 1_022_008,
   tooSmall: 1_022_009,
+  movedSite: 1_022_010,
+  atlasApp: 1_022_011,
+  quietApp: 1_022_012,
+  unconnectedApp: 1_022_013,
+  unopenedApp: 1_022_014,
+  otherApp: 1_022_015,
 } as const
 
 export default fixture('clients', [
@@ -19,8 +40,10 @@ export default fixture('clients', [
     id: ID.clients.first,
     data: {
       label: 'Fixture Vasanta Community Site',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022001',
       notes: 'Install complete: embed verified, owns the country atlas links.',
       // The Legacy section an admin sees and a listed manager does not (#1231).
       legacyId: 3041,
@@ -32,7 +55,6 @@ export default fixture('clients', [
       },
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager, ID.managers.admin],
-      primaryContact: ID.managers.regionManager,
       region: ID.regions.country,
       title: 'Vasanta Meditation',
       supportEmail: 'hello@fixture-vasanta.invalid',
@@ -281,8 +303,10 @@ export default fixture('clients', [
     id: ID.clients.second,
     data: {
       label: 'Fixture Harbourton Centre',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022002',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
       region: ID.regions.city,
@@ -331,11 +355,12 @@ export default fixture('clients', [
     id: ID.clients.third,
     data: {
       label: 'Fixture Saltmere Group',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022003',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.admin, ID.managers.eventManager],
-      primaryContact: ID.managers.admin,
       region: REGION_IDS.citySecond,
       title: 'Saltmere Meditation',
       language: 'de',
@@ -404,8 +429,10 @@ export default fixture('clients', [
     id: CLIENT_IDS.appOnly,
     data: {
       label: 'Fixture Mobile App',
+      type: 'app',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022004',
       notes: 'An app key: no site, no atlas.',
       roles: ['wemeditate-app-client'],
       managers: [ID.managers.admin],
@@ -416,8 +443,10 @@ export default fixture('clients', [
     id: CLIENT_IDS.mixed,
     data: {
       label: 'Fixture Orchard Web and Atlas',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022005',
       roles: ['wemeditate-web-client', 'sahaj-atlas-client'],
       managers: [MANAGER_IDS.programManager],
       region: REGION_IDS.unmanagedCity,
@@ -443,10 +472,14 @@ export default fixture('clients', [
     id: CLIENT_IDS.dormant,
     data: {
       label: 'Fixture Dormant Iframe Site',
+      type: 'website',
       enabled: false,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022006',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.inactive],
+      // An iframe cannot give a class its own link, so its region's links can't lead here.
+      region: REGION_IDS.unmanagedCity,
       site: {
         domain: 'dormant-iframe.example.invalid',
         page: '/atlas',
@@ -456,12 +489,14 @@ export default fixture('clients', [
       canonical: { owned: false },
     },
   },
+  // The one website with no API key: its Install tab asks for one.
   {
     id: CLIENT_IDS.hosted,
     data: {
       label: 'Fixture Hosted Blog Site',
+      type: 'website',
       enabled: true,
-      enableAPIKey: true,
+      enableAPIKey: false,
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.eventManager],
       region: REGION_IDS.unmanagedRegion,
@@ -480,12 +515,13 @@ export default fixture('clients', [
     id: CLIENT_IDS.tooSmall,
     data: {
       label: 'Fixture Narrowfield Sidebar Site',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022009',
       notes: 'Install complete, but the embed is 220x640 px — too narrow for the atlas.',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
-      primaryContact: ID.managers.regionManager,
       region: REGION_IDS.unmanagedCountry,
       title: 'Narrowfield Meditation',
       language: 'en',
@@ -540,8 +576,10 @@ export default fixture('clients', [
     id: CLIENT_IDS.emptyRegion,
     data: {
       label: 'Fixture Wellspring Circle',
+      type: 'website',
       enabled: true,
       enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022008',
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
       region: REGION_IDS.cityEmpty,
@@ -555,6 +593,152 @@ export default fixture('clients', [
         embedHeight: 'fixed',
       },
       canonical: { owned: false },
+    },
+  },
+  // Confirmed for a region the first row still holds: an admin’s "Make this website official".
+  {
+    id: CLIENT_IDS.movedSite,
+    data: {
+      label: 'Fixture Vasanta New Website',
+      type: 'website',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022010',
+      notes: 'Replaces the Vasanta community site, which still holds the country’s links.',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      region: ID.regions.country,
+      title: 'Vasanta Yoga',
+      language: 'en',
+      site: {
+        domain: 'new.fixture-vasanta.example.invalid',
+        page: '/classes',
+        track: 'custom',
+        embedHeight: 'screen',
+      },
+      canonical: {
+        owned: false,
+        nextVerifyAt: at({ days: 1, hour: 3 }),
+        pages: {
+          'https://new.fixture-vasanta.example.invalid/classes': {
+            verified: {
+              domain: 'new.fixture-vasanta.example.invalid',
+              mount: '/classes',
+              widgetVersion: 12,
+              at: at({ days: -1, hour: 3 }),
+              locale: 'en',
+              base: '/classes',
+              home: null,
+            },
+            seo: {
+              at: at({ days: -1, hour: 3 }),
+              results: [
+                { route: '/', check: 'title', status: 'pass' },
+                { route: '/', check: 'canonical', status: 'pass' },
+                { route: '/', check: 'json-ld', status: 'pass' },
+                { route: '/', check: 'body', status: 'pass' },
+              ],
+            },
+            failureCount: 0,
+            attempts: [{ at: at({ days: -1, hour: 3 }), status: 'verified' }],
+            routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
+          },
+        },
+      },
+      embedMetadata: {
+        'https://new.fixture-vasanta.example.invalid/classes': {
+          mode: 'inline',
+          topLevel: true,
+          urlWritable: true,
+          paramPersisted: true,
+          routing: 'path',
+          locale: 'en',
+          base: '/classes',
+          home: null,
+          lastSeen: at({ days: -1, hour: 9 }),
+        },
+      },
+    },
+  },
+  // An app showing the atlas, with Share connected: the finished end of an app's Install tab.
+  {
+    id: CLIENT_IDS.atlasApp,
+    data: {
+      label: 'Fixture Stillwater App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022011',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      region: ID.regions.country,
+      title: 'Stillwater',
+      supportEmail: 'hello@fixture-stillwater.invalid',
+      color1: '#3B6B4F',
+      site: { track: 'react-native' },
+      embedMetadata: appOpened(at({ days: -1, hour: 18 }), { channel: true }),
+      usage: {
+        dailyRequests: 310,
+        totalRequests: 42000,
+        firstRequestAt: at({ days: -90, hour: 9 }),
+      },
+    },
+  },
+  // Nobody has opened its map past `APP_QUIET_DAYS`, so its managers and admins are asked about it.
+  {
+    id: CLIENT_IDS.quietApp,
+    data: {
+      label: 'Fixture Evening Bell App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022012',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      site: { track: 'kotlin' },
+      embedMetadata: appOpened(at({ days: -75, hour: 12 })),
+    },
+  },
+  // Its map opens, but Share and downloads are not connected.
+  {
+    id: CLIENT_IDS.unconnectedApp,
+    data: {
+      label: 'Fixture Quiet Harbour App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022013',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      site: { track: 'swift' },
+      embedMetadata: appOpened(at({ days: -2, hour: 10 })),
+    },
+  },
+  // Nobody has opened its map, and its framework is not chosen: the start of an app's Install tab.
+  {
+    id: CLIENT_IDS.unopenedApp,
+    data: {
+      label: 'Fixture First Light App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022014',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+    },
+  },
+  // Built with none of the listed frameworks, so its guide says what to do in words.
+  {
+    id: CLIENT_IDS.otherApp,
+    data: {
+      label: 'Fixture Low Meadow App',
+      type: 'app',
+      enabled: true,
+      enableAPIKey: true,
+      apiKey: 'fixture-client-key-1022015',
+      roles: ['sahaj-atlas-client'],
+      managers: [ID.managers.regionManager],
+      site: { track: 'other-app' },
     },
   },
 ])

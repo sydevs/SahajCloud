@@ -35,7 +35,9 @@ export function Progress({
         width: '100%',
         height: '6px',
         borderRadius: '3px',
-        background: 'var(--theme-elevation-200)',
+        // Not a `--theme-elevation-*` step: every project theme tints those. Translucent, so one
+        // grey reads on the light and the dark page.
+        background: 'color-mix(in srgb, var(--color-base-500) 30%, transparent)',
         overflow: 'hidden',
       }}
     >

@@ -35,7 +35,7 @@ export interface UserMessageRow {
  * contract, and it's unit-tested.
  */
 export function buildUserMessageDetails(args: {
-  /** Name of the API client service the message came through. */
+  /** Name of the website or app the message came through. */
   clientName: string
   /** When the message was received (ISO 8601). */
   receivedAt: string
@@ -44,7 +44,7 @@ export function buildUserMessageDetails(args: {
   const { clientName, receivedAt, context } = args
 
   const rows: [string, string | undefined][] = [
-    ['Service', clientName],
+    ['Sent from', clientName],
     ['Locale', context?.locale],
     ['Path', context?.path],
     ['Host page', context?.hostUrl],

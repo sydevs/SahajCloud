@@ -22,7 +22,7 @@ import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Event } from '@/payload-types'
-import { getClientEmailBrand, getEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
+import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
 
 import { buildUnsubscribeEmailLink } from './unsubscribeUrl'
 
@@ -52,7 +52,7 @@ export async function sendSessionReminder(args: {
     req,
   } = args
 
-  const brand = client ? getClientEmailBrand(client) : getEmailBrand('sahaj-atlas')
+  const brand = getSeekerEmailBrand(client)
   const strings = await resolveEmailStrings({ payload, locale, req })
   const details = buildReminderEmailDetails(event, occurrenceIso, { locale, strings })
   const t = createTranslator(strings, locale)

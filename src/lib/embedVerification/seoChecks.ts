@@ -543,7 +543,7 @@ export async function runSeoChecks(args: {
         route: '/',
         check: 'title',
         status: 'skipped',
-        detail: 'This service has no publishable canonical URL yet.',
+        detail: 'This website has no publishable canonical URL yet.',
       },
     ]
   }
@@ -565,7 +565,7 @@ export async function runSeoChecks(args: {
         route: '/',
         check: 'sitemap',
         status: 'skipped',
-        detail: 'This service owns no region page to look for yet.',
+        detail: 'This website owns no region page to look for yet.',
       })
 
   const [sitemapResult, ...pageResults] = await Promise.all([

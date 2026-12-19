@@ -38,7 +38,7 @@ export const requestingPageQuery = {
     .describe(
       "The requesting page's own address with no atlas route: origin plus the `base` in path " +
         'routing, origin plus path (and a WordPress `?p=`) in query routing. An address the ' +
-        'service has no record of is read as none.',
+        'website has no record of is read as none.',
     ),
   home: z
     .string()
@@ -47,7 +47,7 @@ export const requestingPageQuery = {
     .describe(
       'The route that page shows bare, as its script names it (`home`), e.g. `/gb/london`, ' +
         'answered as the page itself ahead of what we last verified. Send it empty when the ' +
-        'page names none, so the region your service claims answers at once. Omit it to use ' +
+        'page names none, so the region your website claims answers at once. Omit it to use ' +
         'what we last verified. A value that is not a route is ignored.',
     ),
 }

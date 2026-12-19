@@ -27,7 +27,7 @@ import { renderEmail } from './render'
  * correct it. Whichever email bounced, the address is bad for everything they look after,
  * so that is what the notice names (owner decision, 2026-12-07).
  *
- * Who is told follows who can act: Atlas work (classes, regions, websites) goes to the
+ * Who is told follows who can act: Atlas work (classes, regions, websites, apps) goes to the
  * nearest region manager above it, anything with nobody nearer — We Meditate pages included
  * — to support (owner decisions, 2026-12-04 and 2026-12-07: no Resend tags, no assigner).
  *
@@ -102,7 +102,7 @@ interface Notice {
   items: HeldDocument[]
 }
 
-type HeldCollection = 'clients' | 'events' | 'pages' | 'regions'
+type HeldCollection = BouncedItem['collection']
 
 interface HeldDocument {
   collection: HeldCollection
@@ -113,18 +113,15 @@ interface HeldDocument {
 }
 
 /**
- * What a notice calls each kind of document, and where its region is read. A
- * collection absent from here is not announced; which field names the managers,
- * and which documents count, come from the `managers` join itself.
+ * Where each held document's region is read. A collection absent from here is not
+ * announced; which field names the managers, and which documents count, come from the
+ * `managers` join itself.
  */
-const HELD: Record<
-  HeldCollection,
-  { kind: BouncedItem['kind']; region: (doc: Record<string, unknown>) => null | number }
-> = {
-  clients: { kind: 'website', region: (doc) => relationId(doc.region) },
-  events: { kind: 'class', region: (doc) => relationId(doc.region) },
-  pages: { kind: 'page', region: () => null },
-  regions: { kind: 'region', region: (doc) => (typeof doc.id === 'number' ? doc.id : null) },
+const HELD: Record<HeldCollection, (doc: Record<string, unknown>) => null | number> = {
+  clients: (doc) => relationId(doc.region),
+  events: (doc) => relationId(doc.region),
+  pages: () => null,
+  regions: (doc) => (typeof doc.id === 'number' ? doc.id : null),
 }
 
 async function sendBounceNotices({ manager, payload }: { manager: Recipient; payload: Payload }) {
@@ -176,7 +173,7 @@ async function sendBounceNotices({ manager, payload }: { manager: Recipient; pay
       },
       items: await Promise.all(
         items.map(async ({ collection, id, title }) => ({
-          kind: HELD[collection].kind,
+          collection,
           title,
           url: recipient
             ? await pageLinkUrl(
@@ -236,7 +233,7 @@ async function readHeld(payload: Payload, managerId: number): Promise<HeldDocume
           collection,
           id: doc.id as number,
           title: typeof title === 'string' && title ? title : `#${doc.id}`,
-          region: HELD[collection].region(doc),
+          region: HELD[collection](doc),
         }
       })
     }),

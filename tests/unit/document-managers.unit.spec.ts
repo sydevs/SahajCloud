@@ -70,7 +70,7 @@ describe('getDocManagerFields', () => {
     const fields = getDocManagerFields(
       payloadWithFields('clients', [
         // relationship to managers but a different name → not a grant field
-        { type: 'relationship', name: 'primaryContact', relationTo: 'managers', hasMany: false },
+        { type: 'relationship', name: 'reviewer', relationTo: 'managers', hasMany: false },
         // named `managers` but pointing at another collection → not a grant field
         { type: 'relationship', name: 'managers', relationTo: 'regions', hasMany: true },
         // `parent` pointing at a different collection (not self-referential)

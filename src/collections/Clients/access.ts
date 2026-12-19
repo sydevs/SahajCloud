@@ -2,7 +2,7 @@ import type { FieldAccess } from 'payload'
 
 import { isAdminManager } from '@/plugins/access'
 
-/** The Atlas-only settings, shown to a service holding the Atlas role. */
+/** The Atlas-only settings, shown to a client holding the Atlas role. */
 export const isAtlasClient = (data: { roles?: unknown }): boolean =>
   Array.isArray(data?.roles) && data.roles.includes('sahaj-atlas-client')
 
