@@ -18,25 +18,23 @@ const EMPTY: Summary = {
 /**
  * Read the schedule group's values from form state, where its sub-fields sit
  * as flat paths: `{groupPath}.{subField}`, and each break's at
- * `{groupPath}.exclusions.{row}.{subField}`.
+ * `{groupPath}.exclusions.{row}.{subField}`. Taken as whatever sits at the
+ * group's own level, so a schedule field added to `Events.ts` reaches the
+ * banner with no edit here.
  */
 function extractScheduleValues(formState: FormState, groupPath: string): Partial<EventSchedule> {
-  const get = (subField: string) => formState[`${groupPath}.${subField}`]?.value
-  const rows = formState[`${groupPath}.exclusions`]?.rows ?? []
+  const prefix = `${groupPath}.`
+  const get = (subField: string) => formState[`${prefix}${subField}`]?.value
+  // `exclusions` holds its rows, never a value: form state carries the array
+  // itself as a row count.
+  const level = Object.keys(formState).flatMap((path): [string, unknown][] => {
+    const name = path.startsWith(prefix) ? path.slice(prefix.length) : ''
+    if (name === '' || name === 'exclusions' || name.includes('.')) return []
+    return [[name, get(name)]]
+  })
+  const rows = formState[`${prefix}exclusions`]?.rows ?? []
   return {
-    firstDate: get('firstDate') as EventSchedule['firstDate'],
-    firstDate_tz: get('firstDate_tz') as EventSchedule['firstDate_tz'],
-    endTime: get('endTime') as EventSchedule['endTime'],
-    recurrenceType: get('recurrenceType') as EventSchedule['recurrenceType'],
-    interval: get('interval') as EventSchedule['interval'],
-    weekdays: get('weekdays') as EventSchedule['weekdays'],
-    monthlyMode: get('monthlyMode') as EventSchedule['monthlyMode'],
-    monthDay: get('monthDay') as EventSchedule['monthDay'],
-    weekNumber: get('weekNumber') as EventSchedule['weekNumber'],
-    weekdayOfMonth: get('weekdayOfMonth') as EventSchedule['weekdayOfMonth'],
-    endingType: get('endingType') as EventSchedule['endingType'],
-    count: get('count') as EventSchedule['count'],
-    untilDate: get('untilDate') as EventSchedule['untilDate'],
+    ...(Object.fromEntries(level) as Partial<EventSchedule>),
     exclusions: rows.map((_, row) => ({
       startDate: get(`exclusions.${row}.startDate`) as ExclusionRange['startDate'],
       endDate: get(`exclusions.${row}.endDate`) as ExclusionRange['endDate'],
