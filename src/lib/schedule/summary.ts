@@ -34,7 +34,8 @@ const WEEK_ORDINALS: Record<string, string> = {
   '-1': 'last',
 }
 
-function ordinal(n: number): string {
+/** A day of the month in words, e.g. `21st`. */
+export function ordinal(n: number): string {
   const suffixes = ['th', 'st', 'nd', 'rd']
   const v = n % 100
   return `${n}${suffixes[(v - 20) % 10] || suffixes[v] || suffixes[0]}`

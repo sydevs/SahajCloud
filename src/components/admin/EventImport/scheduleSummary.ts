@@ -9,7 +9,7 @@
 
 import { Temporal } from '@js-temporal/polyfill'
 
-import { describeSchedule } from '@/lib/schedule/summary'
+import { describeSchedule, ordinal } from '@/lib/schedule/summary'
 import type { EventSchedule } from '@/types/schedule'
 
 const DAY: Record<string, string> = {
@@ -23,12 +23,6 @@ const DAY: Record<string, string> = {
 }
 
 const days = (codes: readonly string[]): string => codes.map((code) => DAY[code] ?? code).join(', ')
-
-function ordinal(day: number): string {
-  const tens = day % 100
-  if (tens >= 11 && tens <= 13) return `${day}th`
-  return `${day}${['th', 'st', 'nd', 'rd'][day % 10] ?? 'th'}`
-}
 
 function shortDate(iso: string): string {
   try {
