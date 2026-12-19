@@ -65,7 +65,7 @@ const answerCount = (n: number) => `${n} answer${n === 1 ? '' : 's'}`
  * Registrations as a filtered, paged table — an event's own tab, and a home's
  * across every event the reader runs, which names each row's event once there
  * is more than one. A row's answers open in a drawer, as each runs to 2000
- * characters.
+ * characters. `null` is a reader who runs no event at all.
  *
  * ⚠ The name and every answer are text a visitor typed: rendered as text, and
  * only ever percent-encoded into the reply link (`data.ts`).
@@ -76,10 +76,8 @@ export function RegistrationsList({
 }: {
   /** Sits at the filter row's far end. */
   children?: ReactNode
-  data: RegistrationListData
+  data: null | RegistrationListData
 }) {
-  const { counts, eventCount, filter, registrations } = data
-  const rows = registrations.docs
   const { openModal } = useModal()
   const drawerSlug = useDrawerSlug('registration-details')
   const [selected, setSelected] = useState<null | RegistrationRow>(null)
@@ -87,6 +85,18 @@ export function RegistrationsList({
     setSelected(row)
     openModal(drawerSlug)
   }
+
+  // ⚠ Below every hook, or a home with nothing to show renders a different
+  // number of them from one that has rows.
+  if (!data || data.total === 0) {
+    return (
+      <CenteredNotice icon={<CalendarIcon />} title="No registrations yet">
+        <p>When someone registers for one of your events, they will appear here.</p>
+      </CenteredNotice>
+    )
+  }
+  const { counts, eventCount, filter, registrations } = data
+  const rows = registrations.docs
 
   // A filter with nothing under it is a tab that only ever opens an empty
   // notice, so it is left out — unless it is the one the URL already chose,

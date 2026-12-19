@@ -5,12 +5,12 @@ import { SetStepNav } from '@payloadcms/ui'
 import { getAtlasRegionData } from './data'
 import { CenteredNotice } from '../../CenteredNotice'
 import { parseRegistrationQuery } from '../../EventRegistrations/data'
+import { RegistrationsList } from '../../EventRegistrations/RegistrationsList'
 import styles from '../shared/Dashboard.module.css'
 import { AddProgramButton, HomeHeader } from '../shared/HomeHeader'
 import { parseDashboardQuery } from '../shared/model'
 import { OpenItemsList } from '../shared/OpenItemsList'
 import { RegionOverviewTable } from '../shared/RegionOverviewTable'
-import { RegistrationsSection } from '../shared/RegistrationsSection'
 import { SectionTabs } from '../shared/SectionTabs'
 import { StatTiles } from '../shared/StatTiles'
 
@@ -64,7 +64,7 @@ export default async function AtlasRegion({ req, searchParams }: AtlasRegionProp
       {items.query.section === 'regions' ? (
         <RegionOverviewTable label="Region" rows={regions} subtree />
       ) : items.query.section === 'registrations' ? (
-        <RegistrationsSection data={registrations} />
+        <RegistrationsList data={registrations} />
       ) : (
         <OpenItemsList
           data={items}

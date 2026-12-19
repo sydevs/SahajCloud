@@ -6,11 +6,11 @@ import { AskToAddButton } from './AskToAddButton'
 import { getAtlasManagerData } from './data'
 import { CenteredNotice } from '../../CenteredNotice'
 import { parseRegistrationQuery } from '../../EventRegistrations/data'
+import { RegistrationsList } from '../../EventRegistrations/RegistrationsList'
 import styles from '../shared/Dashboard.module.css'
 import { AddProgramButton, HomeHeader } from '../shared/HomeHeader'
 import { parseDashboardQuery } from '../shared/model'
 import { OpenItemsList } from '../shared/OpenItemsList'
-import { RegistrationsSection } from '../shared/RegistrationsSection'
 import { SectionTabs } from '../shared/SectionTabs'
 import { StatTiles } from '../shared/StatTiles'
 
@@ -81,7 +81,7 @@ export default async function AtlasManager({ req, searchParams }: AtlasManagerPr
         ]}
       />
       {items.query.section === 'registrations' ? (
-        <RegistrationsSection data={registrations} />
+        <RegistrationsList data={registrations} />
       ) : (
         <OpenItemsList data={items} emptyBanner="All clear. Every event is on track." />
       )}
