@@ -52,7 +52,17 @@ const EVENT_FIELDS = [
             Boolean(sibling?.mapboxId),
         },
       },
-      { name: 'room', type: 'text', label: 'Room', virtual: true },
+      {
+        name: 'room',
+        type: 'text',
+        label: 'Room',
+        virtual: true,
+        custom: { translationReader: true },
+        admin: {
+          condition: (_data: unknown, sibling: Record<string, unknown>) =>
+            Boolean(sibling?.mapboxId),
+        },
+      },
       { name: 'city', type: 'text', label: 'City' },
     ],
   },

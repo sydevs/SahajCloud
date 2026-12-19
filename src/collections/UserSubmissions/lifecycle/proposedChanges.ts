@@ -7,7 +7,7 @@ import { toWords } from 'payload/shared'
 import { formatDateTime } from '@/lib/datetime'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { describeSchedule } from '@/lib/schedule/summary'
-import { translationRowsOf } from '@/plugins/translatableFields'
+import { isTranslationReader, translationRowsOf } from '@/plugins/translatableFields'
 import type { EventSchedule } from '@/types/schedule'
 
 /**
@@ -265,27 +265,19 @@ function isReference(field: FlattenedField | undefined): boolean {
   return field?.type === 'relationship' || field?.type === 'upload'
 }
 
-function translationRows(fields: FlattenedField[] | undefined, name: string) {
-  return fields?.find((entry) => translationRowsOf(entry) === name)
-}
-
 /**
  * Values the system computes or the UI hides — noise inside a rendered group.
  * The schedule alone carries `icalRule`, `upcomingDates` and `lastDate`, all
  * derived from the dates beside them, plus the opaque Mapbox id behind the
  * address search box.
  */
-function isNoiseField(
-  field: FlattenedField | undefined,
-  key: string,
-  fields: FlattenedField[] | undefined,
-): boolean {
+function isNoiseField(field: FlattenedField | undefined, key: string): boolean {
   if (key === 'mapboxId') return true
   if (!field) return false
   // A translatable field: its rows print as row ids, and a proposal writes the
   // reader beside them, so the reader is shown.
   if (translationRowsOf(field)) return true
-  if ('virtual' in field && field.virtual) return !translationRows(fields, key)
+  if ('virtual' in field && field.virtual) return !isTranslationReader(field)
   return Boolean(field.admin?.hidden)
 }
 
@@ -390,13 +382,11 @@ function renderLines(
   for (const key of orderedKeys(value, fields)) {
     const child = value[key]
     const field = fieldNamed(fields, key)
-    if (isNoiseField(field, key, fields)) continue
+    if (isNoiseField(field, key)) continue
     // Only inside a rendered group, where an inapplicable key is noise in a
     // block the reviewer still sees. Hiding a top-level field would drop a
     // proposed change from the diff entirely.
-    // A translatable reader carries no condition; its rows hold the declared one.
-    const condition = translationRows(fields, key) ?? field
-    if (respectConditions && isInapplicable(condition, data, value)) continue
+    if (respectConditions && isInapplicable(field, data, value)) continue
     const label = `${pad}${fieldLabel(field, key)}`
     const childPath = `${path}.${key}`
 

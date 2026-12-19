@@ -217,6 +217,7 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
       // naming this field alone — at this field's own level, dotted.
       custom: {
         ...custom,
+        [IS_READER]: true,
         ...virtualFieldInputs(
           entry.rowsPath,
           LANGUAGES,
@@ -229,8 +230,10 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
       virtual: true,
       // Not read-only, which Payload makes a virtual field by default: a plain
       // write of this name is a real write (`writePlainValues`), and the
-      // proposal intake reads read-only as system-written.
-      admin: { disabled: true, readOnly: false },
+      // proposal intake reads read-only as system-written. The declared
+      // condition is inert under `disabled` and is carried for a reader of the
+      // config: the rows are what the admin form hides by it.
+      admin: { disabled: true, readOnly: false, condition: admin.condition },
       hooks: { afterRead: [readTranslation(entry)] },
     } as Field
 
@@ -239,15 +242,24 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
 }
 
 const ROWS_OF = 'translationRowsOf'
+const IS_READER = 'translationReader'
 
 /**
  * The name of the field whose translations `field` holds, if it is one of this
  * plugin's rows arrays. Its reader, a virtual field of that name, is what a
- * reader of the document sees, and the rows carry the declared `admin.condition`.
+ * reader of the document sees.
  */
 export function translationRowsOf(field: { custom?: Record<string, unknown> }): string | undefined {
   const of = field.custom?.[ROWS_OF]
   return typeof of === 'string' ? of : undefined
+}
+
+/**
+ * Whether `field` is one of this plugin's readers: the virtual field a reader of
+ * the document sees, carrying the translation its rows hold for their language.
+ */
+export function isTranslationReader(field: { custom?: Record<string, unknown> }): boolean {
+  return field.custom?.[IS_READER] === true
 }
 
 /** The row a reader of `doc` in `language` sees (`pickTranslation`). */
