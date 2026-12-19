@@ -168,7 +168,14 @@ describe('Manager contacts (#908)', () => {
       collection: 'events' | 'regions',
       id: number | string,
       now?: Date,
-    ) => loadManagerContacts(await request(user), collection, id, now)
+    ) =>
+      loadManagerContacts(
+        await request(user),
+        collection,
+        collection === 'events' ? 'manager' : 'managers',
+        id,
+        now,
+      )
     const namesIn = (rows: Awaited<ReturnType<typeof tableFor>>) => rows?.map((row) => row.name)
 
     it('shows a region’s managers to admins, co-managers and the managers above', async () => {
@@ -188,11 +195,27 @@ describe('Manager contacts (#908)', () => {
       }
     })
 
-    it('shows an event’s manager to them and to every manager of a region above it', async () => {
-      for (const user of [admin, eventManager, cityManager, regionManager, countryManager]) {
+    it('shows an event’s manager to whoever may reassign it: every manager of a region above it', async () => {
+      for (const user of [admin, cityManager, regionManager, countryManager]) {
         expect(namesIn(await tableFor(user, 'events', event.id))).toEqual(['Event Assignee'])
       }
-      expect(await tableFor(outsider, 'events', event.id)).toBeNull()
+      // The event's own manager may not reassign it, so sees no addresses either.
+      for (const user of [eventManager, outsider]) {
+        expect(await tableFor(user, 'events', event.id)).toBeNull()
+      }
+    })
+
+    it('shows a website’s managers to admins alone, whose Config tab names them', async () => {
+      const client = await testData.createClient(payload, Number(regionManager.id), {
+        region: regionId,
+      })
+      const table = async (user: AuthManager) =>
+        loadManagerContacts(await request(user), 'clients', 'managers', client.id)
+
+      expect(namesIn(await table(admin))).toEqual(['Region Manager'])
+      for (const user of [regionManager, countryManager]) {
+        expect(await table(user)).toBeNull()
+      }
     })
 
     it('carries the name, a mailto-ready email, the last sign-in and any bounce since, nothing else', async () => {
@@ -366,7 +389,12 @@ describe('Manager contacts (#908)', () => {
     it('reaches past the gate that governs the contacts table', async () => {
       // The decision this ticket carries (Anton, 12 Nov 2026): the drawer shows
       // a class manager what `mayReadManagerContacts` refuses them.
-      const table = await loadManagerContacts(await request(eventManager), 'regions', regionId)
+      const table = await loadManagerContacts(
+        await request(eventManager),
+        'regions',
+        'managers',
+        regionId,
+      )
       expect(table).toBeNull()
       expect((await contactsFor(eventManager)).map((contact) => contact.name)).toContain(
         'Region Manager',

@@ -98,7 +98,7 @@ describe('Deleting a region', () => {
     const error = await refusal(region)
 
     expect(error).toMatchObject({ status: 409 })
-    expect(error?.message).toContain('the service "Served Atlas" has served-city as its region')
+    expect(error?.message).toContain('the website "Served Atlas" has served-city as its region')
     expect(await remaining([region, city, venue])).toBe(3)
   })
 

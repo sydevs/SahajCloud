@@ -6,7 +6,7 @@ import { Banner, Button, useField, useLivePreviewContext } from '@payloadcms/ui'
 import React, { useEffect, useState } from 'react'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
-import { BRAND_COLOR_LABELS, type BrandColorColumn } from '@/lib/clients/appearance'
+import { BRAND_COLOR_LABELS, type BrandColorColumn, isBrandColor } from '@/lib/clients/appearance'
 
 import {
   isFromPreviewFrame,
@@ -22,7 +22,8 @@ const COLUMNS = Object.keys(BRAND_COLOR_LABELS) as BrandColorColumn[]
 /**
  * What the atlas preview reports it rendered for the three colours, shown once
  * it adjusted any of them: each colour's light and dark swatch, why it moved,
- * and one action that takes every suggestion.
+ * and one action that takes every suggestion. Under it, the way back to the
+ * defaults while any colour is the client's own.
  */
 const AdjustedColors: UIFieldClientComponent = ({ field }) => {
   const report = useLatestPaletteReport()
@@ -42,52 +43,66 @@ const AdjustedColors: UIFieldClientComponent = ({ field }) => {
   // hiding the banner for that round trip made it flicker on every pick.
   const swatches = read.every((swatch) => swatch !== null) ? read : null
 
-  if (!swatches?.some((swatch) => swatch.adjusted)) return null
-
-  const suggestions = swatches.filter((swatch) => swatch.suggested)
+  const shifted = swatches?.some((swatch) => swatch.adjusted) ? swatches : null
+  const custom = COLUMNS.some((column) => isBrandColor(fields[column].value))
+  if (!shifted && !custom) return null
+  const suggestions = shifted?.filter((swatch) => swatch.suggested) ?? []
 
   return (
     <div className="field-type" style={mergeFieldStyles(field.admin)}>
-      <Banner className="atlas-preview__banner" type="info">
-        <strong>Colors are being adjusted for visibility</strong>
-        <table className="atlas-preview__table">
-          <tbody>
-            {swatches.map((item) => (
-              <tr key={item.column}>
-                <td>
-                  <SwatchTile adjusted={item.lightAdjusted} color={item.light} mode="light" />
-                </td>
-                <td>
-                  <SwatchTile adjusted={item.darkAdjusted} color={item.dark} mode="dark" />
-                </td>
-                <td>
-                  <strong>{BRAND_COLOR_LABELS[item.column]}</strong> —{' '}
-                  {item.adjusted ? reasonText(item) : 'This color is safe to use.'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {suggestions.length > 0 ? (
-          <div className="atlas-preview__banner-actions">
-            <Button
-              buttonStyle="secondary"
-              margin={false}
-              // ⚠ Never disabled while a report is pending: toggling it flickered on every
-              // pick. A press in that window applies nothing rather than a suggestion
-              // for a colour the field no longer holds.
-              onClick={() => {
-                if (swatches.every((item) => item.current)) {
-                  suggestions.forEach((item) => fields[item.column].setValue(item.suggested))
-                }
-              }}
-              size="small"
-            >
-              Use adjusted colors
-            </Button>
-          </div>
-        ) : null}
-      </Banner>
+      {shifted ? (
+        <Banner className="atlas-preview__banner" type="info">
+          <strong>Colors are being adjusted for visibility</strong>
+          <table className="atlas-preview__table">
+            <tbody>
+              {shifted.map((item) => (
+                <tr key={item.column}>
+                  <td>
+                    <SwatchTile adjusted={item.lightAdjusted} color={item.light} mode="light" />
+                  </td>
+                  <td>
+                    <SwatchTile adjusted={item.darkAdjusted} color={item.dark} mode="dark" />
+                  </td>
+                  <td>
+                    <strong>{BRAND_COLOR_LABELS[item.column]}</strong> —{' '}
+                    {item.adjusted ? reasonText(item) : 'This color is safe to use.'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {suggestions.length > 0 ? (
+            <div className="atlas-preview__banner-actions">
+              <Button
+                buttonStyle="secondary"
+                margin={false}
+                // ⚠ Never disabled while a report is pending: toggling it flickered on every
+                // pick. A press in that window applies nothing rather than a suggestion
+                // for a colour the field no longer holds.
+                onClick={() => {
+                  if (shifted.every((item) => item.current)) {
+                    suggestions.forEach((item) => fields[item.column].setValue(item.suggested))
+                  }
+                }}
+                size="small"
+              >
+                Use adjusted colors
+              </Button>
+            </div>
+          ) : null}
+        </Banner>
+      ) : null}
+      {custom ? (
+        <Button
+          buttonStyle="none"
+          className="atlas-preview__reset"
+          margin={false}
+          // Cleared, not set to the defaults: an unset colour follows a later change to them.
+          onClick={() => COLUMNS.forEach((column) => fields[column].setValue(null))}
+        >
+          Reset colors
+        </Button>
+      ) : null}
     </div>
   )
 }

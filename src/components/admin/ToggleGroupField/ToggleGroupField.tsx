@@ -3,7 +3,7 @@
 import type { FieldClientComponent, SelectFieldClient } from 'payload'
 
 import { FieldError, FieldLabel, useField } from '@payloadcms/ui'
-import React, { useEffect, useMemo } from 'react'
+import React, { useMemo } from 'react'
 
 import { fieldId } from '@/components/admin/helpers/fieldId'
 import { labelText } from '@/components/admin/helpers/labelText'
@@ -11,12 +11,12 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import SelectDescription from '@/components/admin/SelectDescription'
 
 import { ToggleGroup, type ToggleGroupOption } from './ToggleGroup'
+import styles from './ToggleGroup.module.css'
 
 /**
- * `ToggleGroup` as a Payload `select` field, marked up as `SelectInput` is.
- * Single-select initializes its value from `defaultValue` or the first option;
- * `hasMany` does not, an empty array being a valid answer. The description is
- * `SelectDescription`'s, so `admin.custom.descriptions` reaches it.
+ * `ToggleGroup` as a Payload `select` field, marked up as `SelectInput` is. It starts where Payload
+ * starts it: on the field's `defaultValue`, or with nothing chosen. `admin.custom.descriptions`
+ * reaches `SelectDescription`.
  */
 const ToggleGroupField: FieldClientComponent = ({ field, readOnly }) => {
   const selectField = field as SelectFieldClient
@@ -50,19 +50,12 @@ const ToggleGroupField: FieldClientComponent = ({ field, readOnly }) => {
     [fieldOptions],
   )
 
-  // For single-select: ensure we always have a value (use first option if empty)
-  // For multi-select: skip auto-initialization (empty array is valid)
-  useEffect(() => {
-    if (!hasMany && !value && options.length > 0) {
-      setValue(options[0].value)
-    }
-  }, [hasMany, value, options, setValue])
-
   // Build CSS classes following PayloadCMS conventions
   // Note: PayloadCMS uses 'field-type' as the base class, not 'field'
   const fieldClasses = [
     'field-type',
     'select',
+    styles.field,
     className,
     showError && 'error',
     readOnly && 'read-only',

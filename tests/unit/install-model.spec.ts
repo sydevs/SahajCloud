@@ -5,21 +5,25 @@ import type { ClientMapPages } from '../../src/payload-types'
 import { describe, expect, it } from 'vitest'
 
 import {
-  alreadyVerified,
-  buildInstallModel,
-  buildMilestones,
   checkOutcome,
+  installBanners,
+  SITUATIONS,
+} from '../../src/components/admin/InstallGuide/model/banners'
+import {
+  alreadyVerified,
+  buildInstallModel as buildModel,
   INSTALL_CONCERNS,
   INSTALL_PROBLEMS,
-  installBanners,
-  installForRecord,
-  installNeedsAttention,
-  installProgress,
-  installSettled,
-  MILESTONE_STATUS,
+  installForRecord as readRecord,
   sectionConfirmed,
-} from '../../src/components/admin/InstallGuide/installModel'
-import { SIZING_HELP, TRACK_META, tracksFor } from '../../src/components/admin/InstallGuide/steps'
+} from '../../src/components/admin/InstallGuide/model/installModel'
+import {
+  buildMilestones as buildRows,
+  installProgress,
+  MILESTONE_STATUS,
+} from '../../src/components/admin/InstallGuide/model/milestones'
+import { tracksFor } from '../../src/components/admin/InstallGuide/steps/steps'
+import { SIZING_HELP, TRACK_META } from '../../src/components/admin/InstallGuide/steps/trackMeta'
 import { reportedMountsFor } from '../../src/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/clients/verification'
 
@@ -30,19 +34,27 @@ import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/client
  * passes on the root.
  */
 
+/** A website, where a test names no type: all but the app's own block below. */
+type Untyped<T extends { type: unknown }> = Omit<T, 'type'> & Partial<Pick<T, 'type'>>
+const buildInstallModel = (args: Untyped<Parameters<typeof buildModel>[0]>) =>
+  buildModel({ type: 'website', ...args })
+const buildMilestones = (args: Untyped<Parameters<typeof buildRows>[0]>) =>
+  buildRows({ type: 'website', ...args })
+const installForRecord = (args: Untyped<Parameters<typeof readRecord>[0]>) =>
+  readRecord({ type: 'website', ...args })
+
 const TRACK = tracksFor({
   apiKey: 'k',
   prefix: 'free-classes',
   atlasUrl: '/free-classes',
   cmsUrl: 'https://cms.example.org',
+  pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
 }).wix
 
-/**
- * ⚠ **Fixture pre-mortem.** `EmbedMetadata` is keyed on `origin + pathname` with a per-mount
- * record carrying `lastSeen` — verified against `src/lib/clients/embedMetadata.ts`, whose
- * `splitMountKey` counterpart in `verification.ts` is what this model parses the keys with.
- */
+const ONTARIO = { name: 'Ontario', fallback: false, heldBy: null }
+const WORLDWIDE = { name: null, fallback: false, heldBy: null }
+
 const mount = (key: string, lastSeen: string): EmbedMetadata => ({
   [key]: {
     mode: 'inline',
@@ -151,7 +163,7 @@ describe('alreadyVerified', () => {
   })
 })
 
-describe('buildInstallModel — the stage', () => {
+describe('buildInstallModel — the situation', () => {
   const build = (args: {
     embedMetadata?: EmbedMetadata | null
     verification?: MapPageRecord | null
@@ -167,14 +179,14 @@ describe('buildInstallModel — the stage', () => {
     })
 
   it('waits while nothing has reported itself', () => {
-    expect(build({}).stage).toBe('waiting')
+    expect(build({}).situation).toBe('waiting')
   })
 
   it('says the atlas has been seen the moment a report arrives', () => {
     const model = build({
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
     })
-    expect(model.stage).toBe('seen')
+    expect(model.situation).toBe('seen')
     expect(model.candidate?.key).toBe('https://sahajayoga.ca/free-classes')
   })
 
@@ -183,8 +195,8 @@ describe('buildInstallModel — the stage', () => {
       build({
         embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
         verification: verified({ seo: seo([{ route: '/', check: 'title', status: 'pass' }]) }),
-      }).stage,
-    ).toBe('verified')
+      }).situation,
+    ).toBe('live')
   })
 
   it('warns when it is live and a search engine cannot read part of it', () => {
@@ -193,8 +205,8 @@ describe('buildInstallModel — the stage', () => {
       embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
       verification: verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }),
     })
-    expect(model.stage).toBe('warnings')
-    expect(model.failures).toHaveLength(1)
+    expect(model.situation).toBe('live-search-problems')
+    expect(model.searchProblems).toBe(1)
   })
 
   it('reports a confirmed failure as failed, not as still waiting', () => {
@@ -205,12 +217,12 @@ describe('buildInstallModel — the stage', () => {
           ...EMPTY_PAGE_RECORD,
           attempts: [{ at: '2026-10-01T00:00:00.000Z', status: 'failed', reason: 'marker-absent' }],
         },
-      }).stage,
+      }).situation,
     ).toBe('failed')
   })
 
   it('says it is checking while it is checking', () => {
-    expect(build({ busy: true }).stage).toBe('verifying')
+    expect(build({ busy: true }).situation).toBe('verifying')
   })
 
   it('reads a history of nothing but inconclusive attempts as still seen', () => {
@@ -227,7 +239,7 @@ describe('buildInstallModel — the stage', () => {
             { at: '2026-10-01T00:00:00.000Z', status: 'inconclusive', reason: 'bot-challenge' },
           ],
         },
-      }).stage,
+      }).situation,
     ).toBe('seen')
   })
 
@@ -242,7 +254,7 @@ describe('buildInstallModel — the stage', () => {
           attempts: [{ at: '2026-10-05T00:00:00.000Z', status: 'failed', reason: 'http' }],
           seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
         }),
-      }).stage,
+      }).situation,
     ).toBe('failed')
   })
 })
@@ -324,7 +336,7 @@ describe('buildInstallModel — what each step says', () => {
     expect(model.stepStatus[TRACK.checks.body]).toBeUndefined()
     // The router-code step is implied by the detected map after it, never failed by the skip.
     expect(model.stepStatus[TRACK.checks.sitemap]).toEqual({ state: 'done', messages: [] })
-    expect(model.failures).toEqual([])
+    expect(model.searchProblems).toBe(0)
   })
 
   it('marks a language mismatch on the setting, not on a step', () => {
@@ -357,7 +369,7 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
       pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
     })
     expect(model.candidate?.key).toBe('https://sahajayoga.ca/free-classes')
-    expect(model.stage).toBe('warnings')
+    expect(model.situation).toBe('live-search-problems')
     expect(model.stepStatus).toEqual({})
   })
 
@@ -397,8 +409,8 @@ describe('buildMilestones', () => {
     return buildMilestones({
       model,
       owned: args.owned ?? false,
-      track: args.trackId ? TRACK_META[args.trackId] : null,
-      regionName: args.worldwide ? null : 'Ontario',
+      track: args.trackId ? { id: args.trackId, ...TRACK_META[args.trackId] } : null,
+      region: args.worldwide ? WORLDWIDE : ONTARIO,
     })
   }
   const states = (list: ReturnType<typeof milestones>) =>
@@ -426,7 +438,7 @@ describe('buildMilestones', () => {
     expect(list.find((m) => m.id === 'room')).toMatchObject({
       state: 'failed',
       status: 'Needs fixing',
-      note: 'Embed size must be increased to at least 280×360 pixels.',
+      note: 'Needs at least 280×360 pixels',
     })
   })
 
@@ -437,7 +449,9 @@ describe('buildMilestones', () => {
   })
 
   it('lists the rows in the one concern order both the table and the banners read', () => {
-    expect(milestones({}).map((m) => m.id)).toEqual([...INSTALL_CONCERNS])
+    const rows = milestones({}).map((m) => m.id)
+    // Only an app has the channel row.
+    expect(rows).toEqual(INSTALL_CONCERNS.filter((id) => id !== 'channel'))
   })
 
   it('names where the atlas was found', () => {
@@ -457,9 +471,7 @@ describe('buildMilestones', () => {
       milestones({ trackId: 'iframe' }),
     ]) {
       for (const milestone of list) {
-        expect(vocabulary).toContain(
-          milestone.state === 'na' ? MILESTONE_STATUS.na : milestone.status,
-        )
+        expect(vocabulary).toContain(milestone.status)
       }
     }
   })
@@ -478,7 +490,9 @@ describe('buildMilestones', () => {
   it('names the region, and the site its links lead to', () => {
     const byId = (list: ReturnType<typeof milestones>) =>
       Object.fromEntries(list.map((milestone) => [milestone.id, milestone.note]))
-    expect(byId(milestones({})).region).toBe('Atlas links for Ontario will lead to sahajayoga.ca')
+    expect(byId(milestones({})).region).toBe(
+      'sahajayoga.ca will become the official site for classes in Ontario',
+    )
     const done = byId(
       milestones({
         owned: true,
@@ -489,13 +503,13 @@ describe('buildMilestones', () => {
       }),
     )
     expect(done).toMatchObject({
-      region: 'Atlas links for Ontario lead to sahajayoga.ca',
-      routing: 'Each class has its own shareable link on sahajayoga.ca',
-      search: 'Google can read information about your classes on sahajayoga.ca',
+      region: 'sahajayoga.ca is the official site for classes in Ontario',
+      routing: 'Each class has its own link on sahajayoga.ca',
+      search: 'Search engines can read your class pages',
     })
   })
 
-  it('counts search problems, and marks a worldwide map as owning no region', () => {
+  it('counts search problems, and leaves the region row out for a worldwide map', () => {
     const list = milestones({
       worldwide: true,
       verification: verified({
@@ -508,7 +522,7 @@ describe('buildMilestones', () => {
     const byId = Object.fromEntries(list.map((milestone) => [milestone.id, milestone]))
     expect(byId.search).toMatchObject({ state: 'failed', status: 'Needs fixing' })
     expect(byId.search.note).toMatch(/^2 problems/)
-    expect(byId.region).toMatchObject({ state: 'na', status: 'Not available for a worldwide map' })
+    expect(byId.region).toBeUndefined()
   })
 
   it('names the regions a worldwide fallback owner is the home for', () => {
@@ -517,13 +531,43 @@ describe('buildMilestones', () => {
     )
     expect(region).toMatchObject({
       state: 'done',
-      note: 'Atlas links for regions without a site of their own lead to sahajayoga.ca',
+      note: 'sahajayoga.ca is the official site for classes in regions without a website of their own',
     })
   })
 
-  it('gives a page with no class addresses no region to own, whatever its region', () => {
-    const region = milestones({ trackId: 'iframe' }).find((milestone) => milestone.id === 'region')
-    expect(region).toMatchObject({ state: 'na', status: 'Not available for Iframe only' })
+  it('keeps the region row for the worldwide website the Atlas config names', () => {
+    const list = buildMilestones({
+      model: buildInstallModel({
+        site: SITE,
+        track: TRACK,
+        embedMetadata,
+        nominatedPages: null,
+        pages: null,
+      }),
+      owned: false,
+      track: null,
+      region: { ...WORLDWIDE, fallback: true },
+    })
+    expect(list.find((m) => m.id === 'region')).toMatchObject({ state: 'todo' })
+  })
+
+  it('says which website holds the region when another one does', () => {
+    const list = buildMilestones({
+      model: buildInstallModel({
+        site: SITE,
+        track: TRACK,
+        embedMetadata,
+        nominatedPages: null,
+        pages: null,
+      }),
+      owned: false,
+      track: null,
+      region: { ...ONTARIO, heldBy: 'yogaontario.ca' },
+    })
+    const region = list.find((m) => m.id === 'region')
+    expect(region?.state).toBe('elsewhere')
+    expect(region?.status).toBe('Another website')
+    expect(region?.note).toContain('yogaontario.ca is the official site')
   })
 
   it('counts ?atlas= links as class addresses', () => {
@@ -534,7 +578,7 @@ describe('buildMilestones', () => {
     })
     expect(query.find((m) => m.id === 'routing')).toMatchObject({
       state: 'done',
-      note: 'Each class has its own shareable link on sahajayoga.ca',
+      note: 'Each class has its own link on sahajayoga.ca',
     })
   })
 
@@ -546,25 +590,15 @@ describe('buildMilestones', () => {
       }),
     })
     const byId = Object.fromEntries(list.map((m) => [m.id, m.state]))
-    expect(byId).toMatchObject({ routing: 'done', search: 'na' })
-    expect(list.find((m) => m.id === 'search')?.status).toBe('Not available for Squarespace')
+    expect(byId.routing).toBe('done')
+    expect(byId).not.toHaveProperty('search')
   })
 
-  it('shows an iframe the two rows it can never finish, as not available', () => {
-    const states = Object.fromEntries(
-      milestones({ trackId: 'iframe' }).map((milestone) => [milestone.id, milestone.state]),
-    )
-    expect(states).toMatchObject({ routing: 'na', search: 'na' })
-    expect(states.seen).toBe('done')
-  })
-
-  it('names the kind of site in a Not available status', () => {
-    const list = milestones({ trackId: 'iframe' }).filter((milestone) => milestone.state === 'na')
-    // Region, class addresses and search listings: an iframe can have none of them.
-    expect(list.map((milestone) => milestone.status)).toEqual([
-      'Not available for Iframe only',
-      'Not available for Iframe only',
-      'Not available for Iframe only',
+  it('leaves out every row an iframe can never finish', () => {
+    expect(milestones({ trackId: 'iframe' }).map((milestone) => milestone.id)).toEqual([
+      'seen',
+      'confirmed',
+      'room',
     ])
   })
 })
@@ -610,7 +644,10 @@ describe('checkOutcome', () => {
       claim: { status: 'taken', message: 'Another site already owns it.' },
       verify: null,
     })
-    expect(banner).toMatchObject({ type: 'warning', title: 'Another site already has this region' })
+    expect(banner).toMatchObject({
+      type: 'warning',
+      title: 'Another website already has this region’s links',
+    })
     expect(banner.text).toBe('Another site already owns it.')
   })
 
@@ -721,6 +758,7 @@ describe('buildInstallModel — class addresses on a custom site', () => {
     prefix: 'free-classes',
     atlasUrl: '/free-classes',
     cmsUrl: 'https://cms.example.org',
+    pageUrl: 'https://sahajayoga.ca/free-classes',
     widgetUrl: 'https://sahajatlas.com',
   }).custom
   const KEY = 'https://sahajayoga.ca/free-classes'
@@ -775,6 +813,7 @@ describe('a track with no search listings', () => {
     prefix: 'free-classes',
     atlasUrl: '/free-classes',
     cmsUrl: 'https://cms.example.org',
+    pageUrl: 'https://sahajayoga.ca/free-classes',
     widgetUrl: 'https://sahajatlas.com',
   }).iframe
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
@@ -788,8 +827,8 @@ describe('a track with no search listings', () => {
       embedMetadata,
       pages: atPage(failing),
     })
-    expect(model.stage).toBe('verified')
-    expect(model.failures).toEqual([])
+    expect(model.situation).toBe('live-unlisted')
+    expect(model.searchProblems).toBe(0)
     expect(model.stepStatus.snippet?.state).toBe('pass')
   })
 
@@ -806,10 +845,22 @@ describe('a track with no search listings', () => {
     expect(model.situation).toBe('live-unlisted')
     const [banner, ...rest] = installBanners(model)
     expect(rest).toEqual([])
-    expect(banner).toMatchObject({
-      type: 'success',
-      text: 'Visitors can find classes on your site.',
+    expect(banner.type).toBe('success')
+    expect(JSON.stringify(banner)).not.toMatch(/search/i)
+  })
+
+  it('reads a stored iframe record as unlisted, whatever search results it holds', () => {
+    const { model } = installForRecord({
+      nominatedPages: null,
+      site: { ...SITE, track: 'iframe' },
+      embedMetadata,
+      owned: false,
+      region: ONTARIO,
+      language: 'en',
+      pages: atPage(failing),
     })
+    expect(model.situation).toBe('live-unlisted')
+    expect(model.searchProblems).toBe(0)
   })
 
   it('reports a clean check, not search problems', () => {
@@ -885,8 +936,8 @@ describe('buildInstallModel — an embed too small to browse in', () => {
 
   it('raises warnings with no search problem to redo', () => {
     const model = build(narrow())
-    expect(model.stage).toBe('warnings')
-    expect(model.failures).toEqual([])
+    expect(model.situation).toBe('live-no-room')
+    expect(model.searchProblems).toBe(0)
   })
 
   /**
@@ -903,19 +954,19 @@ describe('buildInstallModel — an embed too small to browse in', () => {
   // The box is the host page's own layout: no report and no check moves it, so the tab's poll
   // has nothing left to find and must stop, as it does for a clean install.
   it('lets the tab stop polling, since nothing it reads can change the box', () => {
-    expect(installSettled(build(narrow()))).toBe(true)
-    expect(installSettled(build(verified()))).toBe(true)
+    expect(SITUATIONS[build(narrow()).situation].settled).toBe(true)
+    expect(SITUATIONS[build(verified()).situation].settled).toBe(true)
   })
 
   it('keeps polling while a search check is failing', () => {
     const model = build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }))
-    expect(installSettled(model)).toBe(false)
+    expect(SITUATIONS[model.situation].settled).toBe(false)
   })
 
   it('warns about nothing for an embed the atlas has room in', () => {
     const model = build(verified())
     expect(model.sizeWarning).toBe('')
-    expect(model.stage).toBe('verified')
+    expect(model.situation).toBe('live')
   })
 
   // A service past its failure budget keeps its last-good snapshot, so the box in it is the size
@@ -999,7 +1050,7 @@ describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
   })
 })
 
-describe('installNeedsAttention — what a surface outside the tab raises', () => {
+describe('SITUATIONS[…].healthy — what a surface outside the tab raises', () => {
   const build = (verification: MapPageRecord | null) =>
     buildInstallModel({
       nominatedPages: null,
@@ -1009,22 +1060,21 @@ describe('installNeedsAttention — what a surface outside the tab raises', () =
       pages: atPage(verification),
     })
 
+  const healthy = (verification: MapPageRecord | null) =>
+    SITUATIONS[build(verification).situation].healthy
+
   it('says nothing about an install that is live with nothing standing', () => {
-    expect(installNeedsAttention(build(verified()))).toBe(false)
+    expect(healthy(verified())).toBe(true)
   })
 
   it('raises an install that has not begun, and one with a problem standing', () => {
-    expect(installNeedsAttention(build(null))).toBe(true)
+    expect(healthy(null)).toBe(false)
     expect(
-      installNeedsAttention(
-        build(verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } })),
-      ),
-    ).toBe(true)
-    expect(
-      installNeedsAttention(
-        build(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
-      ),
-    ).toBe(true)
+      healthy(verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } })),
+    ).toBe(false)
+    expect(healthy(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) }))).toBe(
+      false,
+    )
   })
 })
 
@@ -1043,7 +1093,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site: null,
       embedMetadata: null,
       owned: false,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: null,
     })
@@ -1058,7 +1108,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: reported,
       owned: true,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: stored(
         verified({
@@ -1079,7 +1129,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: reported,
       owned: true,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: stored(
         verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } }),
@@ -1096,7 +1146,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: reported,
       owned: true,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: stored(
         verified({
@@ -1130,7 +1180,7 @@ describe('installForRecord — what the stored record alone says', () => {
       site,
       embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
       owned: false,
-      regionName: 'Ontario',
+      region: ONTARIO,
       language: 'en',
       pages: null,
     })

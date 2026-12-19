@@ -7,9 +7,17 @@ import { ActionList, type EmailAction, EmailLayout, styles } from './EmailLayout
 
 /** Something the undelivered email named, which the reader can open. */
 export interface BouncedItem {
-  kind: 'class' | 'page' | 'region' | 'website'
+  collection: 'clients' | 'events' | 'pages' | 'regions'
   title: string
   url: string
+}
+
+/** What the reader calls each one. */
+const ITEM_NOUNS: Record<BouncedItem['collection'], string> = {
+  clients: 'website or app',
+  events: 'class',
+  pages: 'page on We Meditate',
+  regions: 'region',
 }
 
 export interface BounceNoticeEmailProps {
@@ -48,12 +56,12 @@ export function BounceNoticeEmail({
   supportEmail,
 }: BounceNoticeEmailProps) {
   const brand = getEmailBrand(project)
-  const hasClass = items.some((item) => item.kind === 'class')
+  const hasClass = items.some((item) => item.collection === 'events')
   const actions: EmailAction[] = items.map((item) => ({
     href: item.url,
-    icon: item.kind === 'class' ? 'square-pen' : 'log-in',
+    icon: item.collection === 'events' ? 'square-pen' : 'log-in',
     label: `Open ${item.title}`,
-    note: `(${item.kind === 'page' ? 'page on We Meditate' : item.kind})`,
+    note: `(${ITEM_NOUNS[item.collection]})`,
   }))
   if (bounced.url) {
     actions.push({ href: bounced.url, icon: 'users', label: `Open ${bounced.name}’s account` })

@@ -25,7 +25,7 @@ import { probeForOutcome } from './verifyEmbed'
  * The verification pass the `VerifyEmbeds` job and `POST /api/clients/:id/verify-embed` share
  * (#1055): the pure folds in `@/lib/clients/verification`, the observations in `./verifyEmbed` and
  * `./seoChecks`. ⚠ **An SEO failure sends no mail.** The stored snapshot is the record, and the
- * open-items digest reads it under "Your websites" (`@/lib/atlasOverview/openItems`).
+ * open-items digest reads it (`@/lib/atlasOverview/openItems`).
  */
 
 /**

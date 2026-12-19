@@ -12,7 +12,7 @@ import { RegistrationConfirmationEmail } from '@/emails/RegistrationConfirmation
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
-import { getClientEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
+import { getSeekerEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
 
 import { ENGLISH_EMAIL_STRINGS } from '../utils/emailStrings'
 
@@ -203,7 +203,7 @@ describe('RegistrationConfirmationEmail — localization', () => {
 
 describe('RegistrationConfirmationEmail — client branding', () => {
   it('uses the client service title and colour when configured', async () => {
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       title: 'Sahaja Yoga London',
       site: { domain: 'sahajayogalondon.example' },
       color1: '#123456',
@@ -220,7 +220,7 @@ describe('RegistrationConfirmationEmail — client branding', () => {
   })
 
   it('names a service with no title by its site domain', () => {
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       title: '  ',
       site: { domain: 'sahajayogalondon.example' },
       color1: null,
@@ -231,9 +231,9 @@ describe('RegistrationConfirmationEmail — client branding', () => {
     expect(brand.productName).toBe('sahajayogalondon.example')
   })
 
-  it('falls back to the Atlas project brand for an unconfigured client', async () => {
+  it('falls back to the Atlas colours and the We Meditate name for an unconfigured client', async () => {
     const fallback = getEmailBrand('sahaj-atlas')
-    const brand = getClientEmailBrand({
+    const brand = getSeekerEmailBrand({
       title: null,
       site: null,
       color1: null,
@@ -241,14 +241,14 @@ describe('RegistrationConfirmationEmail — client branding', () => {
       logo: null,
     })
 
-    expect(brand.productName).toBe(fallback.productName)
+    // The name and the logo are the two that fall back to We Meditate, as the Install tab
+    // previews them.
+    expect(brand.productName).toBe('We Meditate')
     expect(brand.colors.primary).toBe(fallback.colors.primary)
-    // The logo is the one field that does not fall back to Sahaj Atlas: a service
-    // with none is shown with the We Meditate icon, as the Install tab previews it.
     expect(brand.iconUrl).toBe(getEmailBrand('wemeditate-web').iconUrl)
 
     const html = await render({ brand })
-    expect(html).toContain(fallback.productName)
+    expect(html).toContain(brand.productName)
   })
 
   it('omits the footer website link when the client has no website', async () => {

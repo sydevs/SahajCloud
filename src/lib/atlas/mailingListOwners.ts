@@ -22,7 +22,7 @@ const FALLBACK_MEMO_KEY = 'atlas:mailingListFallback'
 /**
  * A client whose list can take an address: the same non-blank fields
  * `isMailingListConfigured` demands at delivery, so a half-filled list is never
- * offered and never hides a complete one further up. An inactive service is
+ * offered and never hides a complete one further up. An inactive client is
  * not signed off.
  */
 const LIST_ELIGIBLE = [

@@ -9,7 +9,7 @@ import {
   wixCustomElementSettings,
   wixPageCodeTemplate,
   wixRoutersTemplate,
-} from '../../src/components/admin/InstallGuide/templates'
+} from '../../src/components/admin/InstallGuide/steps/templates'
 import { isValidWixPrefix } from '../../src/lib/atlas/wixPrefix'
 
 /**
@@ -24,6 +24,7 @@ const VALUES = {
   prefix: 'free-classes',
   atlasUrl: '/free-classes',
   cmsUrl: 'https://cms.sahajatlas.com/',
+  pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com/',
 }
 

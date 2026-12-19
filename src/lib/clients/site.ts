@@ -18,40 +18,73 @@ import type {
 } from '@/lib/clients/embedMetadata'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
+import { addDays } from '@/lib/eventVerification/periods'
 import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
-/** The kinds of site the Install tab has a track for, as `site.track` stores them. */
-export const SITE_TRACKS = [
-  'custom',
-  'wp-selfhosted',
-  'wp-com',
-  'wix',
-  'squarespace',
-  'iframe',
-] as const
-
-export type SiteTrack = (typeof SITE_TRACKS)[number]
-
-/**
- * Whether a track can give a class a search listing of its own: not an iframe,
- * and not Squarespace, whose own canonical tag sends every class address back
- * to the page. The search checks run only where it can, since elsewhere they
- * could only fail. The Install tab's `TrackMeta.searchListings` agrees.
- */
-export function hasSearchListings(track: SiteTrack | null | undefined): boolean {
-  return track !== 'squarespace' && track !== 'iframe'
+/** What every part of the CMS knows of a track. The Install tab adds its wording (`TRACK_META`). */
+export interface TrackFacts {
+  platform: 'custom' | 'wordpress' | 'wix' | 'squarespace' | 'iframe' | 'app'
+  /**
+   * Whether a class can have a search listing of its own. Not in an app or an iframe, and not on
+   * Squarespace, whose own canonical tag sends every class address back to the page. The search
+   * checks run only where it can, since elsewhere they could only fail.
+   */
+  searchListings: boolean
+  /**
+   * Whether the widget can put a class's address in the page's URL at all: not in an iframe or an
+   * app. Every other embed has class addresses, as `?atlas=` links at the least.
+   */
+  classAddresses: boolean
+  /**
+   * Whether the host asks the CMS in `Clients.language` rather than in its page's own language:
+   * the Wix router answers before Wix renders the page, and Wix Multilingual leaves the main
+   * language out of the address it hands over. The search checks then compare in the setting.
+   */
+  asksInSiteLanguage: boolean
 }
 
-/**
- * Whether the host asks the CMS in `Clients.language` rather than in its page's
- * own language: the Wix router answers before Wix renders the page, and Wix
- * Multilingual leaves the main language out of the address it hands over. The
- * search checks then compare in the setting and check the setting against the
- * page. Every such track asks for the language (`TrackMeta.languageHelp`).
- */
+const SITE = { searchListings: true, classAddresses: true, asksInSiteLanguage: false } as const
+const APP = {
+  platform: 'app',
+  searchListings: false,
+  classAddresses: false,
+  asksInSiteLanguage: false,
+} as const
+
+/** Every track, as `site.track` stores it. Its order is the stored enum's. */
+export const TRACKS = {
+  custom: { ...SITE, platform: 'custom' },
+  'wp-selfhosted': { ...SITE, platform: 'wordpress' },
+  'wp-com': { ...SITE, platform: 'wordpress' },
+  wix: { ...SITE, platform: 'wix', asksInSiteLanguage: true },
+  squarespace: { ...SITE, platform: 'squarespace', searchListings: false },
+  iframe: { ...SITE, platform: 'iframe', searchListings: false, classAddresses: false },
+  'react-native': APP,
+  swift: APP,
+  kotlin: APP,
+  'other-app': APP,
+} as const satisfies Record<string, TrackFacts>
+
+export type SiteTrack = keyof typeof TRACKS
+
+export const SITE_TRACKS = Object.keys(TRACKS) as SiteTrack[]
+
+export type Platform = TrackFacts['platform']
+
+/** What a mobile app can be written in, as the Install tab offers it. */
+export type AppTrackId = {
+  [Id in SiteTrack]: (typeof TRACKS)[Id]['platform'] extends 'app' ? Id : never
+}[SiteTrack]
+
+/** `TrackFacts.searchListings`, for a track not chosen yet too. */
+export function hasSearchListings(track: SiteTrack | null | undefined): boolean {
+  return !track || TRACKS[track].searchListings
+}
+
+/** `TrackFacts.asksInSiteLanguage`, for a track not chosen yet too. */
 export function asksInSiteLanguage(track: SiteTrack | null | undefined): boolean {
-  return track === 'wix'
+  return Boolean(track && TRACKS[track].asksInSiteLanguage)
 }
 
 /**
@@ -102,8 +135,8 @@ export interface SiteFields {
  * ⚠ **One domain, exactly, plus its twin.** A site served at both
  * `sahajayoga.ca` and `www.sahajayoga.ca` is one site, and the browser sends
  * whichever the visitor typed; any other host is another site, which needs a
- * service of its own. Empty when no domain is set, which the origin check reads
- * as "no browser origin to enforce" — an app's key, whose requests carry none.
+ * record of its own. Empty when no domain is set, which the origin check reads
+ * as "no browser origin to enforce".
  */
 export function siteHosts(domain: string | null | undefined): string[] {
   const host = normalizeHost(domain)
@@ -120,8 +153,7 @@ export function siteHosts(domain: string | null | undefined): string[] {
  * whose domain is no bare host — a wildcard, or a value raw SQL wrote past
  * `siteDomainValidate`. Reading those two alike turns the gate off for the
  * second: a key restricted to `*.sahajayoga.ca` would be accepted from every
- * origin. No domain is an app's key, whose requests carry no browser origin. A
- * domain we refuse is a misconfigured site, and gets no origin.
+ * origin. A domain we refuse is a misconfigured site, and gets no origin.
  */
 export function hasSiteDomain(domain: string | null | undefined): boolean {
   return Boolean(domain?.trim())
@@ -274,6 +306,16 @@ export interface ReportedMount {
   lastSeen?: string
   record: EmbedMountRecord
 }
+
+/**
+ * How long an app's map may go unopened before anyone is asked about it. Two months, because a
+ * small app has quiet weeks, and the question is only worth an email once it probably broke.
+ */
+export const APP_QUIET_DAYS = 60
+
+/** Whether an app's map was last opened long enough ago to ask about. */
+export const isQuiet = (lastSeen: string, now: Date): boolean =>
+  new Date(lastSeen) < addDays(now, -APP_QUIET_DAYS)
 
 /**
  * The widget's reports from one page, newest first — the live host wins over a

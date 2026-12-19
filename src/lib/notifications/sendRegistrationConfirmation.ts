@@ -23,7 +23,7 @@ import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { Client, Event } from '@/payload-types'
-import { getClientEmailBrand, getEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
+import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
 
 import { buildRegistrationEmailDetails } from './registrationDetails'
 
@@ -62,7 +62,7 @@ export async function sendRegistrationConfirmation(args: {
   const { payload, event, client, registrantName, registrantEmail, locale, registrationUuid, req } =
     args
 
-  const brand = client ? getClientEmailBrand(client) : getEmailBrand('sahaj-atlas')
+  const brand = getSeekerEmailBrand(client)
   const strings = await resolveEmailStrings({ payload, locale, req })
   const details = buildRegistrationEmailDetails(event, { locale, strings })
   const t = createTranslator(strings, locale)

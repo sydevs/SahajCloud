@@ -202,6 +202,6 @@ describe('Collections smoke', () => {
     expect(client.id).toBeDefined()
     const found = await payload.findByID({ collection: 'clients', id: client.id, depth: 1 })
     expect(found.label).toBe('Smoke Client')
-    expect(found.primaryContact).toBeTypeOf('object')
+    expect(found.managers?.[0]).toBeTypeOf('object')
   })
 })

@@ -5,6 +5,7 @@ import { APIError } from 'payload'
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import type { RoutingMode } from '@/lib/clients/canonical'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
+import { regionHolder } from '@/lib/clients/regionClaim'
 import {
   primaryPageUrl,
   reportedMountsFor,
@@ -90,7 +91,7 @@ export const verifyEmbedOnDemand: Endpoint = {
 
     const mount = primaryPageUrl(client.site)
     if (!mount) {
-      return errorResponse('This service has no atlas address yet.', 400)
+      return errorResponse('There is no atlas address to check yet.', 400)
     }
 
     const claim = await claimRegion(req, client)
@@ -162,7 +163,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   if (client.canonical?.owned) {
     return {
       status: 'already',
-      message: 'Your site is already the home for its region’s atlas links.',
+      message: 'Your site is already the official site for classes in your region.',
     }
   }
 
@@ -176,31 +177,37 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   }
 
   // The page must also be one that can give a class its own link: a page in a frame owns nothing.
-  if (client.site?.track === 'iframe' || !supportsClassAddresses(report.record)) {
+  if (!supportsClassAddresses(report.record)) {
     return {
       status: 'no-class-addresses',
       message:
-        'This page cannot give each class its own link, so it cannot be the home for its region’s atlas links. Everything else about your install works.',
+        'This page can’t give each class a page of its own, so your site can’t be the official site for your region’s classes.',
     }
   }
 
   // The worldwide case is answered here rather than left to `validateCanonicalOwnership`,
   // whose words for it are written for an admin.
-  if (
-    relationId(client.region) == null &&
-    (await getCanonicalFallbackClientId(req)) !== client.id
-  ) {
+  const region = relationId(client.region)
+  if (region == null && (await getCanonicalFallbackClientId(req)) !== client.id) {
     return {
       status: 'worldwide',
       message:
-        'Your map shows the whole world, so your site is not the home for any one region’s links.',
+        'Your map shows the whole world, so your site isn’t the official site for any region’s classes.',
+    }
+  }
+
+  // ⚠ Answered here, never left to the hook: a confirmed website's write takes the region from
+  // its holder, and only an admin's Make this website official may do that.
+  if (region != null && (await regionHolder(req, region, client.id))) {
+    return {
+      status: 'taken',
+      message: 'Nothing was changed. Ask an admin if that’s wrong.',
     }
   }
 
   // `overrideAccess`, because `canonical.owned` is admin-write-locked: this is the one door a
   // manager has to it. The region itself is an admin's choice (`Clients.region`, write-locked),
-  // so a manager claims only the region an admin gave the service. **The uniqueness refusal is
-  // `validateCanonicalOwnership`'s**, and its words are passed through.
+  // so a manager claims only the region an admin gave the website.
   try {
     await req.payload.update({
       collection: 'clients',
@@ -211,29 +218,14 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
     })
   } catch (error) {
     if (!(error instanceof APIError)) throw error
-    // The hook's own sentence names the incumbent; `message` is only Payload's
-    // generic "field is invalid" summary.
-    const errors = (
-      error.data as { errors?: Array<{ message?: string; path?: string }> } | undefined
-    )?.errors
-    const said = errors?.[0]?.message ?? error.message
-    // Only the ownership rule means someone else holds it: a row failing another
-    // validator would otherwise send a volunteer to chase a conflict that is not there.
-    if (!errors?.some((entry) => entry.path === 'canonical.owned')) {
-      return {
-        status: 'not-claimed',
-        message: `We could not update this service, so nothing was changed. Ask a maintainer to take a look. (${said})`,
-      }
-    }
     return {
-      status: 'taken',
-      message: `Another site is already the home for this region’s atlas links, so nothing was changed. Ask a maintainer which site should have them. (${said})`,
+      status: 'not-claimed',
+      message: `We could not save that. Ask an admin to take a look. (${error.message})`,
     }
   }
 
   return {
     status: 'claimed',
-    message:
-      'Your site is now the home for its region’s atlas links, so people looking for classes there will be sent to your pages.',
+    message: 'Your site is now the official site for classes in your region.',
   }
 }

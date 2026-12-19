@@ -42,6 +42,7 @@ describe('client Origin/Referer enforcement', () => {
   // Build a client request for a service on `domain`, with origin/referer headers.
   function clientReq(opts: {
     domain?: string | null
+    type?: 'app' | 'website'
     origin?: string
     referer?: string
   }): PayloadRequest {
@@ -56,6 +57,7 @@ describe('client Origin/Referer enforcement', () => {
         id: clientId,
         collection: 'clients',
         enabled: true,
+        type: opts.type ?? 'website',
         roles: ['sahaj-atlas-client'],
         site: { domain: opts.domain ?? null },
       },
@@ -124,6 +126,28 @@ describe('client Origin/Referer enforcement', () => {
 
   afterAll(async () => {
     await cleanup()
+  })
+
+  describe('an app', () => {
+    it('is read from the map’s own page', async () => {
+      const result = await findNarrators(
+        clientReq({ type: 'app', origin: new URL(process.env.SAHAJATLAS_URL!).origin }),
+      )
+      expect(result.docs.map((d) => d.id)).toContain(narratorId)
+    })
+
+    it('is read by a request with no browser origin', async () => {
+      const result = await findNarrators(clientReq({ type: 'app' }))
+      expect(result.docs.map((d) => d.id)).toContain(narratorId)
+    })
+
+    it('is refused on a website, its own stored domain included', async () => {
+      await expect(
+        findNarrators(
+          clientReq({ type: 'app', domain: 'allowed.org', origin: 'https://allowed.org' }),
+        ),
+      ).rejects.toMatchObject({ status: 403 })
+    })
   })
 
   describe('a service with a domain', () => {
