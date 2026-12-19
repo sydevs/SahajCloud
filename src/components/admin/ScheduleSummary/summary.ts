@@ -1,10 +1,7 @@
 import type { FormState } from 'payload'
 
-import { toText } from 'rrule-temporal/totext'
-
-import { formatShortDate, formatTimeOfDay } from '@/lib/datetime'
-import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
-import type { EventSchedule } from '@/types/schedule'
+import { describeSchedule } from '@/lib/schedule/summary'
+import type { EventSchedule, ExclusionRange } from '@/types/schedule'
 
 /** What the banner says. */
 interface Summary {
@@ -19,65 +16,45 @@ const EMPTY: Summary = {
 }
 
 /**
- * Read the schedule group's values from form state, where its sub-fields sit
- * as flat paths: `{groupPath}.{subField}`.
+ * The group's sub-fields sit at flat paths — `{groupPath}.{subField}`, a break's
+ * at `{groupPath}.exclusions.{row}.{subField}`. Read as whatever sits at the
+ * group's own level, so a field added to `Events.ts` reaches the banner with no
+ * edit here.
  */
-function extractScheduleValues(
-  formState: FormState,
-  groupPath: string,
-): Partial<EventSchedule> & { breaks: number } {
-  const get = (subField: string) => formState[`${groupPath}.${subField}`]?.value
-  const exclusions = formState[`${groupPath}.exclusions`]
+function extractScheduleValues(formState: FormState, groupPath: string): Partial<EventSchedule> {
+  const prefix = `${groupPath}.`
+  const get = (subField: string) => formState[`${prefix}${subField}`]?.value
+  // `exclusions` holds its rows, never a value: form state carries the array
+  // itself as a row count.
+  const level = Object.keys(formState).flatMap((path): [string, unknown][] => {
+    const name = path.startsWith(prefix) ? path.slice(prefix.length) : ''
+    if (name === '' || name === 'exclusions' || name.includes('.')) return []
+    return [[name, get(name)]]
+  })
+  const rows = formState[`${prefix}exclusions`]?.rows ?? []
   return {
-    firstDate: get('firstDate') as EventSchedule['firstDate'],
-    firstDate_tz: get('firstDate_tz') as EventSchedule['firstDate_tz'],
-    recurrenceType: get('recurrenceType') as EventSchedule['recurrenceType'],
-    interval: get('interval') as EventSchedule['interval'],
-    weekdays: get('weekdays') as EventSchedule['weekdays'],
-    monthlyMode: get('monthlyMode') as EventSchedule['monthlyMode'],
-    monthDay: get('monthDay') as EventSchedule['monthDay'],
-    weekNumber: get('weekNumber') as EventSchedule['weekNumber'],
-    weekdayOfMonth: get('weekdayOfMonth') as EventSchedule['weekdayOfMonth'],
-    endingType: get('endingType') as EventSchedule['endingType'],
-    count: get('count') as EventSchedule['count'],
-    untilDate: get('untilDate') as EventSchedule['untilDate'],
-    breaks: exclusions?.rows?.length ?? 0,
+    ...(Object.fromEntries(level) as Partial<EventSchedule>),
+    exclusions: rows.map((_, row) => ({
+      startDate: get(`exclusions.${row}.startDate`) as ExclusionRange['startDate'],
+      endDate: get(`exclusions.${row}.endDate`) as ExclusionRange['endDate'],
+      reason: get(`exclusions.${row}.reason`) as ExclusionRange['reason'],
+    })),
   }
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-
 /**
- * The schedule as the banner states it: the recurrence in words as its title
- * (`rrule-temporal`'s `toText`), or the one date of a one-off; and below it,
- * where the series starts and how many breaks it takes. Until a first date is
- * set, what to fill in.
+ * The schedule as the banner states it (`describeSchedule`): the sentence as
+ * its title, the zone, a future start and the breaks below it. Until a first
+ * date is set, what to fill in.
  */
 export function summarizeSchedule(formState: FormState, groupPath: string): Summary | null {
   const values = extractScheduleValues(formState, groupPath)
   if (!values.firstDate) return EMPTY
 
-  const timeZone = values.firstDate_tz || 'UTC'
-  const first = new Date(values.firstDate)
-  if (isNaN(first.getTime())) return null
-
-  try {
-    if (!values.recurrenceType) {
-      return {
-        title: `Once, on ${formatShortDate(first, timeZone)} at ${formatTimeOfDay(first, timeZone)}`,
-        detail: `Times are in ${timeZone}.`,
-      }
-    }
-
-    // The rule the server stores, so the banner cannot describe a different series.
-    const rule = buildRRuleTemporal(values)
-    if (!rule) return null
-    const breaks = values.breaks ? `, with ${plural(values.breaks, 'scheduled break')}` : ''
-    return {
-      title: toText(rule.toString()).replace(/^./, (char) => char.toUpperCase()),
-      detail: `Starting ${formatShortDate(first, timeZone)}${breaks}.`,
-    }
-  } catch {
-    return null
+  const description = describeSchedule(values)
+  if (!description) return null
+  return {
+    title: description.sentence,
+    detail: [description.zone, ...description.notes].join(' · '),
   }
 }

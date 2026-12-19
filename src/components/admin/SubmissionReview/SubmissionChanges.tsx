@@ -20,111 +20,46 @@ import './styles.css'
  */
 const CHANGED_SUFFIX = ' — Changed'
 
-/**
- * The `Key:` at the start of a line, bolded. `atLineStart` is the caller's
- * business: a segment can begin mid-line, and "10:30" inside a value must not
- * become a key.
- */
-function boldKey(line: string, key: React.Key): React.ReactNode {
-  const match = /^(\s*)([^:]+)(:)/.exec(line)
-  if (!match) return <React.Fragment key={key}>{line}</React.Fragment>
-  return (
-    <React.Fragment key={key}>
-      {match[1]}
-      <strong>{match[2]}</strong>
-      {match[3]}
-      {line.slice(match[0].length)}
-    </React.Fragment>
-  )
-}
-
-/** Each line of a rendered group, keys emphasised, inside one `−`/`+` side. */
-function blockLines(text: string): React.ReactNode[] {
-  return text
-    .split('\n')
-    .flatMap((line, index) => [
-      ...(index > 0 ? [<br key={`br-${index}`} />] : []),
-      boldKey(line, index),
-    ])
-}
-
-/** One `−`/`+` row. `null` renders the word "empty" rather than a blank line. */
+/** One row: `−` removed, `+` added, or an unchanged line kept for context. */
 function DiffLine({
   kind,
   text,
-  block,
+  label,
 }: {
-  kind: 'removed' | 'added'
+  kind: DiffSegment['kind']
   text: string | null
-  block?: boolean
+  label?: string
 }) {
+  const marker = { removed: '−', added: '+', same: ' ' }[kind]
   return (
     <div className={`event-submission-changes__line event-submission-changes__line--${kind}`}>
-      <span className="event-submission-changes__marker">{kind === 'removed' ? '−' : '+'}</span>
-      <span>{text === null ? 'empty' : block ? blockLines(text) : text}</span>
+      <span className="event-submission-changes__marker">{marker}</span>
+      <span>
+        {label !== undefined && <strong>{label}:</strong>}
+        {label !== undefined && text ? ' ' : null}
+        {text ?? 'empty'}
+      </span>
     </div>
   )
 }
 
-/**
- * Emphasise the `Key:` at the start of each line of a rendered group, so the block scans as a
- * table. Walks the diff segments rather than the finished string, because a segment can begin
- * mid-line: "10:30" inside a value must not become a key, and `atLineStart` carries that across
- * segment boundaries.
- */
-function blockPieces(segments: DiffSegment[]): React.ReactNode[] {
-  const nodes: React.ReactNode[] = []
-  let atLineStart = true
-  let key = 0
-
-  for (const segment of segments) {
-    const className =
-      segment.kind === 'same' ? undefined : `event-submission-changes__word--${segment.kind}`
-
-    segment.text.split('\n').forEach((line, index) => {
-      if (index > 0) {
-        nodes.push(<br key={`br-${key++}`} />)
-        atLineStart = true
-      }
-      if (!line) return
-
-      nodes.push(
-        <span className={className} key={key}>
-          {atLineStart ? boldKey(line, key) : line}
-        </span>,
-      )
-      key++
-      atLineStart = false
-    })
-  }
-
-  return nodes
-}
-
-/**
- * A long value rendered once, with only the edited words highlighted — the
- * whole point of the word-level diff. Showing a rewritten paragraph as two
- * full copies leaves the reader to spot the difference themselves.
- */
-function WordDiff({ change }: { change: ProposedChange }) {
-  const segments = change.segments ?? []
+/** A long value rendered once, with only the edited words highlighted. */
+function WordDiff({ segments }: { segments: DiffSegment[] }) {
   return (
     <div className="event-submission-changes__line event-submission-changes__line--words">
       <span>
-        {change.block
-          ? blockPieces(segments)
-          : segments.map((segment, index) => (
-              <span
-                key={index}
-                className={
-                  segment.kind === 'same'
-                    ? undefined
-                    : `event-submission-changes__word--${segment.kind}`
-                }
-              >
-                {segment.text}
-              </span>
-            ))}
+        {segments.map((segment, index) => (
+          <span
+            key={index}
+            className={
+              segment.kind === 'same'
+                ? undefined
+                : `event-submission-changes__word--${segment.kind}`
+            }
+          >
+            {segment.text}
+          </span>
+        ))}
       </span>
     </div>
   )
@@ -161,19 +96,22 @@ const SubmissionChanges: FieldClientComponent = ({ field }) => {
                   <span className="event-submission-changes__kind">{CHANGED_SUFFIX}</span>
                 )}
               </div>
-              {change.segments ? (
-                <WordDiff change={change} />
+              {change.lines ? (
+                // A group or schedule, line by line: each changed line whole, old above new.
+                <div className="event-submission-changes__lines">
+                  {change.lines.map((line, index) => (
+                    <DiffLine key={index} {...line} />
+                  ))}
+                </div>
+              ) : change.segments ? (
+                <WordDiff segments={change.segments} />
               ) : (
                 <>
                   {/* An addition has no "before" worth a struck-out `empty`
                       line, and a removal has no "after" — show only the side
                       that says something. */}
-                  {change.kind !== 'added' && (
-                    <DiffLine kind="removed" text={change.before} block={change.block} />
-                  )}
-                  {change.kind !== 'removed' && (
-                    <DiffLine kind="added" text={change.after} block={change.block} />
-                  )}
+                  {change.kind !== 'added' && <DiffLine kind="removed" text={change.before} />}
+                  {change.kind !== 'removed' && <DiffLine kind="added" text={change.after} />}
                 </>
               )}
             </div>

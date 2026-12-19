@@ -4,6 +4,7 @@ import type { EventDetails } from '@/emails/EventVerificationEmail'
 import { formatDayMonth, formatLongDate, formatShortDate, formatTimeOfDay } from '@/lib/datetime'
 import { asNotificationLog } from '@/lib/eventVerification/log'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
+import { recurrencePhrase } from '@/lib/schedule/summary'
 import type { Event } from '@/payload-types'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -11,29 +12,6 @@ const RECENT_REGISTRATION_DAYS = 30
 
 type Address = NonNullable<Event['address']>
 type Schedule = NonNullable<Event['schedule']>
-
-const WEEKDAY_NAMES: Record<string, string> = {
-  MO: 'Monday',
-  TU: 'Tuesday',
-  WE: 'Wednesday',
-  TH: 'Thursday',
-  FR: 'Friday',
-  SA: 'Saturday',
-  SU: 'Sunday',
-}
-const WEEK_ORDINALS: Record<string, string> = {
-  '1': 'first',
-  '2': 'second',
-  '3': 'third',
-  '4': 'fourth',
-  '-1': 'last',
-}
-
-function ordinal(n: number): string {
-  const suffixes = ['th', 'st', 'nd', 'rd']
-  const v = n % 100
-  return `${n}${suffixes[(v - 20) % 10] || suffixes[v] || suffixes[0]}`
-}
 
 /**
  * What a seeker can reach on the listing — name, phone and email, one line
@@ -59,36 +37,6 @@ export function addressOneLine(address: Address): string {
     .map((part) => part?.trim())
     .filter(Boolean)
     .join(', ')
-}
-
-/** Concise recurrence phrase, e.g. "Every week on Saturday". */
-function recurrencePhrase(schedule: Schedule): string {
-  const interval = schedule.interval && schedule.interval > 1 ? schedule.interval : 1
-  switch (schedule.recurrenceType) {
-    case 'DAILY':
-      return interval === 1 ? 'Every day' : `Every ${interval} days`
-    case 'WEEKLY': {
-      const days = (schedule.weekdays ?? [])
-        .map((day) => WEEKDAY_NAMES[day])
-        .filter(Boolean)
-        .join(', ')
-      const every = interval === 1 ? 'Every week' : `Every ${interval} weeks`
-      return days ? `${every} on ${days}` : every
-    }
-    case 'MONTHLY': {
-      const every = interval === 1 ? 'Every month' : `Every ${interval} months`
-      if (schedule.monthlyMode === 'weekday' && schedule.weekdayOfMonth) {
-        const week = WEEK_ORDINALS[String(schedule.weekNumber)] ?? ''
-        return `${every} on the ${week} ${WEEKDAY_NAMES[schedule.weekdayOfMonth]}`
-          .replace(/\s+/g, ' ')
-          .trim()
-      }
-      if (schedule.monthDay) return `${every} on the ${ordinal(schedule.monthDay)}`
-      return every
-    }
-    default:
-      return ''
-  }
 }
 
 /** One-line schedule, e.g. "Every week on Saturday at 9:26 AM". */
