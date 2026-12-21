@@ -166,6 +166,11 @@
           "default": "Free meditation classes in %{place}",
           "description": "Page heading when the atlas is embedded in a website page, on a place. %{place} = country, region or town."
         },
+        "intro": {
+          "type": "string",
+          "default": "Search by location or use filters to find a meditation centre near you.",
+          "description": "Line under the atlas's page heading, on websites that choose to show it."
+        },
         "near_city": {
           "type": "string",
           "default": "Classes near %{city}",
