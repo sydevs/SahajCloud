@@ -1,0 +1,88 @@
+/**
+ * The monthly SYCenters sync (`sync.ts`), and the report it emails the support
+ * inbox.
+ *
+ * To run one now, queue `syncSyCenters` from the admin Jobs page, with
+ * `dryRun` to read everything and write nothing: the report then says what a
+ * real run would change.
+ */
+
+import type { SyncReport } from './sync'
+import type { PayloadRequest, TaskConfig } from 'payload'
+
+import { createElement } from 'react'
+
+import { SyCentersSyncEmail } from '@/emails/SyCentersSyncEmail'
+import { CONTACT_EMAIL } from '@/lib/contact'
+import { adminUrl } from '@/lib/utilities/adminUrl'
+import { headerDisplayName } from '@/lib/utilities/emailSafeText'
+import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
+
+import { syCentersApi } from './api'
+import { syncSyCenters } from './sync'
+
+export const SYCENTERS_TASK = 'syncSyCenters'
+
+export const syncSyCentersTask: TaskConfig<'syncSyCenters'> = {
+  slug: SYCENTERS_TASK,
+  label: 'Sync SYCenters classes',
+  // Each centre is its own write, and a rerun skips what is already in step.
+  retries: 1,
+  inputSchema: [{ name: 'dryRun', type: 'checkbox' }],
+  outputSchema: [{ name: 'report', type: 'json' }],
+  schedule: [{ cron: '0 4 1 * *', queue: 'monthly' }],
+  handler: async ({ input, req }) => {
+    const api = syCentersApi()
+    // Unset in production is a missing key, which must alert.
+    if (!api) throw new Error('SYCENTERS_APP_ID and SYCENTERS_ACCESS_TOKEN are not set')
+    const report = await syncSyCenters({ req, api, dryRun: input?.dryRun === true })
+    await sendReport(req, report)
+    req.payload.logger.info(
+      {
+        dryRun: report.dryRun,
+        created: report.created.length,
+        updated: report.updated.length,
+        trashed: report.trashed.length,
+        failed: report.failed.length,
+      },
+      'SYCenters sync finished',
+    )
+    return { output: { report: report as unknown as Record<string, unknown> } }
+  },
+}
+
+/** One email to the support inbox. A failure is logged, never thrown: the run's writes stand. */
+async function sendReport(req: PayloadRequest, report: SyncReport): Promise<void> {
+  try {
+    const brand = getEmailBrand('sahaj-atlas')
+    const subject = report.dryRun
+      ? `SYCenters dry run: ${report.created.length} to add, ${report.updated.length} to update, ${report.trashed.length} to remove`
+      : `SYCenters sync: ${report.created.length} added, ${report.updated.length} updated, ${report.trashed.length} removed`
+    await req.payload.sendEmail({
+      to: CONTACT_EMAIL,
+      from: `${headerDisplayName(brand.productName)} <${MANAGER_EMAIL_FROM}>`,
+      subject,
+      ...(await renderEmail(
+        createElement(SyCentersSyncEmail, {
+          brand,
+          dryRun: report.dryRun,
+          created: report.created.length,
+          updated: report.updated.length,
+          trashed: report.trashed.length,
+          unchanged: report.unchanged,
+          adopted: report.adopted,
+          managedState: report.managedState,
+          newStates: report.createdRegions
+            .filter(({ level }) => level === 'region')
+            .map(({ name }) => name),
+          newCities: report.createdRegions.filter(({ level }) => level === 'city').length,
+          failed: report.failed,
+          noLocation: report.noLocation,
+          classesUrl: adminUrl('/collections/events?where[syncSource][equals]=sycenters'),
+        }),
+      )),
+    })
+  } catch (error) {
+    req.payload.logger.error({ err: error }, 'SYCenters sync report could not be sent')
+  }
+}

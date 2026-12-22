@@ -109,7 +109,11 @@ function cityParent({ states, target }: ImportRun, location: GeocodedLocation): 
  * it — `georgia-united-states` is how the Atlas migration told namesakes apart —
  * or where it is a route word, which a region may not take.
  */
-async function freeSlug(req: PayloadRequest, name: string, parentName: string): Promise<string> {
+export async function freeSlug(
+  req: PayloadRequest,
+  name: string,
+  parentName: string,
+): Promise<string> {
   const base = slugify(name) || 'city'
   const candidates = [base, `${base}-${slugify(parentName) || 'city'}`]
   const taken = new Set(

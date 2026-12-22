@@ -1052,6 +1052,7 @@ export interface Config {
       transcribeMeditation: TaskTranscribeMeditation;
       verifyEmbeds: TaskVerifyEmbeds;
       importEvents: TaskImportEvents;
+      syncSyCenters: TaskSyncSyCenters;
       resetUsage: TaskResetUsage;
       sendInvitations: TaskSendInvitations;
       schedulePublish: TaskSchedulePublish;
@@ -2111,6 +2112,14 @@ export interface Event {
    * Check-set version the count was stamped from.
    */
   qualityCheckVersion?: number | null;
+  /**
+   * The directory this class is synced from.
+   */
+  syncSource?: 'sycenters' | null;
+  /**
+   * This class's id in that directory.
+   */
+  syncId?: string | null;
   systemMeta?: EventSystemMeta;
   legacyId?: number | null;
   legacyData?:
@@ -3120,6 +3129,16 @@ export interface EventSystemMeta {
      */
     updatedAt?: string;
   };
+  /**
+   * What the last sync read from the source directory.
+   */
+  sync?: {
+    /**
+     * The source's own last-change time, so an unchanged class is neither fetched nor written.
+     */
+    sourceUpdatedAt?: string;
+    [k: string]: unknown;
+  };
 }
 export interface NotificationPreferences {
   [k: string]: {
@@ -3473,6 +3492,7 @@ export interface PayloadJob {
           | 'transcribeMeditation'
           | 'verifyEmbeds'
           | 'importEvents'
+          | 'syncSyCenters'
           | 'resetUsage'
           | 'sendInvitations'
           | 'schedulePublish';
@@ -3529,6 +3549,7 @@ export interface PayloadJob {
         | 'transcribeMeditation'
         | 'verifyEmbeds'
         | 'importEvents'
+        | 'syncSyCenters'
         | 'resetUsage'
         | 'sendInvitations'
         | 'schedulePublish'
@@ -5439,6 +5460,8 @@ export interface EventsSelect<T extends boolean = true> {
   calendarFeedUrl?: T;
   qualityOpenCount?: T;
   qualityCheckVersion?: T;
+  syncSource?: T;
+  syncId?: T;
   systemMeta?: T;
   legacyId?: T;
   legacyData?: T;
@@ -9308,6 +9331,10 @@ export interface SyAtlasTranslationsCountriesStrings {
    */
   place_title?: string;
   /**
+   * Line under the atlas's page heading, on websites that choose to show it.
+   */
+  intro?: string;
+  /**
    * Link under the search box to classes near the visitor’s guessed town. %{city} = that town.
    */
   near_city?: string;
@@ -11740,6 +11767,26 @@ export interface TaskImportEvents {
     importId: number;
   };
   output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSyncSyCenters".
+ */
+export interface TaskSyncSyCenters {
+  input: {
+    dryRun?: boolean | null;
+  };
+  output: {
+    report?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

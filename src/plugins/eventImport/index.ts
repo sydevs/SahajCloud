@@ -1,7 +1,8 @@
 /**
  * Bulk class import (#907): the `imports` collection, the job that turns an
  * upload's rows into draft classes, and the Events hooks that keep an import's
- * status in step with its classes.
+ * status in step with its classes. Beside it, the monthly SYCenters sync
+ * (`sycenters/`), which files classes through the same lookups.
  *
  * A volunteer uploads a CSV from the Events list or a region's Events tab; the
  * job (`task.ts`) creates one draft class per row as that volunteer, and the
@@ -15,6 +16,7 @@ import { relationId } from '@/lib/utilities/relationId'
 import { refreshImportStatus } from './finish'
 import { importCollection } from './importCollection'
 import { RUN_CONTEXT_KEY } from './run'
+import { syncSyCentersTask } from './sycenters/task'
 import { importEventsTask } from './task'
 
 export { failLostImports } from './finish'
@@ -22,7 +24,10 @@ export { failLostImports } from './finish'
 export const eventImportPlugin: Plugin = (config) => ({
   ...config,
   collections: [...(config.collections ?? []).map(withImportHooks), importCollection],
-  jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), importEventsTask] },
+  jobs: {
+    ...config.jobs,
+    tasks: [...(config.jobs?.tasks ?? []), importEventsTask, syncSyCentersTask],
+  },
 })
 
 /** Events: an "Import classes" list menu item, and the status refresh on every write. */

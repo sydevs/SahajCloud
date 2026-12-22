@@ -118,13 +118,13 @@ export async function locateRow(
   }
 }
 
-type Point = { latitude: number; longitude: number }
+export type Point = { latitude: number; longitude: number }
 
 /**
- * Great-circle distance by the haversine formula. shortcut: hand-rolled for its
- * one caller; reach for `@turf/distance` if a second geodesic need appears.
+ * Great-circle distance by the haversine formula. shortcut: hand-rolled for this
+ * plugin's two town checks; reach for `@turf/distance` if a need outside it appears.
  */
-function distanceKm(a: Point, b: Point): number {
+export function distanceKm(a: Point, b: Point): number {
   const rad = (deg: number) => (deg * Math.PI) / 180
   const h =
     Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +

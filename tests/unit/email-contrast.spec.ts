@@ -20,6 +20,7 @@ import { EventRegistrationEmail } from '@/emails/EventRegistrationEmail'
 import { EventVerificationEmail } from '@/emails/EventVerificationEmail'
 import { ResponsibilityEmail } from '@/emails/ResponsibilityEmail'
 import { SignInLinkEmail } from '@/emails/SignInLinkEmail'
+import { SyCentersSyncEmail } from '@/emails/SyCentersSyncEmail'
 import { contrastRatio } from '@/lib/branding/themeColors'
 import type { ProjectSlug } from '@/payload-types'
 import { getSeekerEmailBrand, getEmailBrand, renderEmail } from '@/plugins/email'
@@ -172,6 +173,24 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
         items: [{ collection: 'events', title: 'Lyon', url: URL }],
         region: 'Pune',
         supportEmail: 'help@example.test',
+      }),
+    ],
+    [
+      'SYCenters sync report',
+      createElement(SyCentersSyncEmail, {
+        brand: getEmailBrand(project),
+        dryRun: true,
+        created: 3,
+        updated: 1,
+        trashed: 1,
+        unchanged: 9,
+        adopted: 2,
+        managedState: 4,
+        newStates: ['Maharashtra'],
+        newCities: 2,
+        failed: [{ id: 10, name: 'Nowhere:Hall', reason: 'no town near its pin' }],
+        noLocation: [{ id: 11, name: 'Somewhere:School' }],
+        classesUrl: URL,
       }),
     ],
   ]

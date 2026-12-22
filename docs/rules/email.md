@@ -99,6 +99,8 @@ not their contents but the decisions they encode:
   `Message` section — every answer is a sibling row, whatever the field was named.
 - **`DigestEmail`** (#1070) is one manager's digest for one role, each section present only when
   its own pace is due. Admin-facing and English only.
+- **`SyCentersSyncEmail`** is the support inbox's report of one SYCenters sync. A dry run's labels
+  read "To add", "To remove" and so on, so it is never read as a run that wrote.
 - The registrant templates — **`RegistrationConfirmationEmail`**, **`SessionReminderEmail`** (#589)
   and **`PostEventFollowUpEmail`** (#626) — are client-branded and localized. The follow-up is
   built from composable `sections` so later kinds can be added.

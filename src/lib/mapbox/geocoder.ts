@@ -33,6 +33,7 @@ import {
  * wrong town. v6 takes the street, postcode, town and state as separate fields.
  */
 const GEOCODE_URL = 'https://api.mapbox.com/search/geocode/v6/forward'
+const REVERSE_URL = 'https://api.mapbox.com/search/geocode/v6/reverse'
 
 /**
  * ⚠ **Three attempts of 8 s bound one row at about 25 s.** The bulk import
@@ -183,6 +184,8 @@ export interface GeocodedLocation {
   postcode: string | null
   /** The `region` layer's id — the state or province, which a region's `mapboxId` holds. */
   stateId: string | null
+  /** The `region` layer's English name and ISO 3166-2 code, for filing a new state region. */
+  state?: { name: string | null; isoCode: string | null }
   /** The `country` layer's id, which a country region's `mapboxId` holds. */
   countryId: string | null
   /**
@@ -212,14 +215,15 @@ interface LookupScope {
 
 /**
  * One lookup, field by field: an address placed by its street, postcode and
- * town; a town alone (an online class has no hall); or a postcode alone,
- * which asks where the postcode is and so names no town.
+ * town; a town alone (an online class has no hall); a postcode alone, which
+ * asks where the postcode is and so names no town; or the town a point lies in.
  */
 export type GeocodeLocationArgs = LookupScope &
   (
     | { kind: 'address'; address?: string | null; postcode?: string | null; city: string }
     | { kind: 'place'; city: string }
     | { kind: 'postcode'; postcode: string }
+    | { kind: 'point'; latitude: number; longitude: number }
   )
 
 /**
@@ -231,11 +235,17 @@ const LOOKUP_TYPES: Record<GeocodeLocationArgs['kind'], string> = {
   address: 'address,street,postcode,place,locality',
   place: 'place,locality',
   postcode: 'postcode',
+  point: 'place,locality',
 }
 
 /** The v6 structured query for one lookup: its own fields, blanks skipped. */
 function lookupUrl(args: GeocodeLocationArgs, token: string): string {
   const params = baseParams(LOOKUP_TYPES[args.kind], args.countryCode, token)
+  if (args.kind === 'point') {
+    params.set('longitude', String(args.longitude))
+    params.set('latitude', String(args.latitude))
+    return `${REVERSE_URL}?${params.toString()}`
+  }
   const fields: Record<string, null | string | undefined> = {
     address_line1: args.kind === 'address' ? args.address : null,
     postcode: 'postcode' in args ? args.postcode : null,
@@ -257,9 +267,11 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
   if (!token) return { status: 'unconfigured', httpStatus: null }
   // An address lookup needs a street or a town; a postcode alone is the postcode lookup's.
   const asked =
-    args.kind === 'postcode'
-      ? [args.postcode]
-      : [args.city, args.kind === 'address' ? args.address : null]
+    args.kind === 'point'
+      ? ['point']
+      : args.kind === 'postcode'
+        ? [args.postcode]
+        : [args.city, args.kind === 'address' ? args.address : null]
   if (!asked.some((value) => value?.trim())) return { status: 'missed' }
 
   const answer = await fetchForwardFeature(lookupUrl(args, token))
@@ -295,6 +307,10 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
       placeId: contextLayerId(place),
       postcode: (featureType === 'postcode' ? properties?.name : context?.postcode?.name) ?? null,
       stateId: contextLayerId(context?.region),
+      state: {
+        name: context?.region?.name ?? null,
+        isoCode: context?.region?.region_code_full ?? null,
+      },
       countryId: contextLayerId(context?.country),
       matchCode: (featureType === 'address' && properties?.match_code) || null,
       fullAddress: properties?.full_address ?? null,

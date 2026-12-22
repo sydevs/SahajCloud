@@ -94,10 +94,10 @@ export async function importRows(
  * is filed under a city an earlier one created, and the duplicate check catches a
  * twin inside the file as well as one already listed.
  */
-async function inTransaction(
+export async function inTransaction<T extends object>(
   req: PayloadRequest,
-  work: (rowReq: PayloadRequest) => Promise<Created | Skip>,
-): Promise<Created | Skip> {
+  work: (rowReq: PayloadRequest) => Promise<Skip | T>,
+): Promise<Skip | T> {
   // A copy, so the transaction, the locale the row's writes set and the
   // per-request memos stay the row's.
   const rowReq = { ...req, context: {}, transactionID: undefined } as PayloadRequest
