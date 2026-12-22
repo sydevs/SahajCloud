@@ -314,9 +314,16 @@ describe('what each track prefills', () => {
     expect(values).toContain('clients API-Key abc-123')
   })
 
-  it('sends no routing parameter on the iframe track, which has no URLs of its own', () => {
-    const snippets = tracks.iframe.steps.flatMap(snippetsOf)
-    expect(snippets.map((snippet) => snippet.value).join('')).not.toContain('routing=')
+  it('gives the iframe track a frame of the atlas page, not the script loader', () => {
+    const value = tracks.iframe.steps
+      .flatMap(snippetsOf)
+      .map((snippet) => snippet.value)
+      .join('')
+    expect(value).toContain('<iframe')
+    expect(value).toContain('src="https://sahajatlas.com/?key=abc-123"')
+    expect(value).not.toContain('<script')
+    // A frame has no URLs of its own to route into.
+    expect(value).not.toContain('routing=')
   })
 
   it('names the language on the iframe track alone, which cannot read the page', () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CONTENT_ELEMENT_ID,
+  iframeSnippet,
   routerFunctionBase,
   WIDGET_TAG_NAME,
   widgetSnippet,
@@ -182,13 +183,27 @@ describe('widgetSnippet', () => {
     expect(widgetSnippet(VALUES, { routing: false })).toContain('type="module"')
   })
 
-  it('names the language as a locale the widget offers, and only when asked', () => {
-    const values = { ...VALUES, language: 'pt' }
-    expect(widgetSnippet(values, { routing: false, locale: true })).toContain('&locale=pt-BR')
-    expect(widgetSnippet(values, { routing: false })).not.toContain('locale=')
+  it('names no language, which the host page declares itself', () => {
+    expect(widgetSnippet({ ...VALUES, language: 'pt' }, { routing: false })).not.toContain(
+      'locale=',
+    )
+  })
+})
+
+describe('iframeSnippet', () => {
+  it('frames the atlas page with the attributes the embed contract requires', () => {
+    const snippet = iframeSnippet(VALUES)
+    expect(snippet).toContain('src="https://sahajatlas.com/?key=abc-123"')
+    expect(snippet).toContain('allow="geolocation; clipboard-write; web-share"')
+    expect(snippet).toMatch(/title="[^"]+"/)
+    expect(snippet).toMatch(/height="\d+"/)
+    expect(snippet).not.toContain('sandbox')
+  })
+
+  it('names the language as a locale the widget offers', () => {
+    expect(iframeSnippet({ ...VALUES, language: 'pt' })).toContain('&locale=pt-BR')
     // No language set, or one with no locale: the browser's, rather than English for everyone.
-    expect(widgetSnippet(VALUES, { routing: false, locale: true })).not.toContain('locale=')
-    const swedish = { ...VALUES, language: 'sv' }
-    expect(widgetSnippet(swedish, { routing: false, locale: true })).not.toContain('locale=')
+    expect(iframeSnippet(VALUES)).not.toContain('locale=')
+    expect(iframeSnippet({ ...VALUES, language: 'sv' })).not.toContain('locale=')
   })
 })

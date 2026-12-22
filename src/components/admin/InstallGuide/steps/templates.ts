@@ -269,35 +269,48 @@ export function wixCustomElementSettings(values: InstallValues): CustomElementSe
 }
 
 /**
- * The one-line snippet a custom site or an iframe-only site pastes.
+ * The snippet a site that can carry a script pastes.
  *
  * `routing=path`, with the `base` it needs, only where the host serves the whole subtree — what
- * the custom-site track's catch-all requirement is about. An iframe-only site
- * gets neither, because it has no URLs of its own to route into.
+ * the custom-site track's catch-all requirement is about.
  *
  * ⚠ **`display:block` comes with every height.** A custom element is inline by
  * default and cannot take one, so a height alone leaves it unsized — and an
  * unsized element is the window-filling map, not the box that was asked for.
  */
-export function widgetSnippet(
-  values: InstallValues,
-  options: {
-    routing: boolean
-    /**
-     * Name the service's language, for an embed box that cannot read the
-     * page's `<html lang>` — the widget would otherwise follow the browser's.
-     */
-    locale?: boolean
-  },
-): string {
+export function widgetSnippet(values: InstallValues, options: { routing: boolean }): string {
   const origin = values.widgetUrl.replace(/\/+$/, '')
   const routing = options.routing ? `&routing=path&base=${encodeURI(values.atlasUrl)}` : ''
-  // A language with no locale names none, rather than pinning every visitor to English.
-  const matched = options.locale ? matchLocale(values.language) : null
-  const locale = matched ? `&locale=${matched}` : ''
   const style = EMBED_HEIGHT_STYLE[values.embedHeight ?? 'screen']
-  return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}${locale}"></script>
+  return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}"></script>
 <${WIDGET_TAG_NAME}${style ? ` style="${style}"` : ''}></${WIDGET_TAG_NAME}>`
+}
+
+/**
+ * The iframe an iframe-only site pastes: the embed contract's own, for a platform that strips
+ * `<script>` (sydevs/SahajAtlasWeb `docs/embedding.md`, "Iframe — when you cannot add a script").
+ *
+ * It names the service's language, since a frame cannot read the host page's `<html lang>` and
+ * would otherwise follow the browser's; and no `routing`, since it has no URLs of its own.
+ *
+ * ⚠ **`allow` is not decoration**: a cross-origin frame is denied geolocation, the clipboard and
+ * the share sheet by default, and each fails silently. **A fixed height**, because a frame's
+ * height is the host's alone and the widget cannot grow it.
+ */
+export function iframeSnippet(values: InstallValues): string {
+  const origin = values.widgetUrl.replace(/\/+$/, '')
+  // A language with no locale names none, rather than pinning every visitor to English.
+  const matched = matchLocale(values.language)
+  const locale = matched ? `&locale=${matched}` : ''
+  return `<iframe
+  src="${origin}/?key=${encodeURIComponent(values.apiKey)}${locale}"
+  title="Find a meditation class near you"
+  width="100%"
+  height="640"
+  loading="lazy"
+  allow="geolocation; clipboard-write; web-share"
+  style="border: 0"
+></iframe>`
 }
 
 /**

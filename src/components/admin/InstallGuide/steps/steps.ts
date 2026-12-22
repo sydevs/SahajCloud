@@ -7,6 +7,7 @@ import { appSteps } from './appSteps'
 import {
   CONTENT_ELEMENT_ID,
   customServerTemplate,
+  iframeSnippet,
   widgetSnippet,
   wixCustomElementSettings,
   wixPageCodeTemplate,
@@ -465,7 +466,6 @@ function customMore(values: InstallValues): FollowOn {
 /** Every track, prefilled from one record's own key and, for a website, its chosen address. */
 export function tracksFor(values: InstallValues): Record<TrackId, Track> {
   const snippetPlain = widgetSnippet(values, { routing: false })
-  const snippetFramed = widgetSnippet(values, { routing: false, locale: true })
   const track = (id: TrackId, rest: Omit<Track, 'id' | keyof TrackMeta>): Track => ({
     id,
     ...TRACK_META[id],
@@ -546,7 +546,7 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
             'Add an HTML or “embed code” block where the map should appear.',
             {
               text: 'Paste this into it and publish:',
-              snippet: { label: 'Embed snippet', value: snippetFramed, kind: 'html' },
+              snippet: { label: 'Embed snippet', value: iframeSnippet(values), kind: 'html' },
             },
           ],
         },
