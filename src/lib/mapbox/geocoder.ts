@@ -79,7 +79,8 @@ type ForwardAnswer =
 class ForwardUnavailable extends Error {}
 
 /** GET the first feature, retrying what may answer differently next time. */
-async function fetchForwardFeature(url: string): Promise<ForwardAnswer> {
+async function fetchForwardFeature(query: ForwardQuery, token: string): Promise<ForwardAnswer> {
+  const url = forwardUrl(query, token)
   try {
     return await pRetry(
       async () => {
@@ -137,29 +138,32 @@ function accessToken(): string | null {
   return process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || null
 }
 
+/** One `/forward` query's own parameters; a blank one is left out. */
+type ForwardQuery = Record<string, null | string | undefined>
+
 /**
- * What every lookup in this file sends.
+ * The `/forward` URL for one query, on what every lookup sends.
  *
  * ⚠ **`permanent` belongs here and nowhere else.** Every `/forward` URL is
- * assembled past this one, so no lookup can reach Mapbox without the flag —
- * and every answer here is stored (#893).
+ * assembled here, so no lookup can reach Mapbox without the flag — and every
+ * answer here is stored (#893).
  */
-function baseParams(
-  types: null | string,
-  countryCode: string | null | undefined,
-  token: string,
-): URLSearchParams {
+function forwardUrl(query: ForwardQuery, token: string): string {
   const params = new URLSearchParams({
     limit: '1',
     language: 'en',
     permanent: 'true',
     access_token: token,
   })
-  // Both are null for a lookup by stored id, which narrows by neither.
-  if (types) params.set('types', types)
-  // Restrict to the country so same-named places elsewhere don't win.
-  if (countryCode) params.set('country', countryCode.toLowerCase())
-  return params
+  for (const [key, value] of Object.entries(query)) {
+    if (value?.trim()) params.set(key, value.trim())
+  }
+  return `${GEOCODE_URL}?${params.toString()}`
+}
+
+/** A lookup for `types` in one country, so same-named places elsewhere don't win. */
+function inCountry(types: string, countryCode: string | null | undefined): ForwardQuery {
+  return { types, country: countryCode?.toLowerCase() }
 }
 
 /**
@@ -250,19 +254,15 @@ const LOOKUP_TYPES: Record<GeocodeLocationArgs['kind'], string> = {
   postcode: 'postcode',
 }
 
-/** The v6 structured query for one lookup: its own fields, blanks skipped. */
-function lookupUrl(args: GeocodeLocationArgs, token: string): string {
-  const params = baseParams(LOOKUP_TYPES[args.kind], args.countryCode, token)
-  const fields: Record<string, null | string | undefined> = {
+/** The v6 structured query for one lookup. */
+function structuredQuery(args: GeocodeLocationArgs): ForwardQuery {
+  return {
+    ...inCountry(LOOKUP_TYPES[args.kind], args.countryCode),
     address_line1: args.kind === 'address' ? args.address : null,
     postcode: 'postcode' in args ? args.postcode : null,
     place: 'city' in args ? args.city : null,
     region: args.region,
   }
-  for (const [key, value] of Object.entries(fields)) {
-    if (value?.trim()) params.set(key, value.trim())
-  }
-  return `${GEOCODE_URL}?${params.toString()}`
 }
 
 /** One geocode lookup's answer: the place it found, or why it found none. */
@@ -288,7 +288,7 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
   if (!asked.some((value) => value?.trim())) return { status: 'missed' }
   if (args.kind === 'place') return lookupTown(args, token)
 
-  const answer = await fetchForwardFeature(lookupUrl(args, token))
+  const answer = await fetchForwardFeature(structuredQuery(args), token)
   if (answer.status !== 'answered') return answer
   return locationOf(answer.feature)
 }
@@ -305,20 +305,27 @@ async function lookupTown(
   // lie in a province, and England is one state, not `South East`.
   const scopes = args.region?.trim() ? [args, { ...args, region: null }] : [args]
   const asks = scopes.flatMap((scope) => [
-    lookupUrl(scope, token),
-    freeTextUrl(LOOKUP_TYPES.place, scope.countryCode, [scope.city, scope.region], token),
+    structuredQuery(scope),
+    // Free text reaches a suburb the structured query misses: `q=Vikaspuri, Delhi`.
+    {
+      ...inCountry(LOOKUP_TYPES.place, scope.countryCode),
+      q: [scope.city, scope.region].flatMap((part) => part?.trim() || []).join(', '),
+    },
   ])
   let extent: Promise<ForwardAnswer> | undefined
   const languages = { refused: false }
-  for (const url of asks) {
-    const answer = await askTown(url, languages)
+  for (const query of asks) {
+    const answer = await askTown(query, languages, token)
     if (answer.status !== 'answered') return answer
     if (!namesTown(answer.feature, args.city)) continue
     const found = locationOf(answer.feature)
     if (found.status !== 'found' || namesState(answer.feature, args.region)) return found
     // Mapbox may file the town a level below the row's state (`Lazio`) or name that state
     // another way (`Distrito Federal`), so the state's extent decides.
-    extent ??= fetchForwardFeature(freeTextUrl('region', args.countryCode, [args.region], token))
+    extent ??= fetchForwardFeature(
+      { ...inCountry('region', args.countryCode), q: args.region },
+      token,
+    )
     const state = await extent
     if (state.status !== 'answered') return state
     const box = state.feature && bboxOf(state.feature)
@@ -333,28 +340,18 @@ async function lookupTown(
  * refuses the whole list, so a refusal is asked again in English and remembered
  * for `languages`, one lookup's asks — else all four pay it, at nine requests.
  */
-async function askTown(url: string, languages: { refused: boolean }): Promise<ForwardAnswer> {
-  if (languages.refused) return fetchForwardFeature(url)
-  const multilingual = new URL(url)
-  multilingual.searchParams.set('language', TOWN_LANGUAGES)
-  const answer = await fetchForwardFeature(multilingual.toString())
+async function askTown(
+  query: ForwardQuery,
+  languages: { refused: boolean },
+  token: string,
+): Promise<ForwardAnswer> {
+  if (languages.refused) return fetchForwardFeature(query, token)
+  const answer = await fetchForwardFeature({ ...query, language: TOWN_LANGUAGES }, token)
   if (answer.status !== 'refused') return answer
-  const english = await fetchForwardFeature(url)
+  const english = await fetchForwardFeature(query, token)
   // The retry asks the same query, so an answer to it convicts the list alone.
   if (english.status === 'answered') languages.refused = true
   return english
-}
-
-/** A free-text lookup, `q=Vikaspuri, Delhi`, which reaches a suburb the structured one misses. */
-function freeTextUrl(
-  types: string,
-  countryCode: string,
-  parts: (null | string | undefined)[],
-  token: string,
-): string {
-  const params = baseParams(types, countryCode, token)
-  params.set('q', parts.flatMap((part) => part?.trim() || []).join(', '))
-  return `${GEOCODE_URL}?${params.toString()}`
 }
 
 /** A context layer's name, and its name in each further language the request asked for. */
@@ -593,10 +590,7 @@ async function fetchNamedFeature(
   languages: readonly string[],
   token: string,
 ): Promise<{ status: 'found'; feature: MapboxFeature } | LookupFailure> {
-  const params = baseParams(null, null, token)
-  params.set('q', mapboxId)
-  params.set('language', languages.join(','))
-  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
+  const answer = await fetchForwardFeature({ q: mapboxId, language: languages.join(',') }, token)
   if (answer.status !== 'answered') return answer
   if (answer.feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
   return { status: 'found', feature: answer.feature }
