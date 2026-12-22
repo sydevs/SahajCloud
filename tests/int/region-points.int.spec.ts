@@ -3,7 +3,7 @@ import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { circleBbox, withMinimumSide } from '@/collections/Regions/regionBbox'
+import { circleBbox, withMinimumSide } from '@/lib/geography/bbox'
 import type { PointOutcome } from '@/lib/mapbox/geocoder'
 import type { Region } from '@/payload-types'
 

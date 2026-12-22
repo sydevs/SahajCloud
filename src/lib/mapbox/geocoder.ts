@@ -13,7 +13,7 @@
 
 import pRetry from 'p-retry'
 
-import { withinBox } from '@/collections/Regions/regionBbox'
+import { withinBox } from '@/lib/geography/bbox'
 import { localeLanguages } from '@/lib/locales'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { comparableText } from '@/lib/utilities/comparableText'
@@ -167,11 +167,9 @@ function inCountry(types: string, countryCode: string | null | undefined): Forwa
 }
 
 /**
- * English first, then each language once. ⚠ **Mapbox refuses a list longer
- * than 20** ("options.language should be a list of no more than 20 languages").
- * shortcut: `localeLanguages()` is exactly 20 today, so a 21st locale is cut
- * here in silence — an English-only town name, and on the town path a row
- * refused for a name only that language gives. Then ask in two requests.
+ * English first, then each language once. ⚠ **Mapbox refuses a list longer than 20.**
+ * shortcut: `localeLanguages()` is exactly 20 today, so a 21st is cut in silence: its town
+ * named in English, and a row naming a town only in it refused. Then ask in two requests.
  */
 function languageList(languages: readonly string[]): string[] {
   return [...new Set(['en', ...languages])].slice(0, 20)

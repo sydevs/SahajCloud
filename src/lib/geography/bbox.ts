@@ -1,3 +1,10 @@
+/**
+ * Boxes `[west, south, east, north]`, as Mapbox answers them and a region's `bbox` stores them.
+ * ⚠ A box over the antimeridian has its west east of its east; this is the one module that
+ * reads that convention. Hand-rolled: mapbox-gl's `LngLatBounds.contains` is browser-only and
+ * reads such a box inside out (3.24).
+ */
+
 import type { RegionBbox } from '@/payload-types'
 
 const METRES_PER_DEGREE = 111_320

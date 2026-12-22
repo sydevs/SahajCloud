@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { circleBbox, withMinimumSide } from '@/collections/Regions/regionBbox'
+import { circleBbox, withMinimumSide } from '@/lib/geography/bbox'
 
 describe('circleBbox', () => {
   it('boxes the circle, wider in longitude away from the equator', () => {
