@@ -10,7 +10,8 @@ import { CopyBlock } from '@/components/admin/CopyBlock'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
-import type { EmbedHeight, EmbedOptions, EmbedTheme } from '@/lib/clients/site'
+import type { AtlasTheme } from '@/lib/atlas/theme'
+import type { EmbedHeight, EmbedOptions } from '@/lib/clients/site'
 
 import styles from '../InstallGuide.module.css'
 import { Inline, NoticeBanner } from './parts'
@@ -40,7 +41,7 @@ const CHOICES: Record<keyof EmbedOptions, { ariaLabel: string; labels: ChoiceLab
       },
       light: { label: 'Light', description: 'Always light, for a light page.' },
       dark: { label: 'Dark', description: 'Always dark, for a dark page.' },
-    } satisfies ChoiceLabels<EmbedTheme>,
+    } satisfies ChoiceLabels<AtlasTheme>,
   },
 }
 

@@ -130,15 +130,6 @@ export type EmbedHeight = (typeof EMBED_HEIGHTS)[number]
  */
 export const LIST_ONLY_EMBED_HEIGHT: EmbedHeight = '640px'
 
-/**
- * The colour scheme a framed atlas is pinned to: the widget's own `theme` values. `auto` matches
- * the colour behind a script embed, which a frame cannot see, so in a frame it follows the
- * visitor's device.
- */
-export const EMBED_THEMES = ['auto', 'light', 'dark'] as const
-
-export type EmbedTheme = (typeof EMBED_THEMES)[number]
-
 /** What the Install tab builds the iframe snippet from, as `site.embed` stores it. */
 export type EmbedOptions = NonNullable<ClientEmbedOptions>
 

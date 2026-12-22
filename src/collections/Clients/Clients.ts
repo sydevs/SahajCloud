@@ -7,6 +7,7 @@ import { colorField, legacyMigrationFields, secretField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { secretFieldEndpoints } from '@/fields/secretField/endpoints'
+import { ATLAS_THEMES } from '@/lib/atlas/theme'
 import { ATLAS_DEFAULT_COLORS, BRAND_COLOR_LABELS } from '@/lib/clients/appearance'
 import {
   CANONICAL_DOMAIN_PATTERN,
@@ -15,7 +16,7 @@ import {
 } from '@/lib/clients/canonical'
 import { embedMetadataJsonSchema, parseMountKey } from '@/lib/clients/embedMetadata'
 import type { SiteFields } from '@/lib/clients/site'
-import { EMBED_HEIGHTS, EMBED_THEMES, primaryPageUrl, SITE_TRACKS } from '@/lib/clients/site'
+import { EMBED_HEIGHTS, primaryPageUrl, SITE_TRACKS } from '@/lib/clients/site'
 import {
   SEO_CHECK_IDS,
   SEO_CHECK_STATUSES,
@@ -821,7 +822,7 @@ export const Clients: CollectionConfig = {
           name: 'embed',
           schemaTitle: 'ClientEmbedOptions',
           schema: z
-            .strictObject({ height: z.enum(EMBED_HEIGHTS), theme: z.enum(EMBED_THEMES) })
+            .strictObject({ height: z.enum(EMBED_HEIGHTS), theme: z.enum(ATLAS_THEMES) })
             .partial()
             .nullable(),
         }),
