@@ -53,8 +53,7 @@ export async function locateRow(
     : `the city "${city}" could not be found — check the city and country`
 
   // An online class is placed by its town alone, which is the answer itself. It
-  // carries no address, so a missed town is a missed city — and a town Mapbox
-  // does not know is a miss, never a namesake (`geocodeLocation`'s town guard).
+  // carries no address, so a missed town is a missed city.
   if (values.eventType === 'online') return settle(await townOf(), noTown)
 
   // `checkRowFields` has refused a half pair or a malformed number.

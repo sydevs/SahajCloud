@@ -53,8 +53,6 @@ export interface MapboxFeature {
   properties?: {
     mapbox_id?: string
     name?: string
-    /** The feature's own preferred name, where `name` is the alias a query matched. */
-    name_preferred?: string
     /** The whole answer in one line, e.g. `Old No., Bengaluru, 560040, India`. */
     full_address?: string
     /** `address`, `street`, `postcode`, `place`, `locality`… */

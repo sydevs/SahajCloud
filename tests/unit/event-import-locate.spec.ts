@@ -6,7 +6,7 @@
 
 import type { PayloadRequest } from 'payload'
 
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { GeocodedLocation, GeocodeLocationArgs, GeocodeOutcome } from '@/lib/mapbox/geocoder'
 import { addressFeatureMapboxId } from '@/lib/mapbox/geocoder'
@@ -153,10 +153,26 @@ describe('locateRow', () => {
     })
   })
 
-  it('names the state a town was not found in', async () => {
-    expect(await locateRow(row({ eventType: 'online', address: '' }), geocoder({}))).toEqual({
+  it('reports an online class in a town Mapbox does not know as not found', async () => {
+    // Every lookup for `Vikaspuri, Delhi` answered Indore, and the class was filed there.
+    const indore = {
+      properties: { mapbox_id: 'mbx-indore', name: 'Indore', feature_type: 'place' },
+      geometry: { coordinates: [75.86, 22.72] },
+    }
+    vi.stubEnv('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN', 'test-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ features: [indore] }) })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    })
+    expect(
+      await locateRow(row({ eventType: 'online', address: '', city: 'Vikaspuri', state: 'Delhi' })),
+    ).toEqual({
       ok: false,
-      error: 'the city "Bidar" could not be found in Karnataka — check the city, state and country',
+      error: 'the city "Vikaspuri" could not be found in Delhi — check the city, state and country',
     })
   })
 

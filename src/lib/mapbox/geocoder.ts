@@ -13,7 +13,9 @@
 
 import pRetry from 'p-retry'
 
+import { localeLanguages } from '@/lib/locales'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
+import { comparableText } from '@/lib/utilities/comparableText'
 import { isRecord } from '@/lib/utilities/isRecord'
 import type { RegionBbox } from '@/payload-types'
 
@@ -35,9 +37,9 @@ import {
 const GEOCODE_URL = 'https://api.mapbox.com/search/geocode/v6/forward'
 
 /**
- * ⚠ **Three attempts of 8 s bound one row at about 25 s.** The bulk import
- * geocodes four rows at a time inside one job, so a slow lookup holds that
- * job's worker for as long as it takes.
+ * ⚠ **Three attempts of 8 s bound one request at about 25 s**, and a town lookup
+ * asks up to five in turn. The bulk import geocodes four rows at a time inside
+ * one job, so a slow lookup holds that job's worker for as long as it takes.
  */
 const MAX_ATTEMPTS = 3
 const ATTEMPT_TIMEOUT_MS = 8_000
@@ -160,6 +162,20 @@ function baseParams(
 }
 
 /**
+ * ⚠ **Mapbox refuses a list longer than this** ("options.language should be a
+ * list of no more than 20 languages").
+ */
+const MAX_LANGUAGES = 20
+
+/** English first, then each language once, within the most Mapbox takes. */
+function languageList(languages: readonly string[]): string[] {
+  return [...new Set(['en', ...languages])].slice(0, MAX_LANGUAGES)
+}
+
+/** Every locale's language, which a town lookup asks its answer named in. */
+const TOWN_LANGUAGES = languageList(localeLanguages()).join(',')
+
+/**
  * One geocoded address or city: the point, the matched feature, and the town
  * it sits in. The town is what picks the city region a class is filed under.
  */
@@ -222,6 +238,8 @@ export type GeocodeLocationArgs = LookupScope &
     | { kind: 'postcode'; postcode: string }
   )
 
+type PlaceArgs = Extract<GeocodeLocationArgs, { kind: 'place' }>
+
 /**
  * The layers each lookup may answer with. An address lookup still reaches a
  * street or a town when the street number is unknown, which the caller reads
@@ -252,8 +270,13 @@ function lookupUrl(args: GeocodeLocationArgs, token: string): string {
 export type GeocodeOutcome = { status: 'found'; location: GeocodedLocation } | LookupFailure
 
 /**
- * Forward-geocode one query to a point and its context. A town lookup answers
- * only with the town it names, else a miss (`namesTown`).
+ * Forward-geocode one query to a point and its context. A town lookup keeps only
+ * an answer that names the town and lies in the row's state.
+ *
+ * ⚠ **v6 answers a town it has no match for with another town, not an empty
+ * result**, and ungraded: `place=Vikaspuri&region=Delhi` answered Indore, 800 km
+ * off, and `Rome, Lazio` Castelli Romani. A namesake can lie in another state,
+ * too: `q=Andheri, Maharashtra` answered Assam's.
  */
 export async function geocodeLocation(args: GeocodeLocationArgs): Promise<GeocodeOutcome> {
   const token = accessToken()
@@ -264,147 +287,97 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
       ? [args.postcode]
       : [args.city, args.kind === 'address' ? args.address : null]
   if (!asked.some((value) => value?.trim())) return { status: 'missed' }
+  if (args.kind === 'place') return lookupTown(args, token)
 
   const answer = await fetchForwardFeature(lookupUrl(args, token))
   if (answer.status !== 'answered') return answer
-  if (args.kind !== 'place' || namesTown(answer.feature, args.city)) {
-    return locationOf(answer.feature)
-  }
-  return confirmTown(args, answer.feature, token)
+  return locationOf(answer.feature)
 }
 
-/**
- * A town lookup whose structured answer is another town's name — a stranger,
- * or this town's exonym. Asked again as free text, then both ways without the
- * state, an answer is kept only when it names the town and lies in the row's
- * state, by name or by Mapbox's extent of it.
- *
- * ⚠ **The free text alone is no better.** `q=Andheri, Maharashtra` answers an
- * Andheri in Assam, and `place=Taguatinga` without its state the namesake in
- * Tocantins, 700 km from the one in Brasília.
- */
-async function confirmTown(
-  args: LookupScope & { city: string },
-  structured: MapboxFeature | null,
-  token: string,
-): Promise<GeocodeOutcome> {
-  const freeText = await fetchForwardFeature(townUrl(args, token))
-  if (freeText.status !== 'answered') return freeText
-  // Two lookups landing on one town is an exonym: `Padova` is answered `Padua` both ways.
-  const agreed = contextLayerId(townLayer(structured))
-  if (agreed && agreed === contextLayerId(townLayer(freeText.feature))) {
-    return locationOf(structured)
-  }
-
-  let state: Promise<StateExtent> | undefined
-  const confirm = async (feature: MapboxFeature | null): Promise<GeocodeOutcome | null> => {
-    if (!namesTown(feature, args.city)) return null
-    if (namesState(feature, args.region)) return locationOf(feature)
-    state ??= stateExtent(args, token)
-    const extent = await state
-    if (extent.status !== 'answered') return extent
-    return !extent.bbox || withinBox(feature, extent.bbox) ? locationOf(feature) : null
-  }
-
-  const kept = await confirm(freeText.feature)
-  if (kept || !args.region?.trim()) return kept ?? { status: 'missed' }
-
+/** The structured query, then free text, each with the state and then without it: the first answer kept wins. */
+async function lookupTown(args: PlaceArgs, token: string): Promise<GeocodeOutcome> {
   // A row's state is not always the one Mapbox files its towns under: Italy's
-  // towns lie in a province (`Rome, Lazio` answered Castelli Romani), and
-  // England is one state, not `South East`. The state's extent still decides.
-  const stateless = { ...args, region: null }
-  for (const url of [
-    lookupUrl({ ...stateless, kind: 'place' }, token),
-    townUrl(stateless, token),
-  ]) {
-    const answer = await fetchForwardFeature(url)
+  // lie in a province, and England is one state, not `South East`.
+  const scopes = args.region?.trim() ? [args, { ...args, region: null }] : [args]
+  const asks = scopes.flatMap((scope) => [
+    lookupUrl(scope, token),
+    freeTextUrl(LOOKUP_TYPES.place, scope.countryCode, [scope.city, scope.region], token),
+  ])
+  let extent: Promise<ForwardAnswer> | undefined
+  for (const url of asks) {
+    const answer = await askTown(url)
     if (answer.status !== 'answered') return answer
-    const confirmed = await confirm(answer.feature)
-    if (confirmed) return confirmed
+    if (!namesTown(answer.feature, args.city)) continue
+    const found = locationOf(answer.feature)
+    if (found.status !== 'found' || namesState(answer.feature, args.region)) return found
+    // A state spelled another way (`Toscana`, `Distrito Federal`) is Mapbox's of that name, by extent.
+    extent ??= fetchForwardFeature(freeTextUrl('region', args.countryCode, [args.region], token))
+    const state = await extent
+    if (state.status !== 'answered') return state
+    const box = state.feature && bboxOf(state.feature)
+    if (!box || withinBox(found.location, box)) return found
   }
   return { status: 'missed' }
 }
 
-/** A town lookup as free text, `q=Vikaspuri, Delhi`: it reaches suburbs the structured one misses. */
-function townUrl(scope: LookupScope & { city: string }, token: string): string {
-  const params = baseParams(LOOKUP_TYPES.place, scope.countryCode, token)
-  params.set('q', [scope.city, scope.region].flatMap((part) => part?.trim() || []).join(', '))
+/**
+ * One town lookup in every locale's language, so an answer carries the town's
+ * exonyms (`Antwerpen` is Antwerp's `nl` name). A language Mapbox does not know
+ * refuses the whole list, so a refusal is asked again in English.
+ */
+async function askTown(url: string): Promise<ForwardAnswer> {
+  const multilingual = new URL(url)
+  multilingual.searchParams.set('language', TOWN_LANGUAGES)
+  const answer = await fetchForwardFeature(multilingual.toString())
+  return answer.status === 'refused' ? fetchForwardFeature(url) : answer
+}
+
+/** A free-text lookup, `q=Vikaspuri, Delhi`, which reaches a suburb the structured one misses. */
+function freeTextUrl(
+  types: string,
+  countryCode: string,
+  parts: (null | string | undefined)[],
+  token: string,
+): string {
+  const params = baseParams(types, countryCode, token)
+  params.set('q', parts.flatMap((part) => part?.trim() || []).join(', '))
   return `${GEOCODE_URL}?${params.toString()}`
 }
 
-/** A name as two spellings of it compare: accents, case and punctuation dropped. */
-function comparable(name: string): string {
-  return name
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
+/** A context layer's name, and its name in each further language the request asked for. */
+function layerNames(layer: MapboxContextLayer | undefined): (string | undefined)[] {
+  return [layer?.name, ...Object.values(layer?.translations ?? {}).map(({ name }) => name)]
 }
 
 /**
- * Whether an answer to a town lookup is the town asked for: its own name, or
- * the town it lies in, is the asked name, or one is the other plus more words
- * (`New York` → `New York City`, `Delhi` → `Delhi Cantonment`).
- *
- * ⚠ **v6 answers a `place` it has no match for with an unrelated town, not an
- * empty result.** `place=Vikaspuri&region=Delhi&country=in` and even `place=Delhi`
- * answer Indore, and `place=Baner&region=Maharashtra` answers Indapur, 140 km
- * off — and a town answer carries no `match_code` to grade it. Only the name
- * says whether it is the town asked for.
+ * Whether an answer names the town asked for, in any language asked: its own
+ * name or its town's is the asked name, or that plus more words (`New York` →
+ * `New York City`) — never fewer, since `Wentworth Falls` is not Wentworth.
  */
 function namesTown(feature: MapboxFeature | null, asked: string): boolean {
-  const want = comparable(asked)
+  const want = comparableText(asked)
   if (!want) return false
-  const properties = feature?.properties
-  const names = [
-    properties?.name,
-    properties?.name_preferred,
-    properties?.context?.place?.name,
-    properties?.context?.locality?.name,
-  ]
-  return names.some((name) => {
-    const have = name ? comparable(name) : ''
-    return (
-      have !== '' && (have === want || have.startsWith(`${want} `) || want.startsWith(`${have} `))
-    )
+  return [feature?.properties?.name, ...layerNames(townLayer(feature))].some((name) => {
+    const have = comparableText(name ?? '')
+    return have === want || have.startsWith(`${want} `)
   })
 }
 
-/** Whether an answer's state is the one the row wrote, by name or ISO code. */
+/** Whether an answer lies in the state the row wrote, if any: by name, in any language, or by code. */
 function namesState(feature: MapboxFeature | null, asked: null | string | undefined): boolean {
-  const want = asked ? comparable(asked) : ''
+  const want = comparableText(asked ?? '')
   if (!want) return true
   const region = feature?.properties?.context?.region
-  return [region?.name, region?.region_code, region?.region_code_full].some(
-    (name) => name !== undefined && comparable(name) === want,
+  return [...layerNames(region), region?.region_code, region?.region_code_full].some(
+    (name) => comparableText(name ?? '') === want,
   )
 }
 
-/** Where the row's state lies, or a null box for a state Mapbox does not know. */
-type StateExtent =
-  { status: 'answered'; bbox: RegionBbox } | Exclude<LookupFailure, { status: 'missed' }>
-
-/**
- * The extent of the state the row wrote, as Mapbox's own state of that name.
- * It is what a town confirms against when the row spells its state another way
- * (`Toscana` for Tuscany, `Distrito Federal` for Federal District).
- */
-async function stateExtent(scope: LookupScope, token: string): Promise<StateExtent> {
-  const params = baseParams('region', scope.countryCode, token)
-  params.set('q', scope.region?.trim() ?? '')
-  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
-  if (answer.status !== 'answered') return answer
-  return { status: 'answered', bbox: answer.feature ? bboxOf(answer.feature) : null }
-}
-
-/** Whether an answer's point lies in a box, one that crosses the antimeridian included. */
+/** Whether a point lies in a box, one that crosses the antimeridian included. */
 function withinBox(
-  feature: MapboxFeature | null,
-  [west, south, east, north]: [number, number, number, number],
+  { latitude, longitude }: { latitude: number; longitude: number },
+  [west, south, east, north]: NonNullable<RegionBbox>,
 ): boolean {
-  const [longitude, latitude] = feature?.geometry?.coordinates ?? []
-  if (latitude === undefined || longitude === undefined) return false
   if (latitude < south || latitude > north) return false
   return west <= east
     ? longitude >= west && longitude <= east
@@ -548,12 +521,6 @@ export type AddressNamesOutcome =
   { status: 'found'; names: Record<string, PlaceNames> } | LookupFailure
 
 /**
- * ⚠ **Mapbox refuses a list longer than this** ("options.language should be a
- * list of no more than 20 languages").
- */
-const MAX_LANGUAGES = 20
-
-/**
  * The street and town of the address a stored Geocoding v6 `mapbox_id` names, in
  * each of `languages` (ISO 639-1, English first).
  *
@@ -580,7 +547,7 @@ export async function lookupAddressNames(args: {
   // shortcut: one request while our base languages fit Mapbox's 20 — the slice
   // truncates in silence, and a truncated locale keeps the English town with
   // nothing said. Split the town lookup into two requests when a 21st lands.
-  let cityLanguages = [...new Set(['en', ...args.cityLanguages])].slice(0, MAX_LANGUAGES)
+  let cityLanguages = languageList(args.cityLanguages)
   let first = await fetchNamedFeature(mapboxId, cityLanguages, token)
   // A language Mapbox does not know refuses the whole list, so the town keeps
   // its English name everywhere rather than the address going unnamed.
