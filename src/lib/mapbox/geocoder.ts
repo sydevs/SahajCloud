@@ -251,7 +251,10 @@ function lookupUrl(args: GeocodeLocationArgs, token: string): string {
 /** One geocode lookup's answer: the place it found, or why it found none. */
 export type GeocodeOutcome = { status: 'found'; location: GeocodedLocation } | LookupFailure
 
-/** Forward-geocode one query to a point and its context. */
+/**
+ * Forward-geocode one query to a point and its context. A town lookup answers
+ * only with the town it names, else a miss (`namesTown`).
+ */
 export async function geocodeLocation(args: GeocodeLocationArgs): Promise<GeocodeOutcome> {
   const token = accessToken()
   if (!token) return { status: 'unconfigured', httpStatus: null }
@@ -264,25 +267,179 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
 
   const answer = await fetchForwardFeature(lookupUrl(args, token))
   if (answer.status !== 'answered') return answer
+  if (args.kind !== 'place' || namesTown(answer.feature, args.city)) {
+    return locationOf(answer.feature)
+  }
+  return confirmTown(args, answer.feature, token)
+}
 
-  const coordinates = answer.feature?.geometry?.coordinates
+/**
+ * A town lookup whose structured answer is another town's name — a stranger,
+ * or this town's exonym. Asked again as free text, then both ways without the
+ * state, an answer is kept only when it names the town and lies in the row's
+ * state, by name or by Mapbox's extent of it.
+ *
+ * ⚠ **The free text alone is no better.** `q=Andheri, Maharashtra` answers an
+ * Andheri in Assam, and `place=Taguatinga` without its state the namesake in
+ * Tocantins, 700 km from the one in Brasília.
+ */
+async function confirmTown(
+  args: LookupScope & { city: string },
+  structured: MapboxFeature | null,
+  token: string,
+): Promise<GeocodeOutcome> {
+  const freeText = await fetchForwardFeature(townUrl(args, token))
+  if (freeText.status !== 'answered') return freeText
+  // Two lookups landing on one town is an exonym: `Padova` is answered `Padua` both ways.
+  const agreed = contextLayerId(townLayer(structured))
+  if (agreed && agreed === contextLayerId(townLayer(freeText.feature))) {
+    return locationOf(structured)
+  }
+
+  let state: Promise<StateExtent> | undefined
+  const confirm = async (feature: MapboxFeature | null): Promise<GeocodeOutcome | null> => {
+    if (!namesTown(feature, args.city)) return null
+    if (namesState(feature, args.region)) return locationOf(feature)
+    state ??= stateExtent(args, token)
+    const extent = await state
+    if (extent.status !== 'answered') return extent
+    return !extent.bbox || withinBox(feature, extent.bbox) ? locationOf(feature) : null
+  }
+
+  const kept = await confirm(freeText.feature)
+  if (kept || !args.region?.trim()) return kept ?? { status: 'missed' }
+
+  // A row's state is not always the one Mapbox files its towns under: Italy's
+  // towns lie in a province (`Rome, Lazio` answered Castelli Romani), and
+  // England is one state, not `South East`. The state's extent still decides.
+  const stateless = { ...args, region: null }
+  for (const url of [
+    lookupUrl({ ...stateless, kind: 'place' }, token),
+    townUrl(stateless, token),
+  ]) {
+    const answer = await fetchForwardFeature(url)
+    if (answer.status !== 'answered') return answer
+    const confirmed = await confirm(answer.feature)
+    if (confirmed) return confirmed
+  }
+  return { status: 'missed' }
+}
+
+/** A town lookup as free text, `q=Vikaspuri, Delhi`: it reaches suburbs the structured one misses. */
+function townUrl(scope: LookupScope & { city: string }, token: string): string {
+  const params = baseParams(LOOKUP_TYPES.place, scope.countryCode, token)
+  params.set('q', [scope.city, scope.region].flatMap((part) => part?.trim() || []).join(', '))
+  return `${GEOCODE_URL}?${params.toString()}`
+}
+
+/** A name as two spellings of it compare: accents, case and punctuation dropped. */
+function comparable(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/**
+ * Whether an answer to a town lookup is the town asked for: its own name, or
+ * the town it lies in, is the asked name, or one is the other plus more words
+ * (`New York` → `New York City`, `Delhi` → `Delhi Cantonment`).
+ *
+ * ⚠ **v6 answers a `place` it has no match for with an unrelated town, not an
+ * empty result.** `place=Vikaspuri&region=Delhi&country=in` and even `place=Delhi`
+ * answer Indore, and `place=Baner&region=Maharashtra` answers Indapur, 140 km
+ * off — and a town answer carries no `match_code` to grade it. Only the name
+ * says whether it is the town asked for.
+ */
+function namesTown(feature: MapboxFeature | null, asked: string): boolean {
+  const want = comparable(asked)
+  if (!want) return false
+  const properties = feature?.properties
+  const names = [
+    properties?.name,
+    properties?.name_preferred,
+    properties?.context?.place?.name,
+    properties?.context?.locality?.name,
+  ]
+  return names.some((name) => {
+    const have = name ? comparable(name) : ''
+    return (
+      have !== '' && (have === want || have.startsWith(`${want} `) || want.startsWith(`${have} `))
+    )
+  })
+}
+
+/** Whether an answer's state is the one the row wrote, by name or ISO code. */
+function namesState(feature: MapboxFeature | null, asked: null | string | undefined): boolean {
+  const want = asked ? comparable(asked) : ''
+  if (!want) return true
+  const region = feature?.properties?.context?.region
+  return [region?.name, region?.region_code, region?.region_code_full].some(
+    (name) => name !== undefined && comparable(name) === want,
+  )
+}
+
+/** Where the row's state lies, or a null box for a state Mapbox does not know. */
+type StateExtent =
+  { status: 'answered'; bbox: RegionBbox } | Exclude<LookupFailure, { status: 'missed' }>
+
+/**
+ * The extent of the state the row wrote, as Mapbox's own state of that name.
+ * It is what a town confirms against when the row spells its state another way
+ * (`Toscana` for Tuscany, `Distrito Federal` for Federal District).
+ */
+async function stateExtent(scope: LookupScope, token: string): Promise<StateExtent> {
+  const params = baseParams('region', scope.countryCode, token)
+  params.set('q', scope.region?.trim() ?? '')
+  const answer = await fetchForwardFeature(`${GEOCODE_URL}?${params.toString()}`)
+  if (answer.status !== 'answered') return answer
+  return { status: 'answered', bbox: answer.feature ? bboxOf(answer.feature) : null }
+}
+
+/** Whether an answer's point lies in a box, one that crosses the antimeridian included. */
+function withinBox(
+  feature: MapboxFeature | null,
+  [west, south, east, north]: [number, number, number, number],
+): boolean {
+  const [longitude, latitude] = feature?.geometry?.coordinates ?? []
+  if (latitude === undefined || longitude === undefined) return false
+  if (latitude < south || latitude > north) return false
+  return west <= east
+    ? longitude >= west && longitude <= east
+    : longitude >= west || longitude <= east
+}
+
+/**
+ * The town an answer lies in. `locality` carries the town where a country files
+ * one below `place`, so it is read as the city wherever `place` is absent rather
+ * than left blank. A town that is itself the match has no layer above it naming
+ * it, so it stands for its own city.
+ */
+function townLayer(feature: MapboxFeature | null): MapboxContextLayer | undefined {
+  const properties = feature?.properties
+  const featureType = properties?.feature_type
+  return (
+    properties?.context?.place ??
+    (featureType && TOWN_FEATURE_TYPES.has(featureType)
+      ? { mapbox_id: properties?.mapbox_id, name: properties?.name }
+      : undefined) ??
+    properties?.context?.locality
+  )
+}
+
+/** One answer as the import reads it, or a miss when it carries no point. */
+function locationOf(feature: MapboxFeature | null): GeocodeOutcome {
+  const coordinates = feature?.geometry?.coordinates
   // A feature without a point is a miss rather than an answer: the zone and
   // every duplicate rule read the point, so there is nothing to place.
   if (!coordinates) return { status: 'missed' }
 
-  const properties = answer.feature?.properties
+  const properties = feature?.properties
   const context = properties?.context
   const featureType = properties?.feature_type ?? null
-  // `locality` carries the town where a country files one below `place`, so it
-  // is read as the city wherever `place` is absent rather than left blank. A
-  // town that is itself the match has no layer above it naming it, so it
-  // stands for its own city.
-  const place =
-    context?.place ??
-    (featureType && TOWN_FEATURE_TYPES.has(featureType)
-      ? { mapbox_id: properties?.mapbox_id, name: properties?.name }
-      : undefined) ??
-    context?.locality
+  const place = townLayer(feature)
 
   return {
     status: 'found',

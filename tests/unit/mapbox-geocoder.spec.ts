@@ -21,7 +21,12 @@ function stubFetch(handler: (url: string) => { status?: number; body: unknown })
 function stubStatuses(...statuses: number[]) {
   let call = 0
   const hit = {
-    features: [{ properties: { mapbox_id: 'mbx-late' }, geometry: { coordinates: [13.4, 52.5] } }],
+    features: [
+      {
+        properties: { mapbox_id: 'mbx-late', name: 'Berlin', feature_type: 'place' },
+        geometry: { coordinates: [13.4, 52.5] },
+      },
+    ],
   }
   return stubFetch(() => {
     const status = statuses[call++]
@@ -133,7 +138,12 @@ describe('geocodeLocation', () => {
     let seenUrl = ''
     stubFetch((url) => {
       seenUrl = url
-      return { body: placed(berlinContext) }
+      return {
+        body: placed(
+          { country: berlinContext.country },
+          { mapbox_id: 'mbx-leipzig', name: 'Leipzig', feature_type: 'place' },
+        ),
+      }
     })
     await geocodeLocation({ kind: 'place', city: 'Leipzig', countryCode: 'DE' })
     const url = new URL(seenUrl)
@@ -201,7 +211,11 @@ describe('geocodeLocation', () => {
 
   it('prefers the place above a locality to the locality itself', async () => {
     stubFetch(() => ({
-      body: placed(berlinContext, { mapbox_id: 'mbx-kreuzberg', feature_type: 'locality' }),
+      body: placed(berlinContext, {
+        mapbox_id: 'mbx-kreuzberg',
+        name: 'Kreuzberg',
+        feature_type: 'locality',
+      }),
     }))
     expect((await located({ kind: 'place', city: 'Kreuzberg', countryCode: 'DE' })).placeId).toBe(
       'mbx-berlin',
@@ -240,6 +254,223 @@ describe('geocodeLocation', () => {
     expect(await located({ kind: 'place', city: 'Harlem', countryCode: 'DE' })).toMatchObject({
       placeName: 'Harlem',
       placeId: 'mbx-loc',
+    })
+  })
+
+  describe('a town lookup keeps only the town asked for', () => {
+    // ⚠ v6's structured `place` answers a town it has no match for with an
+    // unrelated one: `place=Vikaspuri&region=Delhi&country=in` answered Indore,
+    // 800 km off, and an online class was filed there.
+    const town = (
+      name: string,
+      featureType: string,
+      context: Record<string, unknown>,
+      [longitude, latitude] = [77.07, 28.64],
+    ) => ({
+      features: [
+        {
+          properties: {
+            mapbox_id: `mbx-${name.toLowerCase()}`,
+            name,
+            feature_type: featureType,
+            context,
+          },
+          geometry: { coordinates: [longitude, latitude] },
+        },
+      ],
+    })
+    const state = (name: string, code: string) => ({
+      mapbox_id: `mbx-${code}`,
+      name,
+      region_code: code,
+      region_code_full: `XX-${code}`,
+    })
+    /** Mapbox's own state of the name the row wrote, by its extent. */
+    const extent = (bbox: number[]) => ({
+      features: [
+        { properties: { feature_type: 'region', bbox }, geometry: { coordinates: [0, 0] } },
+      ],
+    })
+    const indore = town('Indore', 'place', { region: state('Madhya Pradesh', 'MP') })
+    const none = { features: [] }
+
+    type Ask = 'structured' | 'freeText' | 'state' | 'stateless' | 'statelessFreeText'
+
+    /** Answer each kind of ask with its own body, or a bare status; an unlisted ask finds nothing. */
+    function stubAsks(answers: Partial<Record<Ask, unknown>>) {
+      const asked: { ask: Ask; url: URL }[] = []
+      const fetchSpy = stubFetch((raw) => {
+        const url = new URL(raw)
+        const q = url.searchParams.get('q')
+        const ask: Ask =
+          url.searchParams.get('types') === 'region'
+            ? 'state'
+            : q === null
+              ? url.searchParams.has('region')
+                ? 'structured'
+                : 'stateless'
+              : q.includes(',')
+                ? 'freeText'
+                : 'statelessFreeText'
+        asked.push({ ask, url })
+        const answer = answers[ask] ?? none
+        return typeof answer === 'number' ? { status: answer, body: {} } : { body: answer }
+      })
+      return { asked, fetchSpy }
+    }
+
+    it('finds a suburb by free text when the structured answer is another town', async () => {
+      const vikaspuri = town('Vikaspuri', 'locality', {
+        region: state('Delhi', 'DL'),
+        place: { mapbox_id: 'mbx-new-delhi', name: 'New Delhi' },
+      })
+      const { asked } = stubAsks({ structured: indore, freeText: vikaspuri })
+      expect(
+        await located({ kind: 'place', city: 'Vikaspuri', region: 'Delhi', countryCode: 'IN' }),
+      ).toMatchObject({ placeName: 'New Delhi', placeId: 'mbx-new-delhi' })
+      expect(asked.map(({ ask }) => ask)).toEqual(['structured', 'freeText'])
+      expect(Object.fromEntries(asked[1].url.searchParams)).toMatchObject({
+        q: 'Vikaspuri, Delhi',
+        types: 'place,locality',
+        country: 'in',
+        permanent: 'true',
+      })
+    })
+
+    it('reports a town no answer names as a miss', async () => {
+      const elsewhere = town('Karnatakampalle', 'locality', {
+        region: state('Andhra Pradesh', 'AP'),
+      })
+      const { asked } = stubAsks({ structured: indore, freeText: elsewhere, stateless: indore })
+      expect(
+        await geocodeLocation({
+          kind: 'place',
+          city: 'Xyzzyville',
+          region: 'Karnataka',
+          countryCode: 'IN',
+        }),
+      ).toEqual({ status: 'missed' })
+      expect(asked.map(({ ask }) => ask)).not.toContain('state')
+    })
+
+    it.each(['Maharashtra', 'MH', 'XX-MH'])(
+      'takes a town in the state the row wrote, by name or code (%s)',
+      async (region) => {
+        const inMaharashtra = town('Andheri', 'locality', {
+          region: state('Maharashtra', 'MH'),
+          place: { mapbox_id: 'mbx-mumbai', name: 'Mumbai' },
+        })
+        stubAsks({ structured: indore, freeText: inMaharashtra })
+        expect(
+          (await located({ kind: 'place', city: 'Andheri', region, countryCode: 'IN' })).placeName,
+        ).toBe('Mumbai')
+      },
+    )
+
+    it('refuses a namesake outside the state the row wrote', async () => {
+      // `Taguatinga, Distrito Federal` answered the Taguatinga in Tocantins, 700 km off.
+      const tocantins = town(
+        'Taguatinga',
+        'place',
+        { region: state('Tocantins', 'TO') },
+        [-46.43, -12.4],
+      )
+      const brasilia = town('Brasília', 'place', { region: state('Federal District', 'DF') })
+      stubAsks({
+        structured: brasilia,
+        freeText: tocantins,
+        state: extent([-48.29, -16.05, -47.31, -15.5]),
+        stateless: tocantins,
+        statelessFreeText: tocantins,
+      })
+      expect(
+        await geocodeLocation({
+          kind: 'place',
+          city: 'Taguatinga',
+          region: 'Distrito Federal',
+          countryCode: 'BR',
+        }),
+      ).toEqual({ status: 'missed' })
+    })
+
+    it('takes a town inside the extent of a state Mapbox files its towns below', async () => {
+      // Italy's towns lie in a province: `Rome, Lazio` answered Castelli Romani,
+      // and Rome itself names its province, not Lazio, as its state.
+      const castelli = town('Castelli Romani', 'place', { region: state('Rome', 'RM') })
+      const rome = town('Rome', 'place', { region: state('Rome', 'RM') }, [12.48, 41.89])
+      const { asked } = stubAsks({
+        structured: castelli,
+        state: extent([11.45, 40.78, 14.03, 42.84]),
+        stateless: rome,
+      })
+      expect(
+        await located({ kind: 'place', city: 'Rome', region: 'Lazio', countryCode: 'IT' }),
+      ).toMatchObject({ placeName: 'Rome', placeId: 'mbx-rome' })
+      expect(asked.find(({ ask }) => ask === 'state')?.url.searchParams.get('q')).toBe('Lazio')
+    })
+
+    it('takes the town by name alone where Mapbox knows no state of that name', async () => {
+      const street = town('Street', 'place', { region: state('England', 'ENG') })
+      const hailsham = town('Hailsham', 'place', { region: state('England', 'ENG') }, [0.26, 50.86])
+      stubAsks({ structured: street, freeText: hailsham })
+      expect(
+        (
+          await located({
+            kind: 'place',
+            city: 'Hailsham',
+            region: 'South East',
+            countryCode: 'GB',
+          })
+        ).placeName,
+      ).toBe('Hailsham')
+    })
+
+    it('takes an exonym where both lookups land on the same town', async () => {
+      // Asked in Italian, named in English: `Padova` is answered `Padua` both ways.
+      const padua = town('Padua', 'place', {})
+      const { fetchSpy } = stubAsks({ structured: padua, freeText: padua })
+      expect(
+        await located({ kind: 'place', city: 'Padova', region: 'Veneto', countryCode: 'IT' }),
+      ).toMatchObject({
+        placeName: 'Padua',
+        placeId: 'mbx-padua',
+      })
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+    })
+
+    it('matches a town by its name without accents, case or punctuation', async () => {
+      const { fetchSpy } = stubAsks({ stateless: town('Saint-Étienne', 'place', {}) })
+      expect(
+        (await located({ kind: 'place', city: 'saint etienne', countryCode: 'FR' })).placeName,
+      ).toBe('Saint-Étienne')
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it.each<Ask>(['freeText', 'state'])(
+      'passes an outage on the %s ask straight on',
+      async (ask) => {
+        const tocantins = town('Taguatinga', 'place', { region: state('Tocantins', 'TO') })
+        stubAsks({ structured: indore, freeText: tocantins, [ask]: 503 })
+        expect(
+          await settled(
+            geocodeLocation({
+              kind: 'place',
+              city: 'Taguatinga',
+              region: 'Distrito Federal',
+              countryCode: 'BR',
+            }),
+          ),
+        ).toEqual({ status: 'unavailable' })
+      },
+    )
+
+    it('leaves an address lookup to its caller, which compares towns itself', async () => {
+      const { fetchSpy } = stubAsks({ stateless: indore })
+      expect(
+        (await located({ kind: 'address', address: 'C-1', city: 'Vikaspuri', countryCode: 'IN' }))
+          .placeName,
+      ).toBe('Indore')
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
     })
   })
 

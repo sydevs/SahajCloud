@@ -147,9 +147,16 @@ describe('locateRow', () => {
   it('tells an online row whose city is missed about its city, not its address', async () => {
     // An online row has no address — that column is Required for offline only.
     const geocode = geocoder({})
-    expect(await locateRow(row({ eventType: 'online', address: '' }), geocode)).toEqual({
+    expect(await locateRow(row({ eventType: 'online', address: '', state: '' }), geocode)).toEqual({
       ok: false,
       error: 'the city "Bidar" could not be found — check the city and country',
+    })
+  })
+
+  it('names the state a town was not found in', async () => {
+    expect(await locateRow(row({ eventType: 'online', address: '' }), geocoder({}))).toEqual({
+      ok: false,
+      error: 'the city "Bidar" could not be found in Karnataka — check the city, state and country',
     })
   })
 
