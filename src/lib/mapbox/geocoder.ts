@@ -162,14 +162,14 @@ function baseParams(
 }
 
 /**
- * ⚠ **Mapbox refuses a list longer than this** ("options.language should be a
- * list of no more than 20 languages").
+ * English first, then each language once. ⚠ **Mapbox refuses a list longer
+ * than 20** ("options.language should be a list of no more than 20 languages").
+ * shortcut: `localeLanguages()` is exactly 20 today, so a 21st locale is cut
+ * here in silence — an English-only town name, and on the town path a row
+ * refused for a name only that language gives. Then ask in two requests.
  */
-const MAX_LANGUAGES = 20
-
-/** English first, then each language once, within the most Mapbox takes. */
 function languageList(languages: readonly string[]): string[] {
-  return [...new Set(['en', ...languages])].slice(0, MAX_LANGUAGES)
+  return [...new Set(['en', ...languages])].slice(0, 20)
 }
 
 /** Every locale's language, which a town lookup asks its answer named in. */
@@ -549,9 +549,6 @@ export async function lookupAddressNames(args: {
   const mapboxId = args.mapboxId.trim()
   if (!mapboxId) return { status: 'missed' }
 
-  // shortcut: one request while our base languages fit Mapbox's 20 — the slice
-  // truncates in silence, and a truncated locale keeps the English town with
-  // nothing said. Split the town lookup into two requests when a 21st lands.
   let cityLanguages = languageList(args.cityLanguages)
   let first = await fetchNamedFeature(mapboxId, cityLanguages, token)
   // A language Mapbox does not know refuses the whole list, so the town keeps
