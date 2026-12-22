@@ -79,7 +79,7 @@ import * as migration_20261218_145937_merge_snapshot_heal from './20261218_14593
 import * as migration_20261218_221548_merge_snapshot_heal from './20261218_221548_merge_snapshot_heal';
 import * as migration_20261218_224740_merge_snapshot_heal from './20261218_224740_merge_snapshot_heal';
 import * as migration_20261218_234834_merge_snapshot_heal from './20261218_234834_merge_snapshot_heal';
-import * as migration_20261222_011145_events_sync_fields from './20261222_011145_events_sync_fields';
+import * as migration_20261222_170156_events_sync_fields from './20261222_170156_events_sync_fields';
 
 export const migrations = [
   {
@@ -488,8 +488,8 @@ export const migrations = [
     name: '20261218_234834_merge_snapshot_heal',
   },
   {
-    up: migration_20261222_011145_events_sync_fields.up,
-    down: migration_20261222_011145_events_sync_fields.down,
-    name: '20261222_011145_events_sync_fields'
+    up: migration_20261222_170156_events_sync_fields.up,
+    down: migration_20261222_170156_events_sync_fields.down,
+    name: '20261222_170156_events_sync_fields'
   },
 ];

@@ -35,9 +35,5 @@ export const EVENT_REGISTRATION_MODE_OPTIONS = [
   { label: 'External', value: 'external' },
 ] as const
 
-/**
- * The outside directories a class is synced from. A partner directory that
- * reads ours back skips any class carrying one, so neither side imports its own
- * listings again.
- */
+/** The outside directories a class is synced from (`syncSource`). */
 export const EVENT_SYNC_SOURCE_OPTIONS = [{ label: 'SYCenters', value: 'sycenters' }] as const

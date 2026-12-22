@@ -5,7 +5,7 @@ import type { EmailBrand } from '@/plugins/email'
 import { BrandButtonRow, DetailRow, EmailLayout, SectionHeading, styles } from './EmailLayout'
 
 /** One centre the report names, by its SYCenters id. */
-export interface SyncedCentreLine {
+interface SyncedCentreLine {
   id: number
   name: string
   reason?: string

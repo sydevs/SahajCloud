@@ -11,6 +11,8 @@
 
 import type { PayloadRequest, Where } from 'payload'
 
+import { slugify } from '@/fields/slugify'
+import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import type { Region } from '@/payload-types'
 
 export interface ImportTarget {
@@ -87,5 +89,28 @@ export async function stateIndex(
       region.mapboxId,
       { id: region.id, name: region.name?.trim() || region.slug },
     ]),
+  )
+}
+
+/**
+ * A new region's own slug, or one qualified by its parent where another region
+ * has it — `georgia-united-states` is how the Atlas migration told namesakes
+ * apart — or where it is a route word, which a region may not take.
+ */
+export async function freeSlug(
+  req: PayloadRequest,
+  name: string,
+  parentName: string,
+): Promise<string> {
+  const base = slugify(name) || 'city'
+  const candidates = [base, `${base}-${slugify(parentName) || 'city'}`]
+  const taken = new Set(
+    (await regionsWhere(req, { slug: { in: candidates } })).map(({ slug }) => slug),
+  )
+  // shortcut: a town whose slug and qualified slug are both taken has its
+  // create refused as "create it first". Ladder it if that ever happens.
+  return (
+    candidates.find((candidate) => !taken.has(candidate) && !RESERVED_SEGMENTS.has(candidate)) ??
+    candidates[1]
   )
 }

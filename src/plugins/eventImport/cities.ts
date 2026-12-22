@@ -14,13 +14,11 @@ import type { PayloadRequest } from 'payload'
 
 import { APIError } from 'payload'
 
-import { slugify } from '@/fields/slugify'
-import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 
-import { regionsWhere } from './regions'
+import { freeSlug, regionsWhere } from './regions'
 
 /** A region a created city is filed under. */
 type Parent = { id: number; name: string }
@@ -102,29 +100,6 @@ function cityParent({ states, target }: ImportRun, location: GeocodedLocation): 
   if (target.level !== 'country' || location.countryId !== target.mapboxId) return null
   // Under its own state where the Atlas holds one, else under the country.
   return (location.stateId && states.get(location.stateId)) || target
-}
-
-/**
- * The city's own slug, or one qualified by its parent where another region has
- * it — `georgia-united-states` is how the Atlas migration told namesakes apart —
- * or where it is a route word, which a region may not take.
- */
-export async function freeSlug(
-  req: PayloadRequest,
-  name: string,
-  parentName: string,
-): Promise<string> {
-  const base = slugify(name) || 'city'
-  const candidates = [base, `${base}-${slugify(parentName) || 'city'}`]
-  const taken = new Set(
-    (await regionsWhere(req, { slug: { in: candidates } })).map(({ slug }) => slug),
-  )
-  // shortcut: a town whose slug and qualified slug are both taken has its
-  // create refused as "create it first". Ladder it if that ever happens.
-  return (
-    candidates.find((candidate) => !taken.has(candidate) && !RESERVED_SEGMENTS.has(candidate)) ??
-    candidates[1]
-  )
 }
 
 function refusalOf(error: unknown, parentName: string): string {

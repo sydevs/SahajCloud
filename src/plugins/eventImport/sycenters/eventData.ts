@@ -8,15 +8,18 @@
 
 import type { Centre } from './api'
 import type { IndiaState } from './india'
+import type { Temporal } from '@js-temporal/polyfill'
 
-import { Temporal } from '@js-temporal/polyfill'
+import { z } from 'zod'
 
 import { WEEKDAY_OPTIONS } from '@/fields/scheduleFields'
+import { hasContactRoute } from '@/lib/events/contactRoute'
 import { getLanguageOptions } from '@/lib/locales'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
 import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { plainTextToLexical } from '@/lib/richEditor/plainTextToLexical'
-import { localWallTimeToInstant } from '@/lib/schedule/time'
+import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
+import { isHHMM, localWallTimeToInstant } from '@/lib/schedule/time'
 import type { SupportedTimezones } from '@/payload-types'
 
 export const SYNC_SOURCE = 'sycenters'
@@ -39,17 +42,17 @@ const CONTACT_MAX = 100
 
 const LANGUAGE_CODES = new Set(getLanguageOptions().map(({ value }) => value))
 
-export type CentreDataResult =
-  { ok: true; data: Record<string, unknown> } | { ok: false; errors: string[] }
+const EMAIL = z.email()
 
-export interface CentreDataArgs {
+type CentreDataResult = { ok: true; data: Record<string, unknown> } | { ok: false; error: string }
+
+interface CentreDataArgs {
   centre: Centre
   state: IndiaState
   location: GeocodedLocation
   timezone: SupportedTimezones
   /** Today in the class's own zone, which the first meeting is counted from. */
   today: Temporal.PlainDate
-  regionId: number
   /**
    * The schedule already stored, when it still meets on the same day at the
    * same time: kept as it is, so an unchanged class is not moved to a new first date.
@@ -59,9 +62,9 @@ export interface CentreDataArgs {
 
 /** The fields a create and an update both write. The stage and the publish state are the create's. */
 export function centreEventData(args: CentreDataArgs): CentreDataResult {
-  const { centre, location, regionId } = args
+  const { centre, location } = args
   const schedule = args.keepSchedule ? null : weeklySchedule(args)
-  if (schedule && !schedule.ok) return { ok: false, errors: [schedule.error] }
+  if (schedule && !schedule.ok) return schedule
 
   const local = localLanguage(centre, args.state)
   const languages = local ? ['en', local] : ['en']
@@ -78,7 +81,6 @@ export function centreEventData(args: CentreDataArgs): CentreDataResult {
       languages,
       eventType: 'offline',
       inactive: false,
-      region: regionId,
       ...(schedule ? { schedule: schedule.schedule } : {}),
       descriptionTranslations: rows(
         [
@@ -104,7 +106,7 @@ export function centreEventData(args: CentreDataArgs): CentreDataResult {
         latitude: location.latitude,
         longitude: location.longitude,
       },
-      allowContact: Boolean(phone || email),
+      allowContact: hasContactRoute({ contactPhone: phone, contactEmail: email }),
       contactName: clip(centre.contact_1_name, CONTACT_MAX),
       contactPhone: phone,
       contactEmail: email,
@@ -143,17 +145,15 @@ export function meetsAsCentre(
   const time = wallTime(centre.time_hour)
   if (!weekday || !time || !stored.firstDate || !stored.firstDate_tz) return false
   if (stored.weekdays?.length !== 1 || stored.weekdays[0] !== weekday) return false
-  const local = Temporal.Instant.from(stored.firstDate).toZonedDateTimeISO(stored.firstDate_tz)
-  return wallTime(local.hour * 100 + local.minute) === time
+  return getLocalTimeHHMM(stored.firstDate, stored.firstDate_tz) === time
 }
 
 /** `1830` as `18:30`, or null for anything that is no time of day. */
 function wallTime(hhmm: null | number | undefined): null | string {
-  if (hhmm == null || hhmm < 0) return null
-  const hours = Math.floor(hhmm / 100)
-  const minutes = hhmm % 100
-  if (hours > 23 || minutes > 59) return null
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+  if (hhmm == null) return null
+  const pad = (part: number) => String(part).padStart(2, '0')
+  const time = `${pad(Math.floor(hhmm / 100))}:${pad(hhmm % 100)}`
+  return isHHMM(time) ? time : null
 }
 
 /** The centre's own local language, else its state's, and never English twice. */
@@ -198,19 +198,15 @@ function clip(text: null | string | undefined, max: number): null | string {
 
 function validEmail(text: null | string | undefined): null | string {
   const trimmed = text?.trim()
-  return trimmed && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? trimmed : null
+  return trimmed && EMAIL.safeParse(trimmed).success ? trimmed : null
 }
 
 /** A web address, given a scheme where SYCenters wrote none; null for anything else. */
 export function httpUrl(text: null | string | undefined): null | string {
   const trimmed = text?.trim()
   if (!trimmed) return null
-  try {
-    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null
-  } catch {
-    return null
-  }
+  const url = URL.parse(/^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`)
+  return url && (url.protocol === 'http:' || url.protocol === 'https:') ? url.toString() : null
 }
 
 const ENTITIES: Record<string, string> = {

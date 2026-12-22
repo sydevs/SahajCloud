@@ -917,7 +917,6 @@ export const Events: CollectionConfig = {
               name: 'syncSource',
               type: 'select',
               options: [...EVENT_SYNC_SOURCE_OPTIONS],
-              index: true,
               access: { update: () => false },
               admin: {
                 readOnly: true,

@@ -118,7 +118,7 @@ export async function locateRow(
   }
 }
 
-export type Point = { latitude: number; longitude: number }
+type Point = { latitude: number; longitude: number }
 
 /**
  * Great-circle distance by the haversine formula. shortcut: hand-rolled for this

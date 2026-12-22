@@ -1,5 +1,5 @@
 /**
- * Server-side Mapbox forward-geocoder for the bulk event import.
+ * Server-side Mapbox geocoder for the bulk event import and the SYCenters sync.
  *
  * One row's postal address, or an online class's town alone, resolves to a
  * point plus the town around it — the town is what picks the city region a
@@ -65,7 +65,7 @@ type LookupFailure =
   | { status: 'unconfigured'; httpStatus: number | null }
 
 /**
- * What one `/forward` lookup came to, after its retries: the first feature, or
+ * What one lookup came to, after its retries: the first feature, or
  * a failure every caller passes straight on. `missed` is not among them — it
  * is the caller reading an answer, never the request.
  */
@@ -138,7 +138,7 @@ function accessToken(): string | null {
 /**
  * What every lookup in this file sends.
  *
- * ⚠ **`permanent` belongs here and nowhere else.** Every `/forward` URL is
+ * ⚠ **`permanent` belongs here and nowhere else.** Every lookup URL is
  * assembled past this one, so no lookup can reach Mapbox without the flag —
  * and every answer here is stored (#893).
  */
@@ -261,18 +261,18 @@ function lookupUrl(args: GeocodeLocationArgs, token: string): string {
 /** One geocode lookup's answer: the place it found, or why it found none. */
 export type GeocodeOutcome = { status: 'found'; location: GeocodedLocation } | LookupFailure
 
-/** Forward-geocode one query to a point and its context. */
+/** Geocode one query to a point and its context, or a point to the town around it. */
 export async function geocodeLocation(args: GeocodeLocationArgs): Promise<GeocodeOutcome> {
   const token = accessToken()
   if (!token) return { status: 'unconfigured', httpStatus: null }
-  // An address lookup needs a street or a town; a postcode alone is the postcode lookup's.
-  const asked =
-    args.kind === 'point'
-      ? ['point']
-      : args.kind === 'postcode'
+  if (args.kind !== 'point') {
+    // An address lookup needs a street or a town; a postcode alone is the postcode lookup's.
+    const asked =
+      args.kind === 'postcode'
         ? [args.postcode]
         : [args.city, args.kind === 'address' ? args.address : null]
-  if (!asked.some((value) => value?.trim())) return { status: 'missed' }
+    if (!asked.some((value) => value?.trim())) return { status: 'missed' }
+  }
 
   const answer = await fetchForwardFeature(lookupUrl(args, token))
   if (answer.status !== 'answered') return answer

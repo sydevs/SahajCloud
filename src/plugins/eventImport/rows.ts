@@ -18,13 +18,7 @@ import type { PayloadRequest } from 'payload'
 
 import { Temporal } from '@js-temporal/polyfill'
 import pMap from 'p-map'
-import {
-  APIError,
-  commitTransaction,
-  initTransaction,
-  killTransaction,
-  ValidationError,
-} from 'payload'
+import { APIError, ValidationError } from 'payload'
 
 import { findDuplicateClass } from '@/collections/Events/hooks/refuseDuplicateClass'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
@@ -39,6 +33,7 @@ import { locateRow, memoiseGeocode } from './locate'
 import { ensureManagers, managerKeyOf, managerRoster } from './managers'
 import { importWriteContext, skipRow } from './run'
 import { timezoneAt } from './timezone'
+import { inTransaction } from './transaction'
 import { fieldErrors, reasonsOf } from './validate'
 
 type Located = { row: ImportRow; location: GeocodedLocation; timezone: string }
@@ -85,34 +80,6 @@ export async function importRows(
     } else {
       run.createdRegions.find((created) => created.regionId === regionId)?.rows.push(row.row)
     }
-  }
-}
-
-/**
- * ⚠ **One transaction per row**, so a row a later step refuses leaves no empty
- * city and no unused manager account behind. Rows commit in order, so a later row
- * is filed under a city an earlier one created, and the duplicate check catches a
- * twin inside the file as well as one already listed.
- */
-export async function inTransaction<T extends object>(
-  req: PayloadRequest,
-  work: (rowReq: PayloadRequest) => Promise<Skip | T>,
-): Promise<Skip | T> {
-  // A copy, so the transaction, the locale the row's writes set and the
-  // per-request memos stay the row's.
-  const rowReq = { ...req, context: {}, transactionID: undefined } as PayloadRequest
-  await initTransaction(rowReq)
-  try {
-    const outcome = await work(rowReq)
-    if ('reasons' in outcome) await killTransaction(rowReq)
-    else await commitTransaction(rowReq)
-    return outcome
-  } catch (error) {
-    await killTransaction(rowReq)
-    // ⚠ Only a miss or a refusal is about a row. Anything else fails the whole
-    // import, keeping what earlier rows created so it can still be published or
-    // cleaned up.
-    throw error
   }
 }
 

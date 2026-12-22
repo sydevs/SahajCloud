@@ -160,7 +160,7 @@ describe('SYCenters sync', () => {
   const NASHIK = { city: 'Nashik', district: 'Nashik', lat: 20.01, lng: 73.79 }
   const KERALA = centre(2, { state: 'Kerala', city: 'Kochi', district: 'Ernakulam' })
   const STALE = centre(3, { updated_at: '2025-06-01T00:00:00.000000Z' })
-  const MIRRORED = centre(4, { sync_platform: 'sahaj-atlas', sync_id: '99' })
+  const MIRRORED = centre(4, { sync_platform: 'sahaj-atlas' })
   const UNPINNED = centre(5, { lat: 0, lng: 0 })
   const ABROAD = centre(6, { country: 'Nepal' })
 

@@ -24,17 +24,17 @@ import type { PayloadRequest } from 'payload'
 import { Temporal } from '@js-temporal/polyfill'
 import { APIError, ValidationError } from 'payload'
 
+import { findDuplicateClass } from '@/collections/Events/hooks/refuseDuplicateClass'
+import { newEventDefaults } from '@/collections/UserSubmissions/lifecycle/mergeProposal'
+import { addDays } from '@/lib/eventVerification/periods'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
-import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
-import type { Event, EventSystemMeta, Region, SupportedTimezones } from '@/payload-types'
+import type { Event, Region, SupportedTimezones } from '@/payload-types'
 
-import { freeSlug } from '../cities'
-import { MAX_FILE_POINT_KM } from '../constants'
 import { distanceKm, memoiseGeocode, type Geocode } from '../locate'
-import { regionsWhere } from '../regions'
-import { inTransaction } from '../rows'
-import { importWriteContext } from '../run'
+import { freeSlug, regionsWhere } from '../regions'
+import { importWriteContext, type Skip } from '../run'
 import { timezoneAt } from '../timezone'
+import { inTransaction } from '../transaction'
 import { fieldErrors, reasonsOf } from '../validate'
 import { centreEventData, meetsAsCentre, SYNC_SOURCE } from './eventData'
 import { INDIA_STATES } from './india'
@@ -42,15 +42,14 @@ import { INDIA_STATES } from './india'
 /** How recently a centre must have changed on SYCenters to be listed. */
 const FRESH_DAYS = 365
 
-/** One centre, as the report names it. */
-export interface ReportedCentre {
+type ReportedCentre = {
   id: number
   name: string
   eventId?: number
   reason?: string
 }
 
-export interface SyncReport {
+export type SyncReport = {
   dryRun: boolean
   /** India's centres in `/cache`, and those fresh enough and not mirrored. */
   india: number
@@ -69,14 +68,7 @@ export interface SyncReport {
   createdRegions: { name: string; level: 'city' | 'region'; parent: string }[]
 }
 
-interface Synced {
-  id: number
-  syncId: string
-  manager: unknown
-  deletedAt?: null | string
-  schedule?: Event['schedule']
-  systemMeta?: EventSystemMeta | null
-}
+type Synced = Pick<Event, 'id' | 'manager' | 'deletedAt' | 'schedule' | 'systemMeta'>
 
 interface StateRegion {
   id: number
@@ -86,23 +78,22 @@ interface StateRegion {
   managed: boolean
 }
 
-/** What one run knows, across its centres. */
 interface Run {
   req: PayloadRequest
   api: SyCentersApi
-  dryRun: boolean
   geocode: Geocode
   india: { id: number; name: string }
   states: StateRegion[]
   /** City regions by the Mapbox place id each holds, the run's own creates included. */
   cities: Map<string, number>
   report: SyncReport
-  /** Stand-in ids for what a dry run would have created. */
-  nextDryId: number
 }
 
-type Skip = { reasons: string[] }
-type Written = { eventId: number; regions: { city?: [string, number]; state?: StateRegion } }
+/** The regions a centre's write created, for the next centre to file under. */
+interface Created {
+  state?: StateRegion
+  city?: { placeId: string; id: number; name: string; parent: string }
+}
 
 export async function syncSyCenters(args: {
   req: PayloadRequest
@@ -113,7 +104,7 @@ export async function syncSyCenters(args: {
 }): Promise<SyncReport> {
   const { req, api, dryRun } = args
   const now = args.now ?? new Date()
-  const cutoff = new Date(now.getTime() - FRESH_DAYS * 24 * 60 * 60 * 1000)
+  const cutoff = addDays(now, -FRESH_DAYS)
 
   const india = await loadIndia(req)
   const centres = (await api.cache()).filter(({ country }) => country === 'India')
@@ -121,7 +112,6 @@ export async function syncSyCenters(args: {
   const run: Run = {
     req,
     api,
-    dryRun,
     geocode: args.geocode ?? memoiseGeocode(req),
     india,
     states: await loadStates(req, india.id),
@@ -140,7 +130,6 @@ export async function syncSyCenters(args: {
       managedState: 0,
       createdRegions: [],
     },
-    nextDryId: -1,
   }
 
   /** Centres still listed: what the trash pass leaves alone. */
@@ -153,8 +142,8 @@ export async function syncSyCenters(args: {
     if (outcome !== 'vanished') kept.add(String(cached.id))
   }
 
-  for (const event of synced.values()) {
-    if (kept.has(event.syncId) || event.deletedAt || event.manager) continue
+  for (const [syncId, event] of synced) {
+    if (kept.has(syncId) || event.deletedAt || event.manager) continue
     if (!dryRun) {
       await req.payload.update({
         collection: 'events',
@@ -163,11 +152,12 @@ export async function syncSyCenters(args: {
         overrideAccess: true,
         context: importWriteContext(),
         depth: 0,
+        select: { syncId: true },
       })
     }
     run.report.trashed.push({
-      id: Number(event.syncId),
-      name: names.get(event.syncId) ?? '',
+      id: Number(syncId),
+      name: names.get(syncId) ?? '',
       eventId: event.id,
     })
   }
@@ -187,8 +177,8 @@ async function syncCentre(
 ): Promise<'kept' | 'vanished'> {
   const { report } = run
   const entry: ReportedCentre = { id: cached.id, name: cached.name ?? '', eventId: existing?.id }
-  const fail = (reason: string) => {
-    report.failed.push({ ...entry, reason })
+  const fail = (...reasons: string[]) => {
+    report.failed.push({ ...entry, reason: reasons.join('; ') })
     return 'kept' as const
   }
 
@@ -215,23 +205,21 @@ async function syncCentre(
   if (!centre) return 'vanished'
 
   const placed = await place(run, centre, state)
-  if ('reasons' in placed) return fail(placed.reasons.join('; '))
+  if ('reasons' in placed) return fail(...placed.reasons)
   if (!existing && placed.state?.managed) {
     report.managedState++
     return 'kept'
   }
 
-  const keepSchedule = Boolean(existing?.schedule && meetsAsCentre(existing.schedule, centre))
   const built = centreEventData({
     centre,
     state,
     location: placed.location,
     timezone: placed.timezone,
     today: Temporal.Now.plainDateISO(placed.timezone),
-    regionId: placed.cityId ?? 0,
-    keepSchedule,
+    keepSchedule: Boolean(existing?.schedule && meetsAsCentre(existing.schedule, centre)),
   })
-  if (!built.ok) return fail(built.errors.join('; '))
+  if (!built.ok) return fail(built.error)
   const data = {
     ...built.data,
     systemMeta: {
@@ -240,75 +228,93 @@ async function syncCentre(
     },
   }
 
-  if (run.dryRun) {
-    // A city this dry run would create has no id to validate against, so the
-    // region is the one field left to the real run.
-    const standIn = (placed.cityId ?? 0) <= 0
-    const errors = existing
-      ? []
-      : (await fieldErrors(run.req, createData(data), importWriteContext())).filter(
-          (error) => !(standIn && error.startsWith('region:')),
-        )
-    if (errors.length) return fail(errors.join('; '))
-    const regions = await ensureRegions(run, run.req, placed)
-    if ('reasons' in regions) return fail(regions.reasons.join('; '))
-    remember(run, regions.created)
-    ;(existing ? report.updated : report.created).push(entry)
-    return 'kept'
-  }
-
-  const written = await inTransaction<Written>(run.req, async (rowReq) => {
-    const regions = await ensureRegions(run, rowReq, placed)
-    if ('reasons' in regions) return regions
-    const regionData = { ...data, region: regions.cityId }
-    try {
-      const doc = existing
-        ? await rowReq.payload.update({
+  const written = await inTransaction<{ created: Created; eventId?: number }>(
+    run.req,
+    async (rowReq) => {
+      try {
+        const regions = await ensureRegions(run, rowReq, placed)
+        if ('reasons' in regions) return regions
+        const write = { ...data, region: regions.cityId }
+        if (report.dryRun) {
+          const reasons = existing ? [] : await refusals(rowReq, createData(write), regions.cityId)
+          return reasons.length ? { reasons } : { created: regions.created, eventId: existing?.id }
+        }
+        // A fresh context: memos read before this centre's city existed would miss it.
+        const writeReq = { ...rowReq, context: {} }
+        if (existing) {
+          await rowReq.payload.update({
             collection: 'events',
             id: existing.id,
-            data: { ...regionData, ...(existing.deletedAt ? { deletedAt: null } : {}) } as never,
+            data: { ...write, ...(existing.deletedAt ? { deletedAt: null } : {}) } as never,
             trash: true,
             overrideAccess: true,
             locale: 'en',
             depth: 0,
+            select: { syncId: true },
             context: importWriteContext(),
-            req: rowReq,
+            req: writeReq,
           })
-        : await rowReq.payload.create({
-            collection: 'events',
-            data: createData(regionData) as never,
-            draft: false,
-            overrideAccess: true,
-            locale: 'en',
-            depth: 0,
-            context: importWriteContext(),
-            // A fresh context: memos read before this centre's city existed would miss it.
-            req: { ...rowReq, context: {} },
-          })
-      return { eventId: doc.id, regions: regions.created }
-    } catch (error) {
-      return { reasons: refusalOf(error) }
-    }
-  })
-  if ('reasons' in written) return fail(written.reasons.join('; '))
+          return { created: regions.created, eventId: existing.id }
+        }
+        const doc = await rowReq.payload.create({
+          collection: 'events',
+          data: createData(write) as never,
+          draft: false,
+          overrideAccess: true,
+          locale: 'en',
+          depth: 0,
+          select: { syncId: true },
+          context: importWriteContext(),
+          req: writeReq,
+        })
+        return { created: regions.created, eventId: doc.id }
+      } catch (error) {
+        return { reasons: refusalOf(error) }
+      }
+    },
+  )
+  if ('reasons' in written) return fail(...written.reasons)
 
-  remember(run, written.regions)
+  remember(run, written.created)
   ;(existing ? report.updated : report.created).push({ ...entry, eventId: written.eventId })
   return 'kept'
 }
 
-/** Regions a centre created, so the next centre in that town or state files under them. */
-function remember(run: Run, { city, state }: Written['regions']): void {
-  if (state) run.states.push(state)
-  if (city) run.cities.set(city[0], city[1])
+/** The regions a centre created, for the next centre in that town or state, and for the report. */
+function remember(run: Run, { state, city }: Created): void {
+  if (state) {
+    run.states.push(state)
+    run.report.createdRegions.push({ name: state.name, level: 'region', parent: run.india.name })
+  }
+  if (city) {
+    run.cities.set(city.placeId, city.id)
+    run.report.createdRegions.push({ name: city.name, level: 'city', parent: city.parent })
+  }
 }
 
-/** A create's fields beyond the update's: a published class nobody has taken on yet. */
+/** A create's fields beyond the update's: the contract every new listing shares, unadopted. */
 function createData(data: Record<string, unknown>): Record<string, unknown> {
-  return { ...data, verificationStage: 'unverified', manager: null, _status: 'published' }
+  return { ...newEventDefaults(data, null), ...data }
 }
 
-/** Where a centre's class goes: its pin, its zone, and its city and state regions, found or to create. */
+/**
+ * What the real create would refuse, for a dry run that makes none. A city the
+ * run has yet to create has no id to check, so its region is left to the real run.
+ */
+async function refusals(
+  req: PayloadRequest,
+  data: Record<string, unknown>,
+  cityId: number,
+): Promise<string[]> {
+  const reasons = await fieldErrors(req, data, importWriteContext(), {
+    skipPaths: cityId > 0 ? [] : ['region'],
+  })
+  if (reasons.length) return reasons
+  const twin = await findDuplicateClass(req, data as Partial<Event>)
+  return twin ? [`repeats the class "${twin.label}" already listed`] : []
+}
+
+/** A centre's pin, its zone, and its city and state regions, found or to create. */
 interface Placement {
   location: GeocodedLocation
   timezone: SupportedTimezones
@@ -338,7 +344,7 @@ async function place(run: Run, centre: Centre, state: IndiaState): Promise<Place
  * pin: a city close by, a district — named for its main town — further out.
  */
 const CITY_KM = 30
-const DISTRICT_KM = MAX_FILE_POINT_KM
+const DISTRICT_KM = 100
 
 /**
  * The town a centre is filed under, at the centre's own pin: its city or
@@ -353,18 +359,13 @@ async function townNear(
 ): Promise<GeocodedLocation | Skip> {
   const pin = { latitude: Number(centre.lat), longitude: Number(centre.lng) }
   // A district comes as SYCenters' own key (`West_Delhi`), and now and then a city too.
-  const named = (value: null | string | undefined) => value?.replaceAll('_', ' ').trim()
-  const tries = [
-    [named(centre.city), CITY_KM],
-    [named(centre.district), DISTRICT_KM],
-  ] as const
+  const named = (value: null | string | undefined) => value?.replaceAll('_', ' ').trim() ?? ''
   const scope = { region: state.name, countryCode: 'IN' }
   const asks = [
-    ...tries.flatMap(([name, maxKm]) =>
-      name ? [{ args: { kind: 'place', city: name, ...scope } as const, maxKm }] : [],
-    ),
-    { args: { kind: 'point', ...pin, ...scope } as const, maxKm: DISTRICT_KM },
-  ]
+    { args: { kind: 'place', city: named(centre.city), ...scope }, maxKm: CITY_KM },
+    { args: { kind: 'place', city: named(centre.district), ...scope }, maxKm: DISTRICT_KM },
+    { args: { kind: 'point', ...pin, countryCode: 'IN' }, maxKm: DISTRICT_KM },
+  ] as const
   for (const { args, maxKm } of asks) {
     const outcome = await run.geocode(args)
     // An outage fails the run, so it never reads as centres that cannot be placed.
@@ -372,7 +373,7 @@ async function townNear(
       throw new Error(`Mapbox could not be asked where centre ${centre.id} is (${outcome.status})`)
     }
     if (outcome.status === 'found' && distanceKm(pin, outcome.location) <= maxKm) {
-      return { ...outcome.location, ...pin, mapboxId: makeManualMapboxId() }
+      return { ...outcome.location, ...pin }
     }
   }
   return { reasons: ["Mapbox knows no town at the centre's pin — check its pin on SYCenters"] }
@@ -383,20 +384,18 @@ async function ensureRegions(
   run: Run,
   req: PayloadRequest,
   placed: Placement,
-): Promise<{ cityId: number; created: Written['regions'] } | Skip> {
+): Promise<{ cityId: number; created: Created } | Skip> {
   if (placed.cityId !== null) return { cityId: placed.cityId, created: {} }
-  const { location } = placed
-  const { placeId, placeName, stateId } = location
+  const { placeId, placeName, stateId, state: mapboxState } = placed.location
   if (!placeId || !placeName) return { reasons: ['Mapbox named no town for this centre'] }
 
+  const created: Created = {}
   let state = placed.state
-  let createdState: StateRegion | undefined
   if (!state) {
-    if (!stateId || !location.state?.name) {
+    if (!stateId || !mapboxState?.name)
       return { reasons: [`Mapbox named no state for ${placeName}`] }
-    }
-    const name = location.state.name
-    const isoCode = currentIsoCode(location.state.isoCode)
+    const { name } = mapboxState
+    const isoCode = currentIsoCode(mapboxState.isoCode)
     const id = await createRegion(run, req, {
       level: 'region',
       parent: run.india,
@@ -404,8 +403,7 @@ async function ensureRegions(
       name,
       isoCode,
     })
-    state = { id, name, isoCode, mapboxId: stateId, managed: false }
-    createdState = state
+    state = created.state = { id, name, isoCode, mapboxId: stateId, managed: false }
   }
   const cityId = await createRegion(run, req, {
     level: 'city',
@@ -413,7 +411,8 @@ async function ensureRegions(
     mapboxId: placeId,
     name: placeName,
   })
-  return { cityId, created: { city: [placeId, cityId], state: createdState } }
+  created.city = { placeId, id: cityId, name: placeName, parent: state.name }
+  return { cityId, created }
 }
 
 /**
@@ -437,8 +436,8 @@ async function createRegion(
     isoCode?: null | string
   },
 ): Promise<number> {
-  run.report.createdRegions.push({ name: args.name, level: args.level, parent: args.parent.name })
-  if (run.dryRun) return run.nextDryId--
+  // A dry run's stand-in, which no stored region has.
+  if (run.report.dryRun) return -1
   const region = await req.payload.create({
     collection: 'regions',
     data: {
@@ -519,27 +518,18 @@ async function loadSynced(req: PayloadRequest): Promise<Map<string, Synced>> {
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { syncId: true, manager: true, deletedAt: true, schedule: true, systemMeta: true },
+    // The schedule's stored fields only: its virtual ones compute every date the class meets.
+    select: {
+      syncId: true,
+      manager: true,
+      deletedAt: true,
+      systemMeta: true,
+      schedule: { firstDate: true, firstDate_tz: true, weekdays: true },
+    },
     req,
   })
   return new Map(
-    (docs as Event[]).flatMap((doc) =>
-      doc.syncId
-        ? [
-            [
-              doc.syncId,
-              {
-                id: doc.id,
-                syncId: doc.syncId,
-                manager: doc.manager ?? null,
-                deletedAt: doc.deletedAt,
-                schedule: doc.schedule,
-                systemMeta: doc.systemMeta,
-              },
-            ] as const,
-          ]
-        : [],
-    ),
+    (docs as Event[]).flatMap((doc) => (doc.syncId ? [[doc.syncId, doc] as const] : [])),
   )
 }
 

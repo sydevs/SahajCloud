@@ -29,7 +29,6 @@ const nullableText = z.string().nullish()
 const cacheCentre = z.object({
   id: z.number().int(),
   name: nullableText,
-  name_regional: nullableText,
   country: nullableText,
   state: nullableText,
   district: nullableText,
@@ -39,19 +38,11 @@ const cacheCentre = z.object({
   lng: z.number().nullish(),
   updated_at: nullableText,
   sync_platform: nullableText,
-  sync_id: z.union([z.string(), z.number()]).nullish(),
 })
 
 const translation = z.object({
   locale: z.string(),
-  fields: z
-    .object({
-      name: nullableText,
-      city: nullableText,
-      address: nullableText,
-      description: nullableText,
-    })
-    .nullish(),
+  fields: z.object({ name: nullableText, description: nullableText }).nullish(),
 })
 
 const centre = cacheCentre.extend({
@@ -78,7 +69,7 @@ export interface SyCentersApi {
   centre(id: number): Promise<Centre | null>
 }
 
-/** Thrown for anything asking again cannot change: bad credentials, a body of the wrong shape. */
+/** Thrown for credentials SYCenters refuses, which asking again cannot change. */
 class Refused extends Error {}
 
 /** The live API, or null when this deployment holds no credentials. */

@@ -19,12 +19,11 @@ import { headerDisplayName } from '@/lib/utilities/emailSafeText'
 import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
 
 import { syCentersApi } from './api'
+import { SYNC_SOURCE } from './eventData'
 import { syncSyCenters } from './sync'
 
-export const SYCENTERS_TASK = 'syncSyCenters'
-
 export const syncSyCentersTask: TaskConfig<'syncSyCenters'> = {
-  slug: SYCENTERS_TASK,
+  slug: 'syncSyCenters',
   label: 'Sync SYCenters classes',
   // Each centre is its own write, and a rerun skips what is already in step.
   retries: 1,
@@ -47,7 +46,7 @@ export const syncSyCentersTask: TaskConfig<'syncSyCenters'> = {
       },
       'SYCenters sync finished',
     )
-    return { output: { report: report as unknown as Record<string, unknown> } }
+    return { output: { report } }
   },
 }
 
@@ -78,7 +77,7 @@ async function sendReport(req: PayloadRequest, report: SyncReport): Promise<void
           newCities: report.createdRegions.filter(({ level }) => level === 'city').length,
           failed: report.failed,
           noLocation: report.noLocation,
-          classesUrl: adminUrl('/collections/events?where[syncSource][equals]=sycenters'),
+          classesUrl: adminUrl(`/collections/events?where[syncSource][equals]=${SYNC_SOURCE}`),
         }),
       )),
     })

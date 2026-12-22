@@ -60,10 +60,9 @@ function build(overrides: Partial<Centre> = {}, keepSchedule = false) {
     location,
     timezone: 'Asia/Kolkata',
     today,
-    regionId: 7,
     keepSchedule,
   })
-  if (!result.ok) throw new Error(result.errors.join('; '))
+  if (!result.ok) throw new Error(result.error)
   return result.data as Record<string, any>
 }
 
@@ -92,7 +91,6 @@ describe('centreEventData', () => {
         location,
         timezone: 'Asia/Kolkata',
         today,
-        regionId: 7,
       })
       expect(result.ok).toBe(false)
     }
@@ -124,7 +122,6 @@ describe('centreEventData', () => {
       location,
       timezone: 'Asia/Kolkata',
       today,
-      regionId: 7,
     })
     expect(result.ok && result.data.languages).toEqual(['en'])
   })
@@ -134,7 +131,6 @@ describe('centreEventData', () => {
     expect(data).toMatchObject({
       syncSource: 'sycenters',
       syncId: '485',
-      region: 7,
       allowContact: true,
       contactPhone: '9511688330',
       contactEmail: null,

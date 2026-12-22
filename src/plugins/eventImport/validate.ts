@@ -45,6 +45,8 @@ export async function fieldErrors(
   data: JsonObject,
   /** The context the create will carry — the stage guard is one of these hooks. */
   context: RequestContext,
+  /** Fields left to the real write, such as a region the run has yet to create. */
+  { skipPaths = [] }: { skipPaths?: readonly string[] } = {},
 ): Promise<string[]> {
   const collection = req.payload.collections.events.config
   // Payload's field pass checks the stored shape, so a plain title lands as
@@ -87,7 +89,7 @@ export async function fieldErrors(
     siblingDocWithLocales: {},
     skipValidation: false,
   })
-  return reasonsOf(errors)
+  return reasonsOf(errors.filter(({ path }) => !skipPaths.includes(path)))
 }
 
 /** Payload's field errors, each under the CSV column that held the value. */

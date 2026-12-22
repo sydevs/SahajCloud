@@ -13370,21 +13370,6 @@
           "method": "btree",
           "with": {}
         },
-        "events_sync_source_idx": {
-          "name": "events_sync_source_idx",
-          "columns": [
-            {
-              "expression": "sync_source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "events_legacy_id_idx": {
           "name": "events_legacy_id_idx",
           "columns": [
@@ -15172,21 +15157,6 @@
           "columns": [
             {
               "expression": "version_quality_open_count",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "_events_v_version_version_sync_source_idx": {
-          "name": "_events_v_version_version_sync_source_idx",
-          "columns": [
-            {
-              "expression": "version_sync_source",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -31387,6 +31357,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "ad5723b0-4f6c-4be2-9ebe-413b5cd669e0",
+  "id": "3cc3018d-773e-4027-8bbc-a12ee25d7e09",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
