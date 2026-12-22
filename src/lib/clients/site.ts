@@ -121,6 +121,16 @@ export const EMBED_HEIGHTS = ['640px', '80vh', '100vh'] as const
 export type EmbedHeight = (typeof EMBED_HEIGHTS)[number]
 
 /**
+ * The height a framed atlas drops the map at, sending `map=false`.
+ *
+ * ⚠ sydevs/SahajAtlasWeb `docs/embedding.md` ("Embedding in an iframe") asks for `map=false` in a
+ * frame unless the frame is large, and the two viewport heights are the large ones. A framed map
+ * opens in a new tab rather than over the page, so in a short box the list is what a visitor can
+ * use — and `map=false` leaves no map to open at all.
+ */
+export const LIST_ONLY_EMBED_HEIGHT: EmbedHeight = '640px'
+
+/**
  * The colour scheme a framed atlas is pinned to: the widget's own `theme` values. `auto` matches
  * the colour behind a script embed, which a frame cannot see, so in a frame it follows the
  * visitor's device.

@@ -11,7 +11,7 @@
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
  */
 import { ATLAS_FRAME_ALLOW } from '@/lib/atlas/publicUrl'
-import { DEFAULT_EMBED, type EmbedOptions } from '@/lib/clients/site'
+import { DEFAULT_EMBED, type EmbedOptions, LIST_ONLY_EMBED_HEIGHT } from '@/lib/clients/site'
 import { matchLocale } from '@/lib/locales'
 
 /** What the generated snippets expect the router page's text element to be named. */
@@ -292,9 +292,10 @@ export function iframeSnippet(values: InstallValues): string {
   const locale = matched ? `&locale=${matched}` : ''
   const { height, theme } = { ...DEFAULT_EMBED, ...values.embed }
   const themed = theme === 'auto' ? '' : `&theme=${theme}`
+  const listOnly = height === LIST_ONLY_EMBED_HEIGHT ? '&map=false' : ''
   // shortcut: the title is English on every site; translate it once the CMS holds a string for it.
   return `<iframe
-  src="${widgetOrigin(values)}/?key=${encodeURIComponent(values.apiKey)}${locale}${themed}"
+  src="${widgetOrigin(values)}/?key=${encodeURIComponent(values.apiKey)}${listOnly}${locale}${themed}"
   title="Find a meditation class near you"
   width="100%"
   loading="lazy"

@@ -19,7 +19,10 @@ type ChoiceLabels<T extends string> = Record<T, { label: string; description: st
 
 /** What each map height does, in the volunteer's terms. */
 const EMBED_HEIGHT_LABELS: ChoiceLabels<EmbedHeight> = {
-  '640px': { label: '640 pixels', description: 'The same height on every screen.' },
+  '640px': {
+    label: '640 pixels',
+    description: 'The same height on every screen, and the classes as a list with no map.',
+  },
   '80vh': { label: '80% of screen', description: 'Leaves room for your header.' },
   '100vh': { label: 'Whole window', description: 'As tall as the browser window.' },
 }

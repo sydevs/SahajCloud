@@ -197,6 +197,12 @@ describe('iframeSnippet', () => {
     expect(style(iframeSnippet(VALUES))).toContain('height:80vh')
   })
 
+  it('drops the map at the fixed height, which the embed guide asks for in a frame', () => {
+    expect(iframeSnippet({ ...VALUES, embed: { height: '640px' } })).toContain('&map=false')
+    expect(iframeSnippet({ ...VALUES, embed: { height: '80vh' } })).not.toContain('map=')
+    expect(iframeSnippet({ ...VALUES, embed: { height: '100vh' } })).not.toContain('map=')
+  })
+
   it('pins a colour scheme only when one is chosen', () => {
     expect(iframeSnippet({ ...VALUES, embed: { theme: 'dark' } })).toContain('&theme=dark')
     expect(iframeSnippet({ ...VALUES, embed: { theme: 'auto' } })).not.toContain('theme=')
