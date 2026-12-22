@@ -39,7 +39,7 @@ const GEOCODE_URL = 'https://api.mapbox.com/search/geocode/v6/forward'
 
 /**
  * ⚠ **Three attempts of 8 s bound one request at about 25 s**, and a town lookup
- * asks up to five in turn. The bulk import geocodes four rows at a time inside
+ * asks up to six in turn. The bulk import geocodes four rows at a time inside
  * one job, so a slow lookup holds that job's worker for as long as it takes.
  */
 const MAX_ATTEMPTS = 3
@@ -309,8 +309,9 @@ async function lookupTown(
     freeTextUrl(LOOKUP_TYPES.place, scope.countryCode, [scope.city, scope.region], token),
   ])
   let extent: Promise<ForwardAnswer> | undefined
+  const languages = { refused: false }
   for (const url of asks) {
-    const answer = await askTown(url)
+    const answer = await askTown(url, languages)
     if (answer.status !== 'answered') return answer
     if (!namesTown(answer.feature, args.city)) continue
     const found = locationOf(answer.feature)
@@ -329,13 +330,19 @@ async function lookupTown(
 /**
  * One town lookup in every locale's language, so an answer carries the town's
  * exonyms (`Antwerpen` is Antwerp's `nl` name). A language Mapbox does not know
- * refuses the whole list, so a refusal is asked again in English.
+ * refuses the whole list, so a refusal is asked again in English and remembered
+ * for `languages`, one lookup's asks — else all four pay it, at nine requests.
  */
-async function askTown(url: string): Promise<ForwardAnswer> {
+async function askTown(url: string, languages: { refused: boolean }): Promise<ForwardAnswer> {
+  if (languages.refused) return fetchForwardFeature(url)
   const multilingual = new URL(url)
   multilingual.searchParams.set('language', TOWN_LANGUAGES)
   const answer = await fetchForwardFeature(multilingual.toString())
-  return answer.status === 'refused' ? fetchForwardFeature(url) : answer
+  if (answer.status !== 'refused') return answer
+  const english = await fetchForwardFeature(url)
+  // The retry asks the same query, so an answer to it convicts the list alone.
+  if (english.status === 'answered') languages.refused = true
+  return english
 }
 
 /** A free-text lookup, `q=Vikaspuri, Delhi`, which reaches a suburb the structured one misses. */

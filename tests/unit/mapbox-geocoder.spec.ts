@@ -482,6 +482,19 @@ describe('geocodeLocation', () => {
       ])
     })
 
+    it('pays that refusal once, not on each of a lookup’s asks', async () => {
+      const asked: (null | string)[] = []
+      stubFetch((raw) => {
+        const language = new URL(raw).searchParams.get('language')
+        asked.push(language)
+        return language === 'en'
+          ? { body: { features: [] } }
+          : { status: 422, body: { message: 'language is not supported' } }
+      })
+      expect(await geocodeLocation(taguatinga)).toEqual({ status: 'missed' })
+      expect(asked).toEqual([expect.stringContaining(','), 'en', 'en', 'en', 'en'])
+    })
+
     it('matches a town by its name without accents, case or punctuation', async () => {
       const fetchSpy = stubFetch(() => ({ body: town('Saint-Étienne', 'place', {}) }))
       expect(
