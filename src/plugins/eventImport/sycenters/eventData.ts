@@ -13,6 +13,7 @@ import type { Temporal } from '@js-temporal/polyfill'
 import { z } from 'zod'
 
 import { WEEKDAY_OPTIONS } from '@/fields/scheduleFields'
+import { decodeEntities } from '@/lib/embedVerification/readinessMarker'
 import { hasContactRoute } from '@/lib/events/contactRoute'
 import { getLanguageOptions } from '@/lib/locales'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
@@ -209,15 +210,6 @@ export function httpUrl(text: null | string | undefined): null | string {
   return url && (url.protocol === 'http:' || url.protocol === 'https:') ? url.toString() : null
 }
 
-const ENTITIES: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-}
-
 /**
  * SYCenters' description HTML as paragraphs of plain text.
  *
@@ -226,16 +218,16 @@ const ENTITIES: Record<string, string> = {
  * a DOM, and jsdom is a dev dependency) if a description ever needs them.
  */
 export function htmlToText(html: string): string {
-  return html
+  const text = html
     .replace(/<\s*br\s*\/?>/gi, '\n')
     .replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n')
     .replace(/<\s*li[^>]*>/gi, '• ')
     .replace(/<[^>]*>/g, '')
-    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
-      if (code[0] !== '#') return ENTITIES[code.toLowerCase()] ?? entity
-      const point =
-        code[1]?.toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1))
-      return Number.isFinite(point) ? String.fromCodePoint(point) : entity
-    })
-    .replace(/ /g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+  return (
+    decodeEntities(text)
+      .replace(/\u00a0/g, ' ')
+      // ⚠ A control character (`&#0;` decodes to NUL) fails the write, and the run with it.
+      .replace(/[^\P{Cc}\n]/gu, ' ')
+  )
 }

@@ -179,6 +179,10 @@ describe('htmlToText', () => {
       '',
     ])
   })
+
+  it('leaves a reference to no character as written, and drops a control character', () => {
+    expect(htmlToText('a&#1114112;b&#x110000;c&#0;d&amp;lt;')).toBe('a&#1114112;b&#x110000;c d&lt;')
+  })
 })
 
 describe('httpUrl', () => {
