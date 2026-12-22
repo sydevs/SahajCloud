@@ -179,7 +179,10 @@ describe('client canonical ownership + embed metadata', () => {
     it('serves canonical.embed and allowedDomains computed for the widget, never stored', () => {
       // The widget still selects both; they come from `site` until SahajAtlasWeb
       // reads it directly. `virtual` is the guarantee: no column to drift.
-      expect(findField(Clients.fields as unknown[], 'embed')?.virtual).toBe(true)
+      // `site.embed` is a stored column of the same name, so search under
+      // `canonical` rather than the whole tree.
+      const canonical = findField(Clients.fields as unknown[], 'canonical')
+      expect(findField((canonical?.fields ?? []) as unknown[], 'embed')?.virtual).toBe(true)
       expect(findField(Clients.fields as unknown[], 'allowedDomains')?.virtual).toBe(true)
     })
 

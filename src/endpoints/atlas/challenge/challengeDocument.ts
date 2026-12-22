@@ -7,6 +7,8 @@
  * the widget waiting out its handshake timeout and nothing on the console.
  */
 
+import type { AtlasTheme } from '@/lib/atlas/theme'
+
 /** Namespaces every message both ways: the host page's window may carry its own cross-frame traffic. */
 export const CHALLENGE_CHANNEL = 'sahaj-atlas-turnstile'
 
@@ -24,7 +26,7 @@ export type ChallengeConfig =
   | {
       parent: string
       siteKey: string
-      theme: 'light' | 'dark' | 'auto'
+      theme: AtlasTheme
       language: string
       probe: boolean
     }

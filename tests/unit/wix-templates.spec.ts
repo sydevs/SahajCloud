@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CONTENT_ELEMENT_ID,
+  iframeSnippet,
   routerFunctionBase,
   WIDGET_TAG_NAME,
   widgetSnippet,
@@ -11,6 +12,7 @@ import {
   wixRoutersTemplate,
 } from '../../src/components/admin/InstallGuide/steps/templates'
 import { isValidWixPrefix } from '../../src/lib/atlas/wixPrefix'
+import { DEFAULT_EMBED, type EmbedOptions } from '../../src/lib/clients/site'
 
 /**
  * ⚠ **Fixture pre-mortem.** `VALUES` assumes only that `cmsUrl` and `widgetUrl` are
@@ -26,7 +28,11 @@ const VALUES = {
   cmsUrl: 'https://cms.sahajatlas.com/',
   pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com/',
+  embed: DEFAULT_EMBED,
 }
+
+/** The fixture with one embed choice made, the other left at its default. */
+const withEmbed = (embed: EmbedOptions) => ({ ...VALUES, embed: { ...DEFAULT_EMBED, ...embed } })
 
 describe('routerFunctionBase', () => {
   it('turns hyphens into underscores, which Wix requires and a prefix allows', () => {
@@ -155,22 +161,9 @@ describe('wixCustomElementSettings', () => {
 })
 
 describe('widgetSnippet', () => {
-  it('gives every chosen height display:block, and the window no height at all', () => {
-    const element = (embedHeight: 'fixed' | 'screen' | 'window') =>
-      widgetSnippet({ ...VALUES, embedHeight }, { routing: false }).split('\n')[1]
-    expect(element('fixed')).toContain('style="display:block;height:640px"')
-    expect(element('screen')).toContain('style="display:block;height:80vh"')
-    // No height is the contract's window-filling map, not a missing style.
-    expect(element('window')).toBe('<sahaj-atlas></sahaj-atlas>')
-  })
-
-  it('sizes the element, which is the opt-in for a contained map', () => {
-    // An unsized element becomes position:fixed;inset:0 and covers the page
-    // (sydevs/SahajAtlasWeb#170), so `display:block` and a definite height are
-    // not styling — `min-height` would not do.
-    const snippet = widgetSnippet(VALUES, { routing: false })
-    expect(snippet).toContain('style="display:block;height:80vh"')
-    expect(snippet).toContain(`<${WIDGET_TAG_NAME}`)
+  it('gives the element no height, which the widget overrides to grow to fit', () => {
+    const snippet = widgetSnippet(withEmbed({ height: '640px' }), { routing: false })
+    expect(snippet.split('\n')[1]).toBe(`<${WIDGET_TAG_NAME}></${WIDGET_TAG_NAME}>`)
   })
 
   it('routes by path only where the host serves the whole subtree', () => {
@@ -182,13 +175,47 @@ describe('widgetSnippet', () => {
     expect(widgetSnippet(VALUES, { routing: false })).toContain('type="module"')
   })
 
-  it('names the language as a locale the widget offers, and only when asked', () => {
-    const values = { ...VALUES, language: 'pt' }
-    expect(widgetSnippet(values, { routing: false, locale: true })).toContain('&locale=pt-BR')
-    expect(widgetSnippet(values, { routing: false })).not.toContain('locale=')
+  it('names no language, which the host page declares itself', () => {
+    expect(widgetSnippet({ ...VALUES, language: 'pt' }, { routing: false })).not.toContain(
+      'locale=',
+    )
+  })
+})
+
+describe('iframeSnippet', () => {
+  it('frames the atlas page with the attributes the embed contract requires', () => {
+    const snippet = iframeSnippet(VALUES)
+    expect(snippet).toContain('src="https://sahajatlas.com/?key=abc-123"')
+    expect(snippet).toContain('allow="geolocation; clipboard-write; web-share"')
+    expect(snippet).toMatch(/title="[^"]+"/)
+    expect(snippet).not.toContain('sandbox')
+  })
+
+  it('gives the frame the chosen height, since a frame cannot grow', () => {
+    const style = (snippet: string) => snippet.match(/style="([^"]*)"/)?.[1]
+    expect(style(iframeSnippet(withEmbed({ height: '640px' })))).toBe(
+      'border:0;display:block;height:640px',
+    )
+    expect(style(iframeSnippet(withEmbed({ height: '100vh' })))).toContain('height:100vh')
+    expect(style(iframeSnippet(VALUES))).toContain('height:80vh')
+  })
+
+  it('drops the map at the fixed height, which the embed guide asks for in a frame', () => {
+    expect(iframeSnippet(withEmbed({ height: '640px' }))).toContain('&map=false')
+    expect(iframeSnippet(withEmbed({ height: '80vh' }))).not.toContain('map=')
+    expect(iframeSnippet(withEmbed({ height: '100vh' }))).not.toContain('map=')
+  })
+
+  it('pins a colour scheme only when one is chosen', () => {
+    expect(iframeSnippet(withEmbed({ theme: 'dark' }))).toContain('&theme=dark')
+    expect(iframeSnippet(withEmbed({ theme: 'auto' }))).not.toContain('theme=')
+    expect(iframeSnippet(VALUES)).not.toContain('theme=')
+  })
+
+  it('names the language as a locale the widget offers', () => {
+    expect(iframeSnippet({ ...VALUES, language: 'pt' })).toContain('&locale=pt-BR')
     // No language set, or one with no locale: the browser's, rather than English for everyone.
-    expect(widgetSnippet(VALUES, { routing: false, locale: true })).not.toContain('locale=')
-    const swedish = { ...VALUES, language: 'sv' }
-    expect(widgetSnippet(swedish, { routing: false, locale: true })).not.toContain('locale=')
+    expect(iframeSnippet(VALUES)).not.toContain('locale=')
+    expect(iframeSnippet({ ...VALUES, language: 'sv' })).not.toContain('locale=')
   })
 })

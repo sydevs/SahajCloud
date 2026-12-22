@@ -7,6 +7,7 @@ import { appSteps } from './appSteps'
 import {
   CONTENT_ELEMENT_ID,
   customServerTemplate,
+  iframeSnippet,
   widgetSnippet,
   wixCustomElementSettings,
   wixPageCodeTemplate,
@@ -322,8 +323,7 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
         'Click Edit at the top left. Hover over the page, click Add Block, and search for Code.',
         'Click the Code block’s pencil icon. Set Mode to HTML, and leave Display Source off.',
         {
-          text: 'Choose the map’s height, then paste this into the block:',
-          choice: 'embed-height',
+          text: 'Paste this into the block:',
           snippet: { label: 'Embed snippet', value: snippet, kind: 'html' },
         },
         'Drag the block’s edges out to the full width of the section.',
@@ -344,8 +344,7 @@ function customSteps(values: InstallValues): Step[] {
       title: 'Add the map to the page',
       actions: [
         {
-          text: `Choose the map’s height, then paste this into the page at ${values.atlasUrl}, where the map should appear:`,
-          choice: 'embed-height',
+          text: `Paste this into the page at ${values.atlasUrl}, where the map should appear:`,
           snippet: { label: 'Embed snippet', value: snippet, kind: 'html' },
         },
         'Publish the change, then open the page once in your browser so we can find the map.',
@@ -465,7 +464,6 @@ function customMore(values: InstallValues): FollowOn {
 /** Every track, prefilled from one record's own key and, for a website, its chosen address. */
 export function tracksFor(values: InstallValues): Record<TrackId, Track> {
   const snippetPlain = widgetSnippet(values, { routing: false })
-  const snippetFramed = widgetSnippet(values, { routing: false, locale: true })
   const track = (id: TrackId, rest: Omit<Track, 'id' | keyof TrackMeta>): Track => ({
     id,
     ...TRACK_META[id],
@@ -544,9 +542,11 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
           title: 'Add the map',
           actions: [
             'Add an HTML or “embed code” block where the map should appear.',
+            { text: 'Choose the map’s height:', choice: 'height' },
+            { text: 'Choose its colours:', choice: 'theme' },
             {
-              text: 'Paste this into it and publish:',
-              snippet: { label: 'Embed snippet', value: snippetFramed, kind: 'html' },
+              text: 'Paste this into the block and publish:',
+              snippet: { label: 'Embed snippet', value: iframeSnippet(values), kind: 'html' },
             },
           ],
         },

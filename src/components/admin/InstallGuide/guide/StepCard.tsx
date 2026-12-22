@@ -10,31 +10,45 @@ import { CopyBlock } from '@/components/admin/CopyBlock'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
-import type { EmbedHeight } from '@/lib/clients/site'
+import type { AtlasTheme } from '@/lib/atlas/theme'
+import type { EmbedHeight, EmbedOptions } from '@/lib/clients/site'
 
 import styles from '../InstallGuide.module.css'
 import { Inline, NoticeBanner } from './parts'
 
-/** What each map height does, in the volunteer's terms. */
-const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: string }> = {
-  fixed: {
-    label: '640 pixels',
-    description: 'The same height on every screen.',
+type ChoiceLabels<T extends string> = Record<T, { label: string; description: string }>
+
+/** Every choice a step offers, in the volunteer's terms. */
+const CHOICES: Record<keyof EmbedOptions, { ariaLabel: string; labels: ChoiceLabels<string> }> = {
+  height: {
+    ariaLabel: 'Map height',
+    labels: {
+      '640px': {
+        label: '640 pixels',
+        description: 'The same height on every screen, and the classes as a list with no map.',
+      },
+      '80vh': { label: '80% of screen', description: 'Leaves room for your header.' },
+      '100vh': { label: 'Whole window', description: 'As tall as the browser window.' },
+    } satisfies ChoiceLabels<EmbedHeight>,
   },
-  screen: {
-    label: '80% of screen',
-    description: 'Leaves room for your header.',
-  },
-  window: {
-    label: 'Whole window',
-    description: 'Covers the whole window, your header included.',
+  theme: {
+    // A frame cannot see the page around it, so every scheme here is a decision.
+    ariaLabel: 'Map colours',
+    labels: {
+      auto: {
+        label: 'Visitor’s device',
+        description: 'Light or dark, as each visitor’s device is set.',
+      },
+      light: { label: 'Light', description: 'Always light, for a light page.' },
+      dark: { label: 'Dark', description: 'Always dark, for a dark page.' },
+    } satisfies ChoiceLabels<AtlasTheme>,
   },
 }
 
-/** The map height a step's `embed-height` choice reads and sets. */
-interface HeightChoice {
-  value: EmbedHeight
-  onChange: (next: EmbedHeight) => void
+/** The iframe snippet's choices, which a step's `choice` reads one of and sets. */
+interface EmbedChoices {
+  value: Required<EmbedOptions>
+  onChange: (patch: EmbedOptions) => void
 }
 
 /** One card in a section: its title, its light, and whatever a check says folds or opens it. */
@@ -74,12 +88,12 @@ export function StepCard({
 export function StepBody({
   step,
   status,
-  height,
+  embed,
   onSwitch,
 }: {
   step: Pick<Step, 'actions' | 'notice'>
   status?: StepStatus
-  height?: HeightChoice
+  embed?: EmbedChoices
   onSwitch?: (to: TrackId) => void
 }): React.ReactElement {
   const failed = status?.state === 'fail'
@@ -91,10 +105,10 @@ export function StepBody({
         </div>
       ) : null}
       <ol className={styles.actions}>
-        {/* By position: a step's actions are a fixed list, and the custom snippet's
-            text changes with the height chosen inside it. */}
+        {/* By position: a step's actions are a fixed list, and a snippet's text
+            changes with the choices above it. */}
         {step.actions.map((action, index) => (
-          <ActionItem action={action} height={height} key={index} />
+          <ActionItem action={action} embed={embed} key={index} />
         ))}
       </ol>
 
@@ -124,7 +138,7 @@ function useFoldKey(state: StepStatus['state'] | undefined): string {
  * One instruction, with what it needs right under it: a value to copy, or a file
  * to download.
  */
-function ActionItem({ action, height }: { action: Action; height?: HeightChoice }) {
+function ActionItem({ action, embed }: { action: Action; embed?: EmbedChoices }) {
   if (typeof action === 'string') {
     return (
       <li>
@@ -146,23 +160,7 @@ function ActionItem({ action, height }: { action: Action; height?: HeightChoice 
         </ul>
       ) : null}
       {table ? <ActionTable table={table} /> : null}
-      {choice === 'embed-height' && height ? (
-        <div className={styles.inlineChoice}>
-          <ToggleGroup
-            aria-label="Map height"
-            onChange={(next) => height.onChange(next as EmbedHeight)}
-            options={(Object.keys(EMBED_HEIGHT_LABELS) as EmbedHeight[]).map((id) => ({
-              label: EMBED_HEIGHT_LABELS[id].label,
-              value: id,
-            }))}
-            value={height.value}
-          />
-          <FieldDescription
-            description={EMBED_HEIGHT_LABELS[height.value].description}
-            path="embedHeight"
-          />
-        </div>
-      ) : null}
+      {choice && embed ? <ChoiceToggle embed={embed} id={choice} /> : null}
       {download ? (
         <div className={styles.inlineValue}>
           <Button buttonStyle="primary" el="anchor" margin={false} size="small" url={download.url}>
@@ -212,4 +210,21 @@ function StepState({ status, unobservable }: { status?: StepStatus; unobservable
     )
   }
   return unobservable ? <span className={styles.stateQuiet}>Not checked automatically</span> : null
+}
+
+/** One choice above a snippet: its options, and what the chosen one does. */
+function ChoiceToggle({ embed, id }: { embed: EmbedChoices; id: keyof EmbedOptions }) {
+  const { ariaLabel, labels } = CHOICES[id]
+  const value = embed.value[id]
+  return (
+    <div className={styles.inlineChoice}>
+      <ToggleGroup
+        aria-label={ariaLabel}
+        onChange={(next) => embed.onChange({ [id]: next })}
+        options={Object.entries(labels).map(([option, { label }]) => ({ label, value: option }))}
+        value={value}
+      />
+      <FieldDescription description={labels[value].description} path={id} />
+    </div>
+  )
 }

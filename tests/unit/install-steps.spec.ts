@@ -19,7 +19,7 @@ import {
   type TrackId,
   TRACKS_BY_PLATFORM,
 } from '../../src/components/admin/InstallGuide/steps/trackMeta'
-import { asksInSiteLanguage, hasSearchListings } from '../../src/lib/clients/site'
+import { asksInSiteLanguage, DEFAULT_EMBED, hasSearchListings } from '../../src/lib/clients/site'
 
 /**
  * The Install tab's content, and the couplings a component cannot check.
@@ -36,6 +36,7 @@ const VALUES = {
   cmsUrl: 'https://cms.sahajatlas.com',
   pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
+  embed: DEFAULT_EMBED,
 }
 
 const tracks = tracksFor(VALUES)
@@ -51,6 +52,11 @@ const actionText = (action: Action): string =>
 const snippetsOf = (step: Step) =>
   step.actions.flatMap((action) =>
     typeof action !== 'string' && action.snippet ? [action.snippet] : [],
+  )
+/** The choices a step offers above its snippet. */
+const choicesOf = (step: Step) =>
+  step.actions.flatMap((action) =>
+    typeof action !== 'string' && action.choice ? [action.choice] : [],
   )
 const TRACK_IDS = Object.keys(tracks) as TrackId[]
 
@@ -300,10 +306,10 @@ describe('what each track prefills', () => {
     expect(more).toContain('routing=path')
   })
 
-  it('puts the height choice just above the custom snippet it changes', () => {
-    const [first] = tracks.custom.steps[0].actions
-    expect(typeof first === 'object' && first.choice).toBe('embed-height')
-    expect(typeof first === 'object' && first.snippet?.label).toBe('Embed snippet')
+  it('offers the height and colour choices on the iframe track alone, which cannot size itself', () => {
+    const offering = TRACK_IDS.filter((id) => allSteps(tracks[id]).flatMap(choicesOf).length > 0)
+    expect(offering).toEqual(['iframe'])
+    expect(tracks.iframe.steps.flatMap(choicesOf)).toEqual(['height', 'theme'])
   })
 
   it('gives a custom site both endpoints, prefilled with its own key', () => {
@@ -314,9 +320,16 @@ describe('what each track prefills', () => {
     expect(values).toContain('clients API-Key abc-123')
   })
 
-  it('sends no routing parameter on the iframe track, which has no URLs of its own', () => {
-    const snippets = tracks.iframe.steps.flatMap(snippetsOf)
-    expect(snippets.map((snippet) => snippet.value).join('')).not.toContain('routing=')
+  it('gives the iframe track a frame of the atlas page, not the script loader', () => {
+    const value = tracks.iframe.steps
+      .flatMap(snippetsOf)
+      .map((snippet) => snippet.value)
+      .join('')
+    expect(value).toContain('<iframe')
+    expect(value).toContain('src="https://sahajatlas.com/?key=abc-123"')
+    expect(value).not.toContain('<script')
+    // A frame has no URLs of its own to route into.
+    expect(value).not.toContain('routing=')
   })
 
   it('names the language on the iframe track alone, which cannot read the page', () => {
