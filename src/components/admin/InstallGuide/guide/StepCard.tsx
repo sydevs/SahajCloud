@@ -17,29 +17,31 @@ import { Inline, NoticeBanner } from './parts'
 
 type ChoiceLabels<T extends string> = Record<T, { label: string; description: string }>
 
-/** What each map height does, in the volunteer's terms. */
-const EMBED_HEIGHT_LABELS: ChoiceLabels<EmbedHeight> = {
-  '640px': {
-    label: '640 pixels',
-    description: 'The same height on every screen, and the classes as a list with no map.',
-  },
-  '80vh': { label: '80% of screen', description: 'Leaves room for your header.' },
-  '100vh': { label: 'Whole window', description: 'As tall as the browser window.' },
-}
-
-/** What each colour scheme does in a frame, which cannot see the page around it. */
-const EMBED_THEME_LABELS: ChoiceLabels<EmbedTheme> = {
-  auto: {
-    label: 'Visitor’s device',
-    description: 'Light or dark, as each visitor’s device is set.',
-  },
-  light: { label: 'Light', description: 'Always light, for a light page.' },
-  dark: { label: 'Dark', description: 'Always dark, for a dark page.' },
-}
-
+/** Every choice a step offers, in the volunteer's terms. */
 const CHOICES: Record<keyof EmbedOptions, { ariaLabel: string; labels: ChoiceLabels<string> }> = {
-  height: { ariaLabel: 'Map height', labels: EMBED_HEIGHT_LABELS },
-  theme: { ariaLabel: 'Map colours', labels: EMBED_THEME_LABELS },
+  height: {
+    ariaLabel: 'Map height',
+    labels: {
+      '640px': {
+        label: '640 pixels',
+        description: 'The same height on every screen, and the classes as a list with no map.',
+      },
+      '80vh': { label: '80% of screen', description: 'Leaves room for your header.' },
+      '100vh': { label: 'Whole window', description: 'As tall as the browser window.' },
+    } satisfies ChoiceLabels<EmbedHeight>,
+  },
+  theme: {
+    // A frame cannot see the page around it, so every scheme here is a decision.
+    ariaLabel: 'Map colours',
+    labels: {
+      auto: {
+        label: 'Visitor’s device',
+        description: 'Light or dark, as each visitor’s device is set.',
+      },
+      light: { label: 'Light', description: 'Always light, for a light page.' },
+      dark: { label: 'Dark', description: 'Always dark, for a dark page.' },
+    } satisfies ChoiceLabels<EmbedTheme>,
+  },
 }
 
 /** The iframe snippet's choices, which a step's `choice` reads one of and sets. */
