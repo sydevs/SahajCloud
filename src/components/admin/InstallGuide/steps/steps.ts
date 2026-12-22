@@ -323,8 +323,7 @@ function squarespaceSteps(values: InstallValues, snippet: string): Step[] {
         'Click Edit at the top left. Hover over the page, click Add Block, and search for Code.',
         'Click the Code block’s pencil icon. Set Mode to HTML, and leave Display Source off.',
         {
-          text: 'Choose the map’s height, then paste this into the block:',
-          choice: 'embed-height',
+          text: 'Paste this into the block:',
           snippet: { label: 'Embed snippet', value: snippet, kind: 'html' },
         },
         'Drag the block’s edges out to the full width of the section.',
@@ -345,8 +344,7 @@ function customSteps(values: InstallValues): Step[] {
       title: 'Add the map to the page',
       actions: [
         {
-          text: `Choose the map’s height, then paste this into the page at ${values.atlasUrl}, where the map should appear:`,
-          choice: 'embed-height',
+          text: `Paste this into the page at ${values.atlasUrl}, where the map should appear:`,
           snippet: { label: 'Embed snippet', value: snippet, kind: 'html' },
         },
         'Publish the change, then open the page once in your browser so we can find the map.',

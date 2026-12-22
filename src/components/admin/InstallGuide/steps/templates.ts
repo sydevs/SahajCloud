@@ -10,7 +10,7 @@
  * Pure strings, no React, so the Install tab renders them and
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
  */
-import type { EmbedHeight } from '@/lib/clients/site'
+import type { EmbedOptions } from '@/lib/clients/site'
 import { matchLocale } from '@/lib/locales'
 
 /** What the generated snippets expect the router page's text element to be named. */
@@ -39,29 +39,10 @@ export interface InstallValues {
   cmsUrl: string
   /** The widget loader's origin, from `SAHAJATLAS_URL`. */
   widgetUrl: string
-  /** How tall a pasted embed is. Defaults to `screen`. */
-  embedHeight?: EmbedHeight
+  /** The iframe's height and colour scheme. */
+  embed?: EmbedOptions
   /** `Clients.language`, a bare ISO 639-1 subtag. */
   language?: string | null
-  /** The colour scheme a framed atlas is pinned to. Defaults to `auto`. */
-  theme?: EmbedTheme
-}
-
-/**
- * The widget's `theme` values (sydevs/SahajAtlasWeb `docs/embedding.md`, "Parameters").
- *
- * Offered on the iframe track alone: `auto` matches the colour behind the element, which a
- * script embed can read and a frame cannot — in a frame it follows the visitor's device.
- */
-export const EMBED_THEMES = ['auto', 'light', 'dark'] as const
-
-export type EmbedTheme = (typeof EMBED_THEMES)[number]
-
-/** The element's inline style per choice; `null` is the window-filling map. */
-const EMBED_HEIGHT_STYLE: Record<EmbedHeight, string | null> = {
-  fixed: 'display:block;height:640px',
-  screen: 'display:block;height:80vh',
-  window: null,
 }
 
 /**
@@ -281,21 +262,16 @@ export function wixCustomElementSettings(values: InstallValues): CustomElementSe
 }
 
 /**
- * The snippet a site that can carry a script pastes.
+ * The snippet a site that can carry a script pastes. No height: the widget sizes itself.
  *
  * `routing=path`, with the `base` it needs, only where the host serves the whole subtree — what
  * the custom-site track's catch-all requirement is about.
- *
- * ⚠ **`display:block` comes with every height.** A custom element is inline by
- * default and cannot take one, so a height alone leaves it unsized — and an
- * unsized element is the window-filling map, not the box that was asked for.
  */
 export function widgetSnippet(values: InstallValues, options: { routing: boolean }): string {
   const origin = values.widgetUrl.replace(/\/+$/, '')
   const routing = options.routing ? `&routing=path&base=${encodeURI(values.atlasUrl)}` : ''
-  const style = EMBED_HEIGHT_STYLE[values.embedHeight ?? 'screen']
   return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}"></script>
-<${WIDGET_TAG_NAME}${style ? ` style="${style}"` : ''}></${WIDGET_TAG_NAME}>`
+<${WIDGET_TAG_NAME}></${WIDGET_TAG_NAME}>`
 }
 
 /**
@@ -306,24 +282,23 @@ export function widgetSnippet(values: InstallValues, options: { routing: boolean
  * would otherwise follow the browser's; and no `routing`, since it has no URLs of its own.
  *
  * ⚠ **`allow` is not decoration**: a cross-origin frame is denied geolocation, the clipboard and
- * the share sheet by default, and each fails silently. **Every choice is a definite height**,
- * the window's included, because a frame's height is the host's alone and the widget cannot
- * grow it.
+ * the share sheet by default, and each fails silently. **A height**, because a frame's height is
+ * the host's alone and the widget cannot grow it.
  */
 export function iframeSnippet(values: InstallValues): string {
   const origin = values.widgetUrl.replace(/\/+$/, '')
   // A language with no locale names none, rather than pinning every visitor to English.
   const matched = matchLocale(values.language)
   const locale = matched ? `&locale=${matched}` : ''
-  const theme = values.theme && values.theme !== 'auto' ? `&theme=${values.theme}` : ''
-  const height = EMBED_HEIGHT_STYLE[values.embedHeight ?? 'screen'] ?? 'display:block;height:100vh'
+  const { height = '80vh', theme = 'auto' } = values.embed ?? {}
+  const themed = theme === 'auto' ? '' : `&theme=${theme}`
   return `<iframe
-  src="${origin}/?key=${encodeURIComponent(values.apiKey)}${locale}${theme}"
+  src="${origin}/?key=${encodeURIComponent(values.apiKey)}${locale}${themed}"
   title="Find a meditation class near you"
   width="100%"
   loading="lazy"
   allow="geolocation; clipboard-write; web-share"
-  style="border:0;${height}"
+  style="border:0;display:block;height:${height}"
 ></iframe>`
 }
 

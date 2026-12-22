@@ -1,7 +1,7 @@
 'use client'
 
 import type { MapPageRow, PageOption } from '../model/mapPageRows'
-import type { EmbedTheme, InstallValues } from '../steps/templates'
+import type { InstallValues } from '../steps/templates'
 import type { SitePlatformId, TrackId } from '../steps/trackMeta'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -11,7 +11,7 @@ import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
 import type { RegionLinks } from '@/components/admin/RegionOwnership/RegionOwnershipStatus'
 import type { Appearance } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import type { EmbedHeight } from '@/lib/clients/site'
+import type { EmbedHeight, EmbedOptions, EmbedTheme } from '@/lib/clients/site'
 import {
   hasSearchListings,
   ownedHost,
@@ -81,10 +81,12 @@ export function useInstall(props: InstallGuideProps) {
   const [pickedPlatform, setPickedPlatform] = useState<SitePlatformId | null>(null)
   const platform = !hasPage ? 'app' : track ? TRACK_META[track].platform : pickedPlatform
   const [addressInput, setAddressInput] = useState(() => (hasPage && primaryPageUrl(saved)) || '')
-  const [embedHeight, setEmbedHeightState] = useState<EmbedHeight>(saved.embedHeight ?? 'screen')
+  const [embed, setEmbedState] = useState<Required<EmbedOptions>>({
+    height: '80vh',
+    theme: 'auto',
+    ...saved.embed,
+  })
   const [language, setLanguageState] = useState(props.initialLanguage)
-  // shortcut: not saved, so the tab reopens on `auto`; store it on `site` if volunteers come back to it.
-  const [embedTheme, setEmbedTheme] = useState<EmbedTheme>('auto')
   const [polled, setPolled] = useState(props.initial)
   const owned = useMemo(() => ownedHost(polled) !== null, [polled])
   const embedMetadata = useMemo(
@@ -121,11 +123,10 @@ export function useInstall(props: InstallGuideProps) {
       pageUrl: `https://${address.host ?? 'yoursite.org'}${path}`,
       cmsUrl,
       widgetUrl,
-      embedHeight,
+      embed,
       language,
-      theme: embedTheme,
     }
-  }, [apiKey, atlasPath, address.host, cmsUrl, widgetUrl, embedHeight, language, embedTheme])
+  }, [apiKey, atlasPath, address.host, cmsUrl, widgetUrl, embed, language])
 
   const tracks = useMemo(() => tracksFor(values), [values])
   const activeTrack = track ? tracks[track] : null
@@ -198,14 +199,14 @@ export function useInstall(props: InstallGuideProps) {
         (typed.domain !== stored.current.domain || typed.page !== stored.current.page)
       // Nothing to say: the typed address matches the stored one and no choice came with it.
       if (!changed && Object.keys(patch).length === 0) return
-      const site = { ...(changed ? typed : {}), track, embedHeight, ...patch }
+      const site = { ...(changed ? typed : {}), track, embed, ...patch }
       stored.current = {
         domain: site.domain ?? stored.current.domain,
         page: site.page ?? stored.current.page,
       }
       save({ site })
     },
-    [address, hasPage, track, embedHeight, save],
+    [address, hasPage, track, embed, save],
   )
   useEffect(() => {
     // ⚠ A stored address is live: `site.domain` is the key's whole origin
@@ -219,9 +220,10 @@ export function useInstall(props: InstallGuideProps) {
     setTrackState(next)
     if (next) saveSite({ track: next })
   }
-  const setEmbedHeight = (next: EmbedHeight) => {
-    setEmbedHeightState(next)
-    saveSite({ embedHeight: next })
+  const setEmbed = (patch: EmbedOptions) => {
+    const next = { ...embed, ...patch }
+    setEmbedState(next)
+    saveSite({ embed: next })
   }
   const setLanguage = (next: string | null) => {
     setLanguageState(next)
@@ -389,8 +391,11 @@ export function useInstall(props: InstallGuideProps) {
     busy,
     choosePlatform,
     choices: {
-      'embed-height': { onChange: setEmbedHeight, value: embedHeight },
-      'embed-theme': { onChange: setEmbedTheme, value: embedTheme },
+      'embed-height': {
+        onChange: (height: EmbedHeight) => setEmbed({ height }),
+        value: embed.height,
+      },
+      'embed-theme': { onChange: (theme: EmbedTheme) => setEmbed({ theme }), value: embed.theme },
     },
     hasPage,
     language: { onChange: setLanguage, value: language },

@@ -109,18 +109,31 @@ export const MIN_EMBED_BOX = formatEmbedBox({
 })
 
 /**
- * How tall a pasted `<sahaj-atlas>` is, as `site.embedHeight` stores it: a
- * definite height, or none at all.
+ * How tall a pasted `<iframe>` is, as the CSS height `site.embed.height` stores.
  *
- * Those are the embed contract's only two shapes (sydevs/SahajAtlasWeb
- * `docs/embedding.md`, "Sizing the element"): with a height the map lives in the
- * page between header and footer, and with none it fills the browser window. A
- * free number is not offered because an element under the floors above shows
- * its heading and an Expand map button in place of the atlas.
+ * Only a frame takes one: a script embed sizes itself, overriding any height its host gives it
+ * (sydevs/SahajAtlasWeb `docs/embedding.md`, "Sizing the element"). A free value is not offered
+ * because a frame under the floors above shows its heading and an Expand map button in place of
+ * the atlas.
  */
-export const EMBED_HEIGHTS = ['fixed', 'screen', 'window'] as const
+export const EMBED_HEIGHTS = ['640px', '80vh', '100vh'] as const
 
 export type EmbedHeight = (typeof EMBED_HEIGHTS)[number]
+
+/**
+ * The colour scheme a framed atlas is pinned to: the widget's own `theme` values. `auto` matches
+ * the colour behind a script embed, which a frame cannot see, so in a frame it follows the
+ * visitor's device.
+ */
+export const EMBED_THEMES = ['auto', 'light', 'dark'] as const
+
+export type EmbedTheme = (typeof EMBED_THEMES)[number]
+
+/** What the Install tab builds the iframe snippet from, as `site.embed` stores it. */
+export interface EmbedOptions {
+  height?: EmbedHeight
+  theme?: EmbedTheme
+}
 
 /** What a service's `site` group holds, as far as these helpers read it. */
 export interface SiteFields {

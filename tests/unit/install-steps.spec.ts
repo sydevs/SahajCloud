@@ -300,10 +300,17 @@ describe('what each track prefills', () => {
     expect(more).toContain('routing=path')
   })
 
-  it('puts the height choice just above the custom snippet it changes', () => {
-    const [first] = tracks.custom.steps[0].actions
-    expect(typeof first === 'object' && first.choice).toBe('embed-height')
-    expect(typeof first === 'object' && first.snippet?.label).toBe('Embed snippet')
+  it('offers the height and colour choices on the iframe track alone, which cannot size itself', () => {
+    const offering = (Object.keys(tracks) as (keyof typeof tracks)[]).filter((id) =>
+      allSteps(tracks[id]).some((step) =>
+        step.actions.some((action) => typeof action === 'object' && action.choice),
+      ),
+    )
+    expect(offering).toEqual(['iframe'])
+    const choices = tracks.iframe.steps[0].actions.flatMap((action) =>
+      typeof action === 'object' && action.choice ? [action.choice] : [],
+    )
+    expect(choices).toEqual(['embed-height', 'embed-theme'])
   })
 
   it('gives a custom site both endpoints, prefilled with its own key', () => {

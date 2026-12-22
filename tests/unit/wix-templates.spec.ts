@@ -156,22 +156,9 @@ describe('wixCustomElementSettings', () => {
 })
 
 describe('widgetSnippet', () => {
-  it('gives every chosen height display:block, and the window no height at all', () => {
-    const element = (embedHeight: 'fixed' | 'screen' | 'window') =>
-      widgetSnippet({ ...VALUES, embedHeight }, { routing: false }).split('\n')[1]
-    expect(element('fixed')).toContain('style="display:block;height:640px"')
-    expect(element('screen')).toContain('style="display:block;height:80vh"')
-    // No height is the contract's window-filling map, not a missing style.
-    expect(element('window')).toBe('<sahaj-atlas></sahaj-atlas>')
-  })
-
-  it('sizes the element, which is the opt-in for a contained map', () => {
-    // An unsized element becomes position:fixed;inset:0 and covers the page
-    // (sydevs/SahajAtlasWeb#170), so `display:block` and a definite height are
-    // not styling — `min-height` would not do.
-    const snippet = widgetSnippet(VALUES, { routing: false })
-    expect(snippet).toContain('style="display:block;height:80vh"')
-    expect(snippet).toContain(`<${WIDGET_TAG_NAME}`)
+  it('gives the element no height, which the widget overrides to grow to fit', () => {
+    const snippet = widgetSnippet({ ...VALUES, embed: { height: '640px' } }, { routing: false })
+    expect(snippet.split('\n')[1]).toBe(`<${WIDGET_TAG_NAME}></${WIDGET_TAG_NAME}>`)
   })
 
   it('routes by path only where the host serves the whole subtree', () => {
@@ -199,17 +186,17 @@ describe('iframeSnippet', () => {
     expect(snippet).not.toContain('sandbox')
   })
 
-  it('gives every choice a definite height, since a frame cannot grow', () => {
-    const style = (embedHeight: 'fixed' | 'screen' | 'window') =>
-      iframeSnippet({ ...VALUES, embedHeight }).match(/style="([^"]*)"/)?.[1]
-    expect(style('fixed')).toContain('height:640px')
-    expect(style('screen')).toContain('height:80vh')
-    expect(style('window')).toContain('height:100vh')
+  it('gives the frame the chosen height, since a frame cannot grow', () => {
+    const style = (height: '640px' | '100vh' | undefined) =>
+      iframeSnippet({ ...VALUES, embed: { height } }).match(/style="([^"]*)"/)?.[1]
+    expect(style('640px')).toBe('border:0;display:block;height:640px')
+    expect(style('100vh')).toContain('height:100vh')
+    expect(style(undefined)).toContain('height:80vh')
   })
 
   it('pins a colour scheme only when one is chosen', () => {
-    expect(iframeSnippet({ ...VALUES, theme: 'dark' })).toContain('&theme=dark')
-    expect(iframeSnippet({ ...VALUES, theme: 'auto' })).not.toContain('theme=')
+    expect(iframeSnippet({ ...VALUES, embed: { theme: 'dark' } })).toContain('&theme=dark')
+    expect(iframeSnippet({ ...VALUES, embed: { theme: 'auto' } })).not.toContain('theme=')
     expect(iframeSnippet(VALUES)).not.toContain('theme=')
   })
 

@@ -1,7 +1,6 @@
 'use client'
 
 import type { StepStatus } from '../model/installModel'
-import type { EmbedTheme } from '../steps/templates'
 import type { Action, ChoiceId, ReferenceTable, Step, TrackId } from '../steps/trackMeta'
 
 import { Button, Collapsible, FieldDescription } from '@payloadcms/ui'
@@ -11,7 +10,7 @@ import { CopyBlock } from '@/components/admin/CopyBlock'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
-import type { EmbedHeight } from '@/lib/clients/site'
+import type { EmbedHeight, EmbedTheme } from '@/lib/clients/site'
 
 import styles from '../InstallGuide.module.css'
 import { Inline, NoticeBanner } from './parts'
@@ -20,18 +19,9 @@ type ChoiceLabels<T extends string> = Record<T, { label: string; description: st
 
 /** What each map height does, in the volunteer's terms. */
 const EMBED_HEIGHT_LABELS: ChoiceLabels<EmbedHeight> = {
-  fixed: {
-    label: '640 pixels',
-    description: 'The same height on every screen.',
-  },
-  screen: {
-    label: '80% of screen',
-    description: 'Leaves room for your header.',
-  },
-  window: {
-    label: 'Whole window',
-    description: 'Covers the whole window, your header included.',
-  },
+  '640px': { label: '640 pixels', description: 'The same height on every screen.' },
+  '80vh': { label: '80% of screen', description: 'Leaves room for your header.' },
+  '100vh': { label: 'Whole window', description: 'As tall as the browser window.' },
 }
 
 /** What each colour scheme does in a frame, which cannot see the page around it. */

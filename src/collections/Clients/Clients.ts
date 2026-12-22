@@ -15,7 +15,7 @@ import {
 } from '@/lib/clients/canonical'
 import { embedMetadataJsonSchema, parseMountKey } from '@/lib/clients/embedMetadata'
 import type { SiteFields } from '@/lib/clients/site'
-import { EMBED_HEIGHTS, primaryPageUrl, SITE_TRACKS } from '@/lib/clients/site'
+import { EMBED_HEIGHTS, EMBED_THEMES, primaryPageUrl, SITE_TRACKS } from '@/lib/clients/site'
 import {
   SEO_CHECK_IDS,
   SEO_CHECK_STATUSES,
@@ -816,12 +816,16 @@ export const Clients: CollectionConfig = {
           options: SITE_TRACKS.map((value) => ({ label: value, value })),
           enumName: 'enum_clients_site_track',
         },
-        {
-          name: 'embedHeight',
-          type: 'select',
-          options: EMBED_HEIGHTS.map((value) => ({ label: value, value })),
-          enumName: 'enum_clients_site_embed_height',
-        },
+        jsonField({
+          // Read only to rebuild the Install tab's iframe snippet, never queried: one column.
+          name: 'embed',
+          schemaTitle: 'ClientEmbedOptions',
+          schema: z
+            .object({ height: z.enum(EMBED_HEIGHTS), theme: z.enum(EMBED_THEMES) })
+            .partial()
+            .strict()
+            .nullable(),
+        }),
       ],
     },
     {
