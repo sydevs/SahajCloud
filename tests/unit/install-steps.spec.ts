@@ -52,6 +52,11 @@ const snippetsOf = (step: Step) =>
   step.actions.flatMap((action) =>
     typeof action !== 'string' && action.snippet ? [action.snippet] : [],
   )
+/** The choices a step offers above its snippet. */
+const choicesOf = (step: Step) =>
+  step.actions.flatMap((action) =>
+    typeof action !== 'string' && action.choice ? [action.choice] : [],
+  )
 const TRACK_IDS = Object.keys(tracks) as TrackId[]
 
 describe('the four platform choices', () => {
@@ -301,16 +306,9 @@ describe('what each track prefills', () => {
   })
 
   it('offers the height and colour choices on the iframe track alone, which cannot size itself', () => {
-    const offering = (Object.keys(tracks) as (keyof typeof tracks)[]).filter((id) =>
-      allSteps(tracks[id]).some((step) =>
-        step.actions.some((action) => typeof action === 'object' && action.choice),
-      ),
-    )
+    const offering = TRACK_IDS.filter((id) => allSteps(tracks[id]).flatMap(choicesOf).length > 0)
     expect(offering).toEqual(['iframe'])
-    const choices = tracks.iframe.steps[0].actions.flatMap((action) =>
-      typeof action === 'object' && action.choice ? [action.choice] : [],
-    )
-    expect(choices).toEqual(['embed-height', 'embed-theme'])
+    expect(tracks.iframe.steps.flatMap(choicesOf)).toEqual(['height', 'theme'])
   })
 
   it('gives a custom site both endpoints, prefilled with its own key', () => {

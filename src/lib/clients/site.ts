@@ -19,7 +19,7 @@ import type {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
 import { addDays } from '@/lib/eventVerification/periods'
-import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
+import type { ClientEmbedOptions, ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /** What every part of the CMS knows of a track. The Install tab adds its wording (`TRACK_META`). */
@@ -130,10 +130,10 @@ export const EMBED_THEMES = ['auto', 'light', 'dark'] as const
 export type EmbedTheme = (typeof EMBED_THEMES)[number]
 
 /** What the Install tab builds the iframe snippet from, as `site.embed` stores it. */
-export interface EmbedOptions {
-  height?: EmbedHeight
-  theme?: EmbedTheme
-}
+export type EmbedOptions = NonNullable<ClientEmbedOptions>
+
+/** The iframe snippet's choices before a volunteer makes any. */
+export const DEFAULT_EMBED: Required<EmbedOptions> = { height: '80vh', theme: 'auto' }
 
 /** What a service's `site` group holds, as far as these helpers read it. */
 export interface SiteFields {

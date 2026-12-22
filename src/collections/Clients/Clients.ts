@@ -821,9 +821,8 @@ export const Clients: CollectionConfig = {
           name: 'embed',
           schemaTitle: 'ClientEmbedOptions',
           schema: z
-            .object({ height: z.enum(EMBED_HEIGHTS), theme: z.enum(EMBED_THEMES) })
+            .strictObject({ height: z.enum(EMBED_HEIGHTS), theme: z.enum(EMBED_THEMES) })
             .partial()
-            .strict()
             .nullable(),
         }),
       ],

@@ -3,7 +3,7 @@ import type { AdminViewServerProps } from 'payload'
 import { DefaultTemplate } from '@payloadcms/next/templates'
 import { SetStepNav } from '@payloadcms/ui'
 
-import { PUBLIC_ATLAS_ORIGIN } from '@/lib/atlas/publicUrl'
+import { ATLAS_FRAME_ALLOW, PUBLIC_ATLAS_ORIGIN } from '@/lib/atlas/publicUrl'
 
 import { requireAdminAccess } from './helpers/requireAdminAccess'
 
@@ -38,9 +38,7 @@ export default function AtlasMapView({
     >
       <SetStepNav nav={[{ label: 'Public Map' }]} />
       <iframe
-        // ⚠ Each of these fails silently when left out: the map's "find my
-        // location", Copy link and Share (`docs/embedding.md`, Permissions Policy).
-        allow="geolocation; clipboard-write; web-share"
+        allow={ATLAS_FRAME_ALLOW}
         src={PUBLIC_ATLAS_ORIGIN}
         style={{ width: '100%', height: 'calc(100dvh - 5.5rem)', border: 0, display: 'block' }}
         title="Sahaj Atlas Map"

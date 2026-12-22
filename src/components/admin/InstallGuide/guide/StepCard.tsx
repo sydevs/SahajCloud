@@ -1,7 +1,7 @@
 'use client'
 
 import type { StepStatus } from '../model/installModel'
-import type { Action, ChoiceId, ReferenceTable, Step, TrackId } from '../steps/trackMeta'
+import type { Action, ReferenceTable, Step, TrackId } from '../steps/trackMeta'
 
 import { Button, Collapsible, FieldDescription } from '@payloadcms/ui'
 import React, { useState } from 'react'
@@ -10,7 +10,7 @@ import { CopyBlock } from '@/components/admin/CopyBlock'
 import { StackedTable } from '@/components/admin/helpers/stackedTable'
 import { StatusIcon } from '@/components/admin/ReadinessField/StatusIcon'
 import { ToggleGroup } from '@/components/admin/ToggleGroupField/ToggleGroup'
-import type { EmbedHeight, EmbedTheme } from '@/lib/clients/site'
+import type { EmbedHeight, EmbedOptions, EmbedTheme } from '@/lib/clients/site'
 
 import styles from '../InstallGuide.module.css'
 import { Inline, NoticeBanner } from './parts'
@@ -34,20 +34,15 @@ const EMBED_THEME_LABELS: ChoiceLabels<EmbedTheme> = {
   dark: { label: 'Dark', description: 'Always dark, for a dark page.' },
 }
 
-const CHOICES: Record<ChoiceId, { ariaLabel: string; labels: ChoiceLabels<string> }> = {
-  'embed-height': { ariaLabel: 'Map height', labels: EMBED_HEIGHT_LABELS },
-  'embed-theme': { ariaLabel: 'Map colours', labels: EMBED_THEME_LABELS },
+const CHOICES: Record<keyof EmbedOptions, { ariaLabel: string; labels: ChoiceLabels<string> }> = {
+  height: { ariaLabel: 'Map height', labels: EMBED_HEIGHT_LABELS },
+  theme: { ariaLabel: 'Map colours', labels: EMBED_THEME_LABELS },
 }
 
-interface ChoiceState<T extends string> {
-  value: T
-  onChange: (next: T) => void
-}
-
-/** The value each choice a step offers reads and sets. */
-export interface Choices {
-  'embed-height': ChoiceState<EmbedHeight>
-  'embed-theme': ChoiceState<EmbedTheme>
+/** The iframe snippet's choices, which a step's `choice` reads one of and sets. */
+interface EmbedChoices {
+  value: Required<EmbedOptions>
+  onChange: (patch: EmbedOptions) => void
 }
 
 /** One card in a section: its title, its light, and whatever a check says folds or opens it. */
@@ -87,12 +82,12 @@ export function StepCard({
 export function StepBody({
   step,
   status,
-  choices,
+  embed,
   onSwitch,
 }: {
   step: Pick<Step, 'actions' | 'notice'>
   status?: StepStatus
-  choices?: Choices
+  embed?: EmbedChoices
   onSwitch?: (to: TrackId) => void
 }): React.ReactElement {
   const failed = status?.state === 'fail'
@@ -107,7 +102,7 @@ export function StepBody({
         {/* By position: a step's actions are a fixed list, and a snippet's text
             changes with the choices above it. */}
         {step.actions.map((action, index) => (
-          <ActionItem action={action} choices={choices} key={index} />
+          <ActionItem action={action} embed={embed} key={index} />
         ))}
       </ol>
 
@@ -137,7 +132,7 @@ function useFoldKey(state: StepStatus['state'] | undefined): string {
  * One instruction, with what it needs right under it: a value to copy, or a file
  * to download.
  */
-function ActionItem({ action, choices }: { action: Action; choices?: Choices }) {
+function ActionItem({ action, embed }: { action: Action; embed?: EmbedChoices }) {
   if (typeof action === 'string') {
     return (
       <li>
@@ -159,9 +154,7 @@ function ActionItem({ action, choices }: { action: Action; choices?: Choices }) 
         </ul>
       ) : null}
       {table ? <ActionTable table={table} /> : null}
-      {choice && choices ? (
-        <ChoiceToggle id={choice} state={choices[choice] as ChoiceState<string>} />
-      ) : null}
+      {choice && embed ? <ChoiceToggle embed={embed} id={choice} /> : null}
       {download ? (
         <div className={styles.inlineValue}>
           <Button buttonStyle="primary" el="anchor" margin={false} size="small" url={download.url}>
@@ -214,17 +207,18 @@ function StepState({ status, unobservable }: { status?: StepStatus; unobservable
 }
 
 /** One choice above a snippet: its options, and what the chosen one does. */
-function ChoiceToggle({ id, state }: { id: ChoiceId; state: ChoiceState<string> }) {
+function ChoiceToggle({ embed, id }: { embed: EmbedChoices; id: keyof EmbedOptions }) {
   const { ariaLabel, labels } = CHOICES[id]
+  const value = embed.value[id]
   return (
     <div className={styles.inlineChoice}>
       <ToggleGroup
         aria-label={ariaLabel}
-        onChange={state.onChange}
-        options={Object.entries(labels).map(([value, { label }]) => ({ label, value }))}
-        value={state.value}
+        onChange={(next) => embed.onChange({ [id]: next })}
+        options={Object.entries(labels).map(([option, { label }]) => ({ label, value: option }))}
+        value={value}
       />
-      <FieldDescription description={labels[state.value].description} path={id} />
+      <FieldDescription description={labels[value].description} path={id} />
     </div>
   )
 }

@@ -187,11 +187,14 @@ describe('iframeSnippet', () => {
   })
 
   it('gives the frame the chosen height, since a frame cannot grow', () => {
-    const style = (height: '640px' | '100vh' | undefined) =>
-      iframeSnippet({ ...VALUES, embed: { height } }).match(/style="([^"]*)"/)?.[1]
-    expect(style('640px')).toBe('border:0;display:block;height:640px')
-    expect(style('100vh')).toContain('height:100vh')
-    expect(style(undefined)).toContain('height:80vh')
+    const style = (snippet: string) => snippet.match(/style="([^"]*)"/)?.[1]
+    expect(style(iframeSnippet({ ...VALUES, embed: { height: '640px' } }))).toBe(
+      'border:0;display:block;height:640px',
+    )
+    expect(style(iframeSnippet({ ...VALUES, embed: { height: '100vh' } }))).toContain(
+      'height:100vh',
+    )
+    expect(style(iframeSnippet(VALUES))).toContain('height:80vh')
   })
 
   it('pins a colour scheme only when one is chosen', () => {

@@ -10,7 +10,8 @@
  * Pure strings, no React, so the Install tab renders them and
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
  */
-import type { EmbedOptions } from '@/lib/clients/site'
+import { ATLAS_FRAME_ALLOW } from '@/lib/atlas/publicUrl'
+import { DEFAULT_EMBED, type EmbedOptions } from '@/lib/clients/site'
 import { matchLocale } from '@/lib/locales'
 
 /** What the generated snippets expect the router page's text element to be named. */
@@ -68,6 +69,11 @@ export function routerFunctionBase(prefix: string): string {
  */
 export function wixRouterPageName(prefix: string): string {
   return `${prefix}-page`
+}
+
+/** The widget loader's origin, with no trailing slash. */
+function widgetOrigin(values: InstallValues): string {
+  return new URL(values.widgetUrl).origin
 }
 
 /** A value going into a JavaScript string literal in generated code. */
@@ -254,9 +260,8 @@ interface CustomElementSettings {
  * serving.
  */
 export function wixCustomElementSettings(values: InstallValues): CustomElementSettings {
-  const origin = values.widgetUrl.replace(/\/+$/, '')
   return {
-    serverUrl: `${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}`,
+    serverUrl: `${widgetOrigin(values)}/auto.js?key=${encodeURIComponent(values.apiKey)}`,
     tagName: WIDGET_TAG_NAME,
   }
 }
@@ -268,36 +273,32 @@ export function wixCustomElementSettings(values: InstallValues): CustomElementSe
  * the custom-site track's catch-all requirement is about.
  */
 export function widgetSnippet(values: InstallValues, options: { routing: boolean }): string {
-  const origin = values.widgetUrl.replace(/\/+$/, '')
   const routing = options.routing ? `&routing=path&base=${encodeURI(values.atlasUrl)}` : ''
-  return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}"></script>
+  return `<script type="module" src="${widgetOrigin(values)}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}"></script>
 <${WIDGET_TAG_NAME}></${WIDGET_TAG_NAME}>`
 }
 
 /**
- * The iframe an iframe-only site pastes: the embed contract's own, for a platform that strips
- * `<script>` (sydevs/SahajAtlasWeb `docs/embedding.md`, "Iframe — when you cannot add a script").
+ * The iframe an iframe-only site pastes, for a platform that strips `<script>`
+ * (sydevs/SahajAtlasWeb `docs/embedding.md`, "Iframe — when you cannot add a script").
  *
  * It names the service's language, since a frame cannot read the host page's `<html lang>` and
- * would otherwise follow the browser's; and no `routing`, since it has no URLs of its own.
- *
- * ⚠ **`allow` is not decoration**: a cross-origin frame is denied geolocation, the clipboard and
- * the share sheet by default, and each fails silently. **A height**, because a frame's height is
- * the host's alone and the widget cannot grow it.
+ * would otherwise follow the browser's; and no `routing`, since it has no URLs of its own. **A
+ * height**, because a frame's height is the host's alone and the widget cannot grow it.
  */
 export function iframeSnippet(values: InstallValues): string {
-  const origin = values.widgetUrl.replace(/\/+$/, '')
   // A language with no locale names none, rather than pinning every visitor to English.
   const matched = matchLocale(values.language)
   const locale = matched ? `&locale=${matched}` : ''
-  const { height = '80vh', theme = 'auto' } = values.embed ?? {}
+  const { height, theme } = { ...DEFAULT_EMBED, ...values.embed }
   const themed = theme === 'auto' ? '' : `&theme=${theme}`
+  // shortcut: the title is English on every site; translate it once the CMS holds a string for it.
   return `<iframe
-  src="${origin}/?key=${encodeURIComponent(values.apiKey)}${locale}${themed}"
+  src="${widgetOrigin(values)}/?key=${encodeURIComponent(values.apiKey)}${locale}${themed}"
   title="Find a meditation class near you"
   width="100%"
   loading="lazy"
-  allow="geolocation; clipboard-write; web-share"
+  allow="${ATLAS_FRAME_ALLOW}"
   style="border:0;display:block;height:${height}"
 ></iframe>`
 }
