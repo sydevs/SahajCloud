@@ -473,8 +473,7 @@ async function ensureRegions(
   if (!state) {
     if (!stateId || !mapboxState?.name)
       return { reasons: [`Mapbox named no state for ${placeName}`] }
-    const { name } = mapboxState
-    const isoCode = currentIsoCode(mapboxState.isoCode)
+    const { name, isoCode } = mapboxState
     const id = await createRegion(run, req, {
       level: 'region',
       parent: run.india,
@@ -492,16 +491,6 @@ async function ensureRegions(
   })
   created.city = { placeId, id: cityId, name: placeName, parent: state.name }
   return { cityId, created }
-}
-
-/**
- * Mapbox still answers with codes ISO 3166-2 has since replaced, while the
- * outlines a state region draws are keyed by the current ones (`shapeOf`).
- */
-const RENAMED_ISO_CODES: Record<string, string> = { 'IN-TS': 'IN-TG' }
-
-function currentIsoCode(code: null | string): null | string {
-  return code ? (RENAMED_ISO_CODES[code] ?? code) : null
 }
 
 async function createRegion(
@@ -554,7 +543,7 @@ function stateRegionOf(
     run.states.find(
       (state) =>
         (by.mapboxId && state.mapboxId === by.mapboxId) ||
-        (by.isoCode && state.isoCode === currentIsoCode(by.isoCode)) ||
+        (by.isoCode && state.isoCode === by.isoCode) ||
         (name && state.name.toLowerCase() === name),
     ) ?? null
   )
