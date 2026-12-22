@@ -24,7 +24,7 @@ import {
 } from '../../src/components/admin/InstallGuide/model/milestones'
 import { tracksFor } from '../../src/components/admin/InstallGuide/steps/steps'
 import { SIZING_HELP, TRACK_META } from '../../src/components/admin/InstallGuide/steps/trackMeta'
-import { reportedMountsFor } from '../../src/lib/clients/site'
+import { DEFAULT_EMBED, reportedMountsFor } from '../../src/lib/clients/site'
 import { CANONICAL_FAILURE_LIMIT, EMPTY_PAGE_RECORD } from '../../src/lib/clients/verification'
 
 /**
@@ -50,6 +50,7 @@ const TRACK = tracksFor({
   cmsUrl: 'https://cms.example.org',
   pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
+  embed: DEFAULT_EMBED,
 }).wix
 
 const ONTARIO = { name: 'Ontario', fallback: false, heldBy: null }
@@ -760,6 +761,7 @@ describe('buildInstallModel — class addresses on a custom site', () => {
     cmsUrl: 'https://cms.example.org',
     pageUrl: 'https://sahajayoga.ca/free-classes',
     widgetUrl: 'https://sahajatlas.com',
+    embed: DEFAULT_EMBED,
   }).custom
   const KEY = 'https://sahajayoga.ca/free-classes'
   const report = (routing: 'path' | 'query'): EmbedMetadata => ({
@@ -815,6 +817,7 @@ describe('a track with no search listings', () => {
     cmsUrl: 'https://cms.example.org',
     pageUrl: 'https://sahajayoga.ca/free-classes',
     widgetUrl: 'https://sahajatlas.com',
+    embed: DEFAULT_EMBED,
   }).iframe
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const failing = verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })

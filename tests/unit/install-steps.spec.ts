@@ -19,7 +19,7 @@ import {
   type TrackId,
   TRACKS_BY_PLATFORM,
 } from '../../src/components/admin/InstallGuide/steps/trackMeta'
-import { asksInSiteLanguage, hasSearchListings } from '../../src/lib/clients/site'
+import { asksInSiteLanguage, DEFAULT_EMBED, hasSearchListings } from '../../src/lib/clients/site'
 
 /**
  * The Install tab's content, and the couplings a component cannot check.
@@ -36,6 +36,7 @@ const VALUES = {
   cmsUrl: 'https://cms.sahajatlas.com',
   pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
+  embed: DEFAULT_EMBED,
 }
 
 const tracks = tracksFor(VALUES)

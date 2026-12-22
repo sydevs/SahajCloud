@@ -11,7 +11,7 @@
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
  */
 import { ATLAS_FRAME_ALLOW } from '@/lib/atlas/publicUrl'
-import { DEFAULT_EMBED, type EmbedOptions, LIST_ONLY_EMBED_HEIGHT } from '@/lib/clients/site'
+import { type EmbedOptions, LIST_ONLY_EMBED_HEIGHT } from '@/lib/clients/site'
 import { matchLocale } from '@/lib/locales'
 
 /** What the generated snippets expect the router page's text element to be named. */
@@ -40,8 +40,8 @@ export interface InstallValues {
   cmsUrl: string
   /** The widget loader's origin, from `SAHAJATLAS_URL`. */
   widgetUrl: string
-  /** The iframe's height and colour scheme. */
-  embed?: EmbedOptions
+  /** The iframe's height and colour scheme. `useInstall` seeds both before any choice is made. */
+  embed: Required<EmbedOptions>
   /** `Clients.language`, a bare ISO 639-1 subtag. */
   language?: string | null
 }
@@ -290,7 +290,7 @@ export function iframeSnippet(values: InstallValues): string {
   // A language with no locale names none, rather than pinning every visitor to English.
   const matched = matchLocale(values.language)
   const locale = matched ? `&locale=${matched}` : ''
-  const { height, theme } = { ...DEFAULT_EMBED, ...values.embed }
+  const { height, theme } = values.embed
   const themed = theme === 'auto' ? '' : `&theme=${theme}`
   const listOnly = height === LIST_ONLY_EMBED_HEIGHT ? '&map=false' : ''
   // shortcut: the title is English on every site; translate it once the CMS holds a string for it.

@@ -12,6 +12,7 @@ import {
   wixRoutersTemplate,
 } from '../../src/components/admin/InstallGuide/steps/templates'
 import { isValidWixPrefix } from '../../src/lib/atlas/wixPrefix'
+import { DEFAULT_EMBED, type EmbedOptions } from '../../src/lib/clients/site'
 
 /**
  * ⚠ **Fixture pre-mortem.** `VALUES` assumes only that `cmsUrl` and `widgetUrl` are
@@ -27,7 +28,11 @@ const VALUES = {
   cmsUrl: 'https://cms.sahajatlas.com/',
   pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com/',
+  embed: DEFAULT_EMBED,
 }
+
+/** The fixture with one embed choice made, the other left at its default. */
+const withEmbed = (embed: EmbedOptions) => ({ ...VALUES, embed: { ...DEFAULT_EMBED, ...embed } })
 
 describe('routerFunctionBase', () => {
   it('turns hyphens into underscores, which Wix requires and a prefix allows', () => {
@@ -157,7 +162,7 @@ describe('wixCustomElementSettings', () => {
 
 describe('widgetSnippet', () => {
   it('gives the element no height, which the widget overrides to grow to fit', () => {
-    const snippet = widgetSnippet({ ...VALUES, embed: { height: '640px' } }, { routing: false })
+    const snippet = widgetSnippet(withEmbed({ height: '640px' }), { routing: false })
     expect(snippet.split('\n')[1]).toBe(`<${WIDGET_TAG_NAME}></${WIDGET_TAG_NAME}>`)
   })
 
@@ -188,24 +193,22 @@ describe('iframeSnippet', () => {
 
   it('gives the frame the chosen height, since a frame cannot grow', () => {
     const style = (snippet: string) => snippet.match(/style="([^"]*)"/)?.[1]
-    expect(style(iframeSnippet({ ...VALUES, embed: { height: '640px' } }))).toBe(
+    expect(style(iframeSnippet(withEmbed({ height: '640px' })))).toBe(
       'border:0;display:block;height:640px',
     )
-    expect(style(iframeSnippet({ ...VALUES, embed: { height: '100vh' } }))).toContain(
-      'height:100vh',
-    )
+    expect(style(iframeSnippet(withEmbed({ height: '100vh' })))).toContain('height:100vh')
     expect(style(iframeSnippet(VALUES))).toContain('height:80vh')
   })
 
   it('drops the map at the fixed height, which the embed guide asks for in a frame', () => {
-    expect(iframeSnippet({ ...VALUES, embed: { height: '640px' } })).toContain('&map=false')
-    expect(iframeSnippet({ ...VALUES, embed: { height: '80vh' } })).not.toContain('map=')
-    expect(iframeSnippet({ ...VALUES, embed: { height: '100vh' } })).not.toContain('map=')
+    expect(iframeSnippet(withEmbed({ height: '640px' }))).toContain('&map=false')
+    expect(iframeSnippet(withEmbed({ height: '80vh' }))).not.toContain('map=')
+    expect(iframeSnippet(withEmbed({ height: '100vh' }))).not.toContain('map=')
   })
 
   it('pins a colour scheme only when one is chosen', () => {
-    expect(iframeSnippet({ ...VALUES, embed: { theme: 'dark' } })).toContain('&theme=dark')
-    expect(iframeSnippet({ ...VALUES, embed: { theme: 'auto' } })).not.toContain('theme=')
+    expect(iframeSnippet(withEmbed({ theme: 'dark' }))).toContain('&theme=dark')
+    expect(iframeSnippet(withEmbed({ theme: 'auto' }))).not.toContain('theme=')
     expect(iframeSnippet(VALUES)).not.toContain('theme=')
   })
 
