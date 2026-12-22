@@ -196,8 +196,21 @@ describe('iframeSnippet', () => {
     expect(snippet).toContain('src="https://sahajatlas.com/?key=abc-123"')
     expect(snippet).toContain('allow="geolocation; clipboard-write; web-share"')
     expect(snippet).toMatch(/title="[^"]+"/)
-    expect(snippet).toMatch(/height="\d+"/)
     expect(snippet).not.toContain('sandbox')
+  })
+
+  it('gives every choice a definite height, since a frame cannot grow', () => {
+    const style = (embedHeight: 'fixed' | 'screen' | 'window') =>
+      iframeSnippet({ ...VALUES, embedHeight }).match(/style="([^"]*)"/)?.[1]
+    expect(style('fixed')).toContain('height:640px')
+    expect(style('screen')).toContain('height:80vh')
+    expect(style('window')).toContain('height:100vh')
+  })
+
+  it('pins a colour scheme only when one is chosen', () => {
+    expect(iframeSnippet({ ...VALUES, theme: 'dark' })).toContain('&theme=dark')
+    expect(iframeSnippet({ ...VALUES, theme: 'auto' })).not.toContain('theme=')
+    expect(iframeSnippet(VALUES)).not.toContain('theme=')
   })
 
   it('names the language as a locale the widget offers', () => {

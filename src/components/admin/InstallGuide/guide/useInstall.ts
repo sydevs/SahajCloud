@@ -1,7 +1,7 @@
 'use client'
 
 import type { MapPageRow, PageOption } from '../model/mapPageRows'
-import type { InstallValues } from '../steps/templates'
+import type { EmbedTheme, InstallValues } from '../steps/templates'
 import type { SitePlatformId, TrackId } from '../steps/trackMeta'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -83,6 +83,8 @@ export function useInstall(props: InstallGuideProps) {
   const [addressInput, setAddressInput] = useState(() => (hasPage && primaryPageUrl(saved)) || '')
   const [embedHeight, setEmbedHeightState] = useState<EmbedHeight>(saved.embedHeight ?? 'screen')
   const [language, setLanguageState] = useState(props.initialLanguage)
+  // shortcut: not saved, so the tab reopens on `auto`; store it on `site` if volunteers come back to it.
+  const [embedTheme, setEmbedTheme] = useState<EmbedTheme>('auto')
   const [polled, setPolled] = useState(props.initial)
   const owned = useMemo(() => ownedHost(polled) !== null, [polled])
   const embedMetadata = useMemo(
@@ -121,8 +123,9 @@ export function useInstall(props: InstallGuideProps) {
       widgetUrl,
       embedHeight,
       language,
+      theme: embedTheme,
     }
-  }, [apiKey, atlasPath, address.host, cmsUrl, widgetUrl, embedHeight, language])
+  }, [apiKey, atlasPath, address.host, cmsUrl, widgetUrl, embedHeight, language, embedTheme])
 
   const tracks = useMemo(() => tracksFor(values), [values])
   const activeTrack = track ? tracks[track] : null
@@ -385,7 +388,10 @@ export function useInstall(props: InstallGuideProps) {
     },
     busy,
     choosePlatform,
-    embedHeight: { onChange: setEmbedHeight, value: embedHeight },
+    choices: {
+      'embed-height': { onChange: setEmbedHeight, value: embedHeight },
+      'embed-theme': { onChange: setEmbedTheme, value: embedTheme },
+    },
     hasPage,
     language: { onChange: setLanguage, value: language },
     /** The page the live headline names. An app's map is on no page to open. */

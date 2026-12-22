@@ -119,12 +119,7 @@ function InstallStep({
       title={number === null ? step.title : `${number}. ${step.title}`}
       unobservable={step.unobservable}
     >
-      <StepBody
-        height={install.embedHeight}
-        onSwitch={install.switchTo}
-        status={status}
-        step={step}
-      />
+      <StepBody choices={install.choices} onSwitch={install.switchTo} status={status} step={step} />
     </StepCard>
   )
 }

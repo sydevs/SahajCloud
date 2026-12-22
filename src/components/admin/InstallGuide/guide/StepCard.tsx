@@ -1,7 +1,8 @@
 'use client'
 
 import type { StepStatus } from '../model/installModel'
-import type { Action, ReferenceTable, Step, TrackId } from '../steps/trackMeta'
+import type { EmbedTheme } from '../steps/templates'
+import type { Action, ChoiceId, ReferenceTable, Step, TrackId } from '../steps/trackMeta'
 
 import { Button, Collapsible, FieldDescription } from '@payloadcms/ui'
 import React, { useState } from 'react'
@@ -15,8 +16,10 @@ import type { EmbedHeight } from '@/lib/clients/site'
 import styles from '../InstallGuide.module.css'
 import { Inline, NoticeBanner } from './parts'
 
+type ChoiceLabels<T extends string> = Record<T, { label: string; description: string }>
+
 /** What each map height does, in the volunteer's terms. */
-const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: string }> = {
+const EMBED_HEIGHT_LABELS: ChoiceLabels<EmbedHeight> = {
   fixed: {
     label: '640 pixels',
     description: 'The same height on every screen.',
@@ -31,10 +34,30 @@ const EMBED_HEIGHT_LABELS: Record<EmbedHeight, { label: string; description: str
   },
 }
 
-/** The map height a step's `embed-height` choice reads and sets. */
-interface HeightChoice {
-  value: EmbedHeight
-  onChange: (next: EmbedHeight) => void
+/** What each colour scheme does in a frame, which cannot see the page around it. */
+const EMBED_THEME_LABELS: ChoiceLabels<EmbedTheme> = {
+  auto: {
+    label: 'Visitor’s device',
+    description: 'Light or dark, as each visitor’s device is set.',
+  },
+  light: { label: 'Light', description: 'Always light, for a light page.' },
+  dark: { label: 'Dark', description: 'Always dark, for a dark page.' },
+}
+
+const CHOICES: Record<ChoiceId, { ariaLabel: string; labels: ChoiceLabels<string> }> = {
+  'embed-height': { ariaLabel: 'Map height', labels: EMBED_HEIGHT_LABELS },
+  'embed-theme': { ariaLabel: 'Map colours', labels: EMBED_THEME_LABELS },
+}
+
+interface ChoiceState<T extends string> {
+  value: T
+  onChange: (next: T) => void
+}
+
+/** The value each choice a step offers reads and sets. */
+export interface Choices {
+  'embed-height': ChoiceState<EmbedHeight>
+  'embed-theme': ChoiceState<EmbedTheme>
 }
 
 /** One card in a section: its title, its light, and whatever a check says folds or opens it. */
@@ -74,12 +97,12 @@ export function StepCard({
 export function StepBody({
   step,
   status,
-  height,
+  choices,
   onSwitch,
 }: {
   step: Pick<Step, 'actions' | 'notice'>
   status?: StepStatus
-  height?: HeightChoice
+  choices?: Choices
   onSwitch?: (to: TrackId) => void
 }): React.ReactElement {
   const failed = status?.state === 'fail'
@@ -91,10 +114,10 @@ export function StepBody({
         </div>
       ) : null}
       <ol className={styles.actions}>
-        {/* By position: a step's actions are a fixed list, and the custom snippet's
-            text changes with the height chosen inside it. */}
+        {/* By position: a step's actions are a fixed list, and a snippet's text
+            changes with the choices above it. */}
         {step.actions.map((action, index) => (
-          <ActionItem action={action} height={height} key={index} />
+          <ActionItem action={action} choices={choices} key={index} />
         ))}
       </ol>
 
@@ -124,7 +147,7 @@ function useFoldKey(state: StepStatus['state'] | undefined): string {
  * One instruction, with what it needs right under it: a value to copy, or a file
  * to download.
  */
-function ActionItem({ action, height }: { action: Action; height?: HeightChoice }) {
+function ActionItem({ action, choices }: { action: Action; choices?: Choices }) {
   if (typeof action === 'string') {
     return (
       <li>
@@ -146,22 +169,8 @@ function ActionItem({ action, height }: { action: Action; height?: HeightChoice 
         </ul>
       ) : null}
       {table ? <ActionTable table={table} /> : null}
-      {choice === 'embed-height' && height ? (
-        <div className={styles.inlineChoice}>
-          <ToggleGroup
-            aria-label="Map height"
-            onChange={(next) => height.onChange(next as EmbedHeight)}
-            options={(Object.keys(EMBED_HEIGHT_LABELS) as EmbedHeight[]).map((id) => ({
-              label: EMBED_HEIGHT_LABELS[id].label,
-              value: id,
-            }))}
-            value={height.value}
-          />
-          <FieldDescription
-            description={EMBED_HEIGHT_LABELS[height.value].description}
-            path="embedHeight"
-          />
-        </div>
+      {choice && choices ? (
+        <ChoiceToggle id={choice} state={choices[choice] as ChoiceState<string>} />
       ) : null}
       {download ? (
         <div className={styles.inlineValue}>
@@ -212,4 +221,20 @@ function StepState({ status, unobservable }: { status?: StepStatus; unobservable
     )
   }
   return unobservable ? <span className={styles.stateQuiet}>Not checked automatically</span> : null
+}
+
+/** One choice above a snippet: its options, and what the chosen one does. */
+function ChoiceToggle({ id, state }: { id: ChoiceId; state: ChoiceState<string> }) {
+  const { ariaLabel, labels } = CHOICES[id]
+  return (
+    <div className={styles.inlineChoice}>
+      <ToggleGroup
+        aria-label={ariaLabel}
+        onChange={state.onChange}
+        options={Object.entries(labels).map(([value, { label }]) => ({ label, value }))}
+        value={state.value}
+      />
+      <FieldDescription description={labels[state.value].description} path={id} />
+    </div>
+  )
 }

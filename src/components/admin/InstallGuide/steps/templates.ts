@@ -43,7 +43,19 @@ export interface InstallValues {
   embedHeight?: EmbedHeight
   /** `Clients.language`, a bare ISO 639-1 subtag. */
   language?: string | null
+  /** The colour scheme a framed atlas is pinned to. Defaults to `auto`. */
+  theme?: EmbedTheme
 }
+
+/**
+ * The widget's `theme` values (sydevs/SahajAtlasWeb `docs/embedding.md`, "Parameters").
+ *
+ * Offered on the iframe track alone: `auto` matches the colour behind the element, which a
+ * script embed can read and a frame cannot — in a frame it follows the visitor's device.
+ */
+export const EMBED_THEMES = ['auto', 'light', 'dark'] as const
+
+export type EmbedTheme = (typeof EMBED_THEMES)[number]
 
 /** The element's inline style per choice; `null` is the window-filling map. */
 const EMBED_HEIGHT_STYLE: Record<EmbedHeight, string | null> = {
@@ -294,22 +306,24 @@ export function widgetSnippet(values: InstallValues, options: { routing: boolean
  * would otherwise follow the browser's; and no `routing`, since it has no URLs of its own.
  *
  * ⚠ **`allow` is not decoration**: a cross-origin frame is denied geolocation, the clipboard and
- * the share sheet by default, and each fails silently. **A fixed height**, because a frame's
- * height is the host's alone and the widget cannot grow it.
+ * the share sheet by default, and each fails silently. **Every choice is a definite height**,
+ * the window's included, because a frame's height is the host's alone and the widget cannot
+ * grow it.
  */
 export function iframeSnippet(values: InstallValues): string {
   const origin = values.widgetUrl.replace(/\/+$/, '')
   // A language with no locale names none, rather than pinning every visitor to English.
   const matched = matchLocale(values.language)
   const locale = matched ? `&locale=${matched}` : ''
+  const theme = values.theme && values.theme !== 'auto' ? `&theme=${values.theme}` : ''
+  const height = EMBED_HEIGHT_STYLE[values.embedHeight ?? 'screen'] ?? 'display:block;height:100vh'
   return `<iframe
-  src="${origin}/?key=${encodeURIComponent(values.apiKey)}${locale}"
+  src="${origin}/?key=${encodeURIComponent(values.apiKey)}${locale}${theme}"
   title="Find a meditation class near you"
   width="100%"
-  height="640"
   loading="lazy"
   allow="geolocation; clipboard-write; web-share"
-  style="border: 0"
+  style="border:0;${height}"
 ></iframe>`
 }
 

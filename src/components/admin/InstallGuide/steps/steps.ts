@@ -544,8 +544,10 @@ export function tracksFor(values: InstallValues): Record<TrackId, Track> {
           title: 'Add the map',
           actions: [
             'Add an HTML or “embed code” block where the map should appear.',
+            { text: 'Choose the map’s height:', choice: 'embed-height' },
+            { text: 'Choose its colours:', choice: 'embed-theme' },
             {
-              text: 'Paste this into it and publish:',
+              text: 'Paste this into the block and publish:',
               snippet: { label: 'Embed snippet', value: iframeSnippet(values), kind: 'html' },
             },
           ],

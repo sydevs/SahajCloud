@@ -70,6 +70,9 @@ export const SIZING_HELP: { anchor: string; intro: string; steps: string[]; titl
   ],
 }
 
+/** A choice a step offers, which changes the snippet below it. */
+export type ChoiceId = 'embed-height' | 'embed-theme'
+
 /** One instruction, with the value or file it needs right beside it. */
 export type Action =
   | string
@@ -80,7 +83,7 @@ export type Action =
       /** Alternatives, shown as bullets under the sentence — one per editor, say. */
       items?: string[]
       /** A choice the volunteer makes here, which changes the snippet below it. */
-      choice?: 'embed-height'
+      choice?: ChoiceId
       table?: ReferenceTable
     }
 
