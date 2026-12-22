@@ -216,8 +216,8 @@ function contextLayerId(entry: MapboxContextLayer | undefined): string | null {
   return entry?.mapbox_id ?? entry?.id ?? null
 }
 
-/** The `feature_type`s that are a town, which a place lookup is answered with. */
-const TOWN_FEATURE_TYPES = new Set(['place', 'locality'])
+/** The layers that are a town, which a place lookup asks for and is answered with. */
+const TOWN_LAYERS: readonly string[] = ['place', 'locality']
 
 interface LookupScope {
   /** The state or province as the row wrote it — a name or a code. */
@@ -244,8 +244,8 @@ export type GeocodeLocationArgs = LookupScope &
  * as an approximate answer rather than a miss.
  */
 const LOOKUP_TYPES: Record<GeocodeLocationArgs['kind'], string> = {
-  address: 'address,street,postcode,place,locality',
-  place: 'place,locality',
+  address: ['address', 'street', 'postcode', ...TOWN_LAYERS].join(','),
+  place: TOWN_LAYERS.join(','),
   postcode: 'postcode',
 }
 
@@ -400,7 +400,7 @@ function townLayer(feature: MapboxFeature | null): MapboxContextLayer | undefine
   const featureType = properties?.feature_type
   return (
     properties?.context?.place ??
-    (featureType && TOWN_FEATURE_TYPES.has(featureType)
+    (featureType && TOWN_LAYERS.includes(featureType)
       ? { mapbox_id: properties?.mapbox_id, name: properties?.name }
       : undefined) ??
     properties?.context?.locality
