@@ -271,8 +271,8 @@ const ServerEnvSchema = ClientEnvSchema.extend({
 
   /**
    * SYCenters API credentials (`app` and `accessToken` headers), issued by info@sycenters.org.
-   * Optional: unset, the monthly `syncSyCenters` run reports itself unconfigured and imports
-   * nothing.
+   * Optional: unset, a `syncSyCenters` run fails — an alert in production, an expected answer
+   * anywhere else.
    */
   SYCENTERS_APP_ID: z.string().min(1).optional(),
   SYCENTERS_ACCESS_TOKEN: z.string().min(1).optional(),

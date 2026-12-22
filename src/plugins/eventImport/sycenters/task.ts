@@ -14,9 +14,11 @@ import { createElement } from 'react'
 
 import { SyCentersSyncEmail } from '@/emails/SyCentersSyncEmail'
 import { CONTACT_EMAIL } from '@/lib/contact'
+import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
 import { adminUrl } from '@/lib/utilities/adminUrl'
 import { headerDisplayName } from '@/lib/utilities/emailSafeText'
 import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
+import { isProductionDeployment } from '@/plugins/storage/previewIsolation'
 
 import { syCentersApi } from './api'
 import { SYNC_SOURCE } from './eventData'
@@ -32,8 +34,11 @@ export const syncSyCentersTask: TaskConfig<'syncSyCenters'> = {
   schedule: [{ cron: '0 4 1 * *', queue: 'monthly' }],
   handler: async ({ input, req }) => {
     const api = syCentersApi()
-    // Unset in production is a missing key, which must alert.
-    if (!api) throw new Error('SYCENTERS_APP_ID and SYCENTERS_ACCESS_TOKEN are not set')
+    if (!api) {
+      const message = 'SYCENTERS_APP_ID and SYCENTERS_ACCESS_TOKEN are not set'
+      // A missing key alerts in production, and is an answer where nothing sets one.
+      throw isProductionDeployment() ? new Error(message) : new ExpectedJobFailure(message)
+    }
     const report = await syncSyCenters({ req, api, dryRun: input?.dryRun === true })
     await sendReport(req, report)
     req.payload.logger.info(

@@ -85,7 +85,7 @@ This replaces putting `SAHAJCLOUD_PREVIEW_SECRET` on the URL. A long-lived symme
 
 ### SYCenters sync
 
-- `SYCENTERS_APP_ID`, `SYCENTERS_ACCESS_TOKEN` — optional. The `app` and `accessToken` headers sycenters.org issued us (info@sycenters.org), read by the monthly `syncSyCenters` job (`src/plugins/eventImport/sycenters/`). Set them on production only: a PR preview runs no schedule. Unset, a run reports itself unconfigured and imports nothing.
+- `SYCENTERS_APP_ID`, `SYCENTERS_ACCESS_TOKEN` — optional, read by the monthly `syncSyCenters` job (`src/lib/env/server.ts`). Set them on production only: a PR preview runs no schedule.
 
 ## Secret scanning
 
