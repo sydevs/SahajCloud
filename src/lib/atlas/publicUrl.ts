@@ -10,3 +10,11 @@
  * relative path, where no `@/` alias resolves and nothing of the app may load.
  */
 export const PUBLIC_ATLAS_ORIGIN = 'https://sahajatlas.com'
+
+/**
+ * The `allow` every frame of the atlas carries: the admin's Public Map and the iframe a site pastes.
+ *
+ * ⚠ Each feature fails silently when left out — the map's "find my location", Copy link and Share
+ * (sydevs/SahajAtlasWeb `docs/embedding.md`, Permissions Policy).
+ */
+export const ATLAS_FRAME_ALLOW = 'geolocation; clipboard-write; web-share'

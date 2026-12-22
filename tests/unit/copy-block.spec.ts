@@ -34,6 +34,7 @@ vi.mock('@payloadcms/ui', () => ({
 
 const { CopyBlock } = await import('@/components/admin/CopyBlock')
 const { tracksFor } = await import('@/components/admin/InstallGuide/steps/steps')
+const { DEFAULT_EMBED } = await import('@/lib/clients/site')
 
 const VALUES = {
   apiKey: 'abc-123',
@@ -42,6 +43,7 @@ const VALUES = {
   cmsUrl: 'https://cms.sahajatlas.com',
   pageUrl: 'https://sahajayoga.ca/free-classes',
   widgetUrl: 'https://sahajatlas.com',
+  embed: DEFAULT_EMBED,
 }
 
 let container: HTMLElement

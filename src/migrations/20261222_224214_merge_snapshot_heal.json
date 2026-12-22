@@ -7895,10 +7895,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "site_embed_height": {
-          "name": "site_embed_height",
-          "type": "enum_clients_site_embed_height",
-          "typeSchema": "public",
+        "site_embed": {
+          "name": "site_embed",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -26371,15 +26370,6 @@
         "other-app"
       ]
     },
-    "public.enum_clients_site_embed_height": {
-      "name": "enum_clients_site_embed_height",
-      "schema": "public",
-      "values": [
-        "fixed",
-        "screen",
-        "window"
-      ]
-    },
     "public.enum_clients_language": {
       "name": "enum_clients_language",
       "schema": "public",
@@ -31291,6 +31281,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "856654dd-1e9c-45e4-b8ef-946817c0dd74",
+  "id": "184ec4b0-0109-4d24-a633-b9862d769ae6",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

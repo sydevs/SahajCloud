@@ -10,7 +10,8 @@
  * Pure strings, no React, so the Install tab renders them and
  * `tests/unit/wix-templates.spec.ts` pins them against the endpoint's own shape.
  */
-import type { EmbedHeight } from '@/lib/clients/site'
+import { ATLAS_FRAME_ALLOW } from '@/lib/atlas/publicUrl'
+import { type EmbedOptions, LIST_ONLY_EMBED_HEIGHT } from '@/lib/clients/site'
 import { matchLocale } from '@/lib/locales'
 
 /** What the generated snippets expect the router page's text element to be named. */
@@ -39,17 +40,10 @@ export interface InstallValues {
   cmsUrl: string
   /** The widget loader's origin, from `SAHAJATLAS_URL`. */
   widgetUrl: string
-  /** How tall a pasted embed is. Defaults to `screen`. */
-  embedHeight?: EmbedHeight
+  /** The iframe's height and colour scheme. `useInstall` seeds both before any choice is made. */
+  embed: Required<EmbedOptions>
   /** `Clients.language`, a bare ISO 639-1 subtag. */
   language?: string | null
-}
-
-/** The element's inline style per choice; `null` is the window-filling map. */
-const EMBED_HEIGHT_STYLE: Record<EmbedHeight, string | null> = {
-  fixed: 'display:block;height:640px',
-  screen: 'display:block;height:80vh',
-  window: null,
 }
 
 /**
@@ -75,6 +69,11 @@ export function routerFunctionBase(prefix: string): string {
  */
 export function wixRouterPageName(prefix: string): string {
   return `${prefix}-page`
+}
+
+/** The widget loader's origin, with no trailing slash. */
+function widgetOrigin(values: InstallValues): string {
+  return new URL(values.widgetUrl).origin
 }
 
 /** A value going into a JavaScript string literal in generated code. */
@@ -261,43 +260,48 @@ interface CustomElementSettings {
  * serving.
  */
 export function wixCustomElementSettings(values: InstallValues): CustomElementSettings {
-  const origin = values.widgetUrl.replace(/\/+$/, '')
   return {
-    serverUrl: `${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}`,
+    serverUrl: `${widgetOrigin(values)}/auto.js?key=${encodeURIComponent(values.apiKey)}`,
     tagName: WIDGET_TAG_NAME,
   }
 }
 
 /**
- * The one-line snippet a custom site or an iframe-only site pastes.
+ * The snippet a site that can carry a script pastes. No height: the widget sizes itself.
  *
  * `routing=path`, with the `base` it needs, only where the host serves the whole subtree — what
- * the custom-site track's catch-all requirement is about. An iframe-only site
- * gets neither, because it has no URLs of its own to route into.
- *
- * ⚠ **`display:block` comes with every height.** A custom element is inline by
- * default and cannot take one, so a height alone leaves it unsized — and an
- * unsized element is the window-filling map, not the box that was asked for.
+ * the custom-site track's catch-all requirement is about.
  */
-export function widgetSnippet(
-  values: InstallValues,
-  options: {
-    routing: boolean
-    /**
-     * Name the service's language, for an embed box that cannot read the
-     * page's `<html lang>` — the widget would otherwise follow the browser's.
-     */
-    locale?: boolean
-  },
-): string {
-  const origin = values.widgetUrl.replace(/\/+$/, '')
+export function widgetSnippet(values: InstallValues, options: { routing: boolean }): string {
   const routing = options.routing ? `&routing=path&base=${encodeURI(values.atlasUrl)}` : ''
+  return `<script type="module" src="${widgetOrigin(values)}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}"></script>
+<${WIDGET_TAG_NAME}></${WIDGET_TAG_NAME}>`
+}
+
+/**
+ * The iframe an iframe-only site pastes, for a platform that strips `<script>`
+ * (sydevs/SahajAtlasWeb `docs/embedding.md`, "Iframe — when you cannot add a script").
+ *
+ * It names the service's language, since a frame cannot read the host page's `<html lang>` and
+ * would otherwise follow the browser's; and no `routing`, since it has no URLs of its own. **A
+ * height**, because a frame's height is the host's alone and the widget cannot grow it.
+ */
+export function iframeSnippet(values: InstallValues): string {
   // A language with no locale names none, rather than pinning every visitor to English.
-  const matched = options.locale ? matchLocale(values.language) : null
+  const matched = matchLocale(values.language)
   const locale = matched ? `&locale=${matched}` : ''
-  const style = EMBED_HEIGHT_STYLE[values.embedHeight ?? 'screen']
-  return `<script type="module" src="${origin}/auto.js?key=${encodeURIComponent(values.apiKey)}${routing}${locale}"></script>
-<${WIDGET_TAG_NAME}${style ? ` style="${style}"` : ''}></${WIDGET_TAG_NAME}>`
+  const { height, theme } = values.embed
+  const themed = theme === 'auto' ? '' : `&theme=${theme}`
+  const listOnly = height === LIST_ONLY_EMBED_HEIGHT ? '&map=false' : ''
+  // shortcut: the title is English on every site; translate it once the CMS holds a string for it.
+  return `<iframe
+  src="${widgetOrigin(values)}/?key=${encodeURIComponent(values.apiKey)}${listOnly}${locale}${themed}"
+  title="Find a meditation class near you"
+  width="100%"
+  loading="lazy"
+  allow="${ATLAS_FRAME_ALLOW}"
+  style="border:0;display:block;height:${height}"
+></iframe>`
 }
 
 /**

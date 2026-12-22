@@ -11,7 +11,7 @@ import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
 import type { RegionLinks } from '@/components/admin/RegionOwnership/RegionOwnershipStatus'
 import type { Appearance } from '@/lib/clients/appearance'
 import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
-import type { EmbedHeight } from '@/lib/clients/site'
+import { DEFAULT_EMBED, type EmbedOptions } from '@/lib/clients/site'
 import {
   hasSearchListings,
   ownedHost,
@@ -81,7 +81,7 @@ export function useInstall(props: InstallGuideProps) {
   const [pickedPlatform, setPickedPlatform] = useState<SitePlatformId | null>(null)
   const platform = !hasPage ? 'app' : track ? TRACK_META[track].platform : pickedPlatform
   const [addressInput, setAddressInput] = useState(() => (hasPage && primaryPageUrl(saved)) || '')
-  const [embedHeight, setEmbedHeightState] = useState<EmbedHeight>(saved.embedHeight ?? 'screen')
+  const [embed, setEmbedState] = useState(() => ({ ...DEFAULT_EMBED, ...saved.embed }))
   const [language, setLanguageState] = useState(props.initialLanguage)
   const [polled, setPolled] = useState(props.initial)
   const owned = useMemo(() => ownedHost(polled) !== null, [polled])
@@ -119,10 +119,10 @@ export function useInstall(props: InstallGuideProps) {
       pageUrl: `https://${address.host ?? 'yoursite.org'}${path}`,
       cmsUrl,
       widgetUrl,
-      embedHeight,
+      embed,
       language,
     }
-  }, [apiKey, atlasPath, address.host, cmsUrl, widgetUrl, embedHeight, language])
+  }, [apiKey, atlasPath, address.host, cmsUrl, widgetUrl, embed, language])
 
   const tracks = useMemo(() => tracksFor(values), [values])
   const activeTrack = track ? tracks[track] : null
@@ -195,14 +195,14 @@ export function useInstall(props: InstallGuideProps) {
         (typed.domain !== stored.current.domain || typed.page !== stored.current.page)
       // Nothing to say: the typed address matches the stored one and no choice came with it.
       if (!changed && Object.keys(patch).length === 0) return
-      const site = { ...(changed ? typed : {}), track, embedHeight, ...patch }
+      const site = { ...(changed ? typed : {}), track, ...patch }
       stored.current = {
         domain: site.domain ?? stored.current.domain,
         page: site.page ?? stored.current.page,
       }
       save({ site })
     },
-    [address, hasPage, track, embedHeight, save],
+    [address, hasPage, track, save],
   )
   useEffect(() => {
     // ⚠ A stored address is live: `site.domain` is the key's whole origin
@@ -216,9 +216,10 @@ export function useInstall(props: InstallGuideProps) {
     setTrackState(next)
     if (next) saveSite({ track: next })
   }
-  const setEmbedHeight = (next: EmbedHeight) => {
-    setEmbedHeightState(next)
-    saveSite({ embedHeight: next })
+  const setEmbed = (patch: EmbedOptions) => {
+    const next = { ...embed, ...patch }
+    setEmbedState(next)
+    saveSite({ embed: next })
   }
   const setLanguage = (next: string | null) => {
     setLanguageState(next)
@@ -385,7 +386,7 @@ export function useInstall(props: InstallGuideProps) {
     },
     busy,
     choosePlatform,
-    embedHeight: { onChange: setEmbedHeight, value: embedHeight },
+    embed: { onChange: setEmbed, value: embed },
     hasPage,
     language: { onChange: setLanguage, value: language },
     /** The page the live headline names. An app's map is on no page to open. */
