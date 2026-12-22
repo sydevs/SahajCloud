@@ -909,11 +909,10 @@ export const Events: CollectionConfig = {
           type: 'row',
           fields: [
             {
-              // The outside directory this class is synced from, with `syncId`
-              // its id there. A partner reading our classes back skips any that
-              // carry one, so neither side imports its own listings again: an
-              // API client may read and filter on both, and only an admin sees
-              // them here.
+              // The directory this class is synced from, and `syncId` its id there.
+              // A partner reading our classes back skips any that carry one, so
+              // neither side re-imports its own: an API client reads and filters
+              // on both, and only an admin sees them here.
               name: 'syncSource',
               type: 'select',
               options: [...EVENT_SYNC_SOURCE_OPTIONS],

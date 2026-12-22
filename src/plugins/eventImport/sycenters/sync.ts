@@ -1,23 +1,11 @@
 /**
- * One SYCenters sync: India's centres updated in the last year become
- * unverified classes with no manager, kept in step with SYCenters until a
- * manager adopts them.
+ * One SYCenters sync: India's centres updated in the last year become unverified classes with no
+ * manager, kept in step with SYCenters until a manager adopts them, and never touched after.
  *
- * - A centre in a state whose region has a manager creates nothing. A class
- *   synced there before keeps updating, and is trashed with the rest, until
- *   someone adopts it.
- * - An adopted class (one with a manager) is never touched again.
- * - An unadopted class is trashed only on SYCenters' word: its centre left
- *   `/cache`, went a year without an update, came to carry a `sync_platform`
- *   or left India. One the sync trashed comes back when its centre does.
- * - One a person trashed stays there, still kept in step, until a person
- *   restores it. Deleted for good, it comes back as a new class.
- * - A centre SYCenters itself mirrors from elsewhere (`sync_platform`) is never
- *   imported, so neither side imports its own listings back.
- *
- * ⚠ **Only an answer about the centre skips it.** SYCenters or Mapbox being
- * down fails the whole run, before the trash pass, so an outage never reads as
- * every centre having vanished.
+ * - A state whose region has a manager gets no new class; one synced there before keeps updating.
+ * - A centre SYCenters mirrors from elsewhere (`sync_platform`) is never imported.
+ * - An unadopted class is trashed only on SYCenters' word, and comes back with its centre.
+ * - One a person trashed stays there, kept in step, until a person restores it.
  */
 
 import type { CacheCentre, Centre, SyCentersApi } from './api'
@@ -155,6 +143,8 @@ export async function syncSyCenters(args: {
     if (outcome === 'vanished') vanished.add(String(cached.id))
   }
 
+  // ⚠ After every read: SYCenters or Mapbox being down has failed the run by now, so an outage
+  // never reads as every centre having vanished.
   for (const [syncId, event] of synced) {
     if (event.deletedAt || event.manager) continue
     const reason = vanished.has(syncId) ? GONE : staleReason(listed.get(syncId), cutoff)
@@ -591,7 +581,10 @@ async function currentState(req: PayloadRequest, id: number): Promise<Current | 
   })) as Current | null
 }
 
-/** Every class synced from SYCenters, trashed ones included, by its SYCenters id. */
+/**
+ * Every class synced from SYCenters, trashed ones included, by its SYCenters id. One deleted
+ * for good is missing, so its centre is imported anew.
+ */
 async function loadSynced(req: PayloadRequest): Promise<Map<string, Synced>> {
   const { docs } = await req.payload.find({
     collection: 'events',
