@@ -13,6 +13,7 @@
 
 import pRetry from 'p-retry'
 
+import { withinBox } from '@/collections/Regions/regionBbox'
 import { localeLanguages } from '@/lib/locales'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { comparableText } from '@/lib/utilities/comparableText'
@@ -376,17 +377,6 @@ function namesState(feature: MapboxFeature | null, asked: null | string | undefi
   return [...layerNames(region), region?.region_code, region?.region_code_full].some(
     (name) => comparableText(name ?? '') === want,
   )
-}
-
-/** Whether a point lies in a box, one that crosses the antimeridian included. */
-function withinBox(
-  { latitude, longitude }: { latitude: number; longitude: number },
-  [west, south, east, north]: NonNullable<RegionBbox>,
-): boolean {
-  if (latitude < south || latitude > north) return false
-  return west <= east
-    ? longitude >= west && longitude <= east
-    : longitude >= west || longitude <= east
 }
 
 /**

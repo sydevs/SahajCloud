@@ -31,6 +31,17 @@ export function withMinimumSide(bbox: RegionBbox): RegionBbox {
   return box(west - growLng, south - growLat, east + growLng, north + growLat)
 }
 
+/** Whether a point lies in a box, one that crosses the antimeridian included. */
+export function withinBox(
+  { latitude, longitude }: { latitude: number; longitude: number },
+  [west, south, east, north]: NonNullable<RegionBbox>,
+): boolean {
+  if (latitude < south || latitude > north) return false
+  return west <= east
+    ? longitude >= west && longitude <= east
+    : longitude >= west || longitude <= east
+}
+
 /**
  * The box round a manual region's circle, at least 1 km a side. Null until the point and radius
  * are all set. Hand-rolled: four lines of arithmetic want no geodesy dependency.
