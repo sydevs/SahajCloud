@@ -41,6 +41,7 @@ export const syncSyCentersTask: TaskConfig<'syncSyCenters'> = {
         dryRun: report.dryRun,
         created: report.created.length,
         updated: report.updated.length,
+        restored: report.restored.length,
         trashed: report.trashed.length,
         failed: report.failed.length,
       },
@@ -67,9 +68,11 @@ async function sendReport(req: PayloadRequest, report: SyncReport): Promise<void
           dryRun: report.dryRun,
           created: report.created.length,
           updated: report.updated.length,
+          restored: report.restored.length,
           trashed: report.trashed.length,
           unchanged: report.unchanged,
           adopted: report.adopted,
+          deletedByHand: report.deletedByHand,
           managedState: report.managedState,
           newStates: report.createdRegions
             .filter(({ level }) => level === 'region')

@@ -158,6 +158,12 @@ describe('SYCenters sync', () => {
     (await synced()).find((event) => event.syncId === String(syncId))!
 
   const NASHIK = { city: 'Nashik', district: 'Nashik', lat: 20.01, lng: 73.79 }
+  /** Centre 7 as SYCenters has it from the hand-deleted case on. */
+  const NASHIK_TUESDAY = {
+    ...NASHIK,
+    time_day: 'TUESDAY',
+    updated_at: '2026-12-16T10:00:00.000000Z',
+  }
   const KERALA = centre(2, { state: 'Kerala', city: 'Kochi', district: 'Ernakulam' })
   const STALE = centre(3, { updated_at: '2025-06-01T00:00:00.000000Z' })
   const MIRRORED = centre(4, { sync_platform: 'sahaj-atlas' })
@@ -232,17 +238,44 @@ describe('SYCenters sync', () => {
     expect((await syncedById(1)).schedule?.weekdays).toEqual(['SU'])
   })
 
-  it('trashes an unadopted class whose centre left SYCenters, and restores it when it returns', async () => {
-    const changed = centre(1, { time_day: 'SUNDAY', updated_at: '2026-12-10T10:00:00.000000Z' })
-    const report = await sync(stubApi([changed]))
-    expect(report.trashed.map(({ id }) => id)).toEqual([7])
+  const SUNDAY = centre(1, { time_day: 'SUNDAY', updated_at: '2026-12-10T10:00:00.000000Z' })
+
+  it('trashes an unadopted class whose centre left SYCenters, and restores it when it returns unchanged', async () => {
+    const report = await sync(stubApi([SUNDAY]))
+    expect(report.trashed).toMatchObject([{ id: 7, reason: 'no longer on SYCenters' }])
     expect((await syncedById(7)).deletedAt).toBeTruthy()
 
-    const back = await sync(
-      stubApi([changed, centre(7, { ...NASHIK, updated_at: '2026-12-15T10:00:00.000000Z' })]),
-    )
-    expect(back.updated.map(({ id }) => id)).toEqual([7])
+    const back = await sync(stubApi([SUNDAY, centre(7, NASHIK)]))
+    expect(back.restored.map(({ id }) => id)).toEqual([7])
     expect((await syncedById(7)).deletedAt).toBeFalsy()
+  })
+
+  it('keeps a class a person deleted in the trash, in step with its centre, until a person restores it', async () => {
+    const { id } = await syncedById(7)
+    await payload.update({
+      collection: 'events',
+      id,
+      data: { deletedAt: '2026-12-20T09:00:00.000Z' },
+      overrideAccess: true,
+    })
+
+    const report = await sync(stubApi([SUNDAY, centre(7, NASHIK_TUESDAY)]))
+    expect(report).toMatchObject({ deletedByHand: 1, updated: [], restored: [], trashed: [] })
+    const kept = await syncedById(7)
+    expect(kept.deletedAt).toBeTruthy()
+    expect(kept.schedule?.weekdays).toEqual(['TU'])
+
+    await payload.update({
+      collection: 'events',
+      id,
+      data: { deletedAt: null },
+      trash: true,
+      overrideAccess: true,
+    })
+    expect(await sync(stubApi([SUNDAY, centre(7, NASHIK_TUESDAY)]))).toMatchObject({
+      unchanged: 2,
+      deletedByHand: 0,
+    })
   })
 
   it('leaves an adopted class alone, even when its centre changes or vanishes', async () => {
@@ -258,14 +291,12 @@ describe('SYCenters sync', () => {
     const changed = await sync(
       stubApi([
         centre(1, { time_day: 'MONDAY', updated_at: '2026-12-20T10:00:00.000000Z' }),
-        centre(7, { ...NASHIK, updated_at: '2026-12-15T10:00:00.000000Z' }),
+        centre(7, NASHIK_TUESDAY),
       ]),
     )
     expect(changed).toMatchObject({ adopted: 1, updated: [], trashed: [] })
 
-    const gone = await sync(
-      stubApi([centre(7, { ...NASHIK, updated_at: '2026-12-15T10:00:00.000000Z' })]),
-    )
+    const gone = await sync(stubApi([centre(7, NASHIK_TUESDAY)]))
     expect(gone.trashed).toEqual([])
     const after = await syncedById(1)
     expect(after.deletedAt).toBeFalsy()
@@ -275,7 +306,7 @@ describe('SYCenters sync', () => {
   it('files a centre Mapbox cannot place by its town under its district, else under the town at its pin', async () => {
     const report = await sync(
       stubApi([
-        centre(7, { ...NASHIK, updated_at: '2026-12-15T10:00:00.000000Z' }),
+        centre(7, NASHIK_TUESDAY),
         centre(9, { city: 'Baner', district: 'Pune' }),
         centre(10, { city: 'Nowhere', district: 'Nowhere', lat: 25, lng: 80 }),
         centre(11, { city: 'Hinjewadi', district: 'Mulshi' }),
@@ -315,6 +346,44 @@ describe('SYCenters sync', () => {
     )
     expect(report).toMatchObject({ managedState: 1, created: [] })
     expect(report.updated.map(({ id }) => id)).toEqual([7])
+    expect((await syncedById(7)).schedule?.weekdays).toEqual(['FR'])
+  })
+
+  it('keeps a class whose centre /cache lists in an entry it cannot read', async () => {
+    const report = await sync({
+      ...stubApi([centre(8)]),
+      cache: async () => [{ id: 7 }, centre(8)],
+    })
+    expect(report.trashed).toEqual([])
+    expect((await syncedById(7)).deletedAt).toBeFalsy()
+  })
+
+  it('fails a run whose /cache lists no centre in India, and trashes nothing', async () => {
+    await expect(sync(stubApi([]))).rejects.toThrow('no centre in India')
+    expect((await syncedById(7)).deletedAt).toBeFalsy()
+  })
+
+  it('leaves a class a manager adopts while the run is reading SYCenters', async () => {
+    const adopter = await testData.createManager(payload, { name: 'Late Adopter' })
+    const { id } = await syncedById(7)
+    const api = stubApi([
+      centre(7, { ...NASHIK, time_day: 'WEDNESDAY', updated_at: '2026-12-19T10:00:00.000000Z' }),
+    ])
+    const report = await sync({
+      ...api,
+      centre: async (centreId) => {
+        await setLifecycleState({
+          payload,
+          collection: 'events',
+          id,
+          data: { manager: adopter.id, verificationStage: 'verified' },
+        })
+        return api.centre(centreId)
+      },
+    })
+    expect(report.failed).toMatchObject([
+      { id: 7, reason: expect.stringContaining('changed in the CMS') },
+    ])
     expect((await syncedById(7)).schedule?.weekdays).toEqual(['FR'])
   })
 })

@@ -16,9 +16,11 @@ interface SyCentersSyncEmailProps {
   dryRun: boolean
   created: number
   updated: number
+  restored: number
   trashed: number
   unchanged: number
   adopted: number
+  deletedByHand: number
   managedState: number
   /** States this run created (or would), by name. */
   newStates: string[]
@@ -55,9 +57,19 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
       <Section>
         <DetailRow label={label('Added', 'To add')}>{classes(props.created)}</DetailRow>
         <DetailRow label={label('Updated', 'To update')}>{classes(props.updated)}</DetailRow>
+        {props.restored ? (
+          <DetailRow label={label('Back on the map', 'To bring back')}>
+            {classes(props.restored)}
+          </DetailRow>
+        ) : null}
         <DetailRow label={label('Removed', 'To remove')}>{classes(props.trashed)}</DetailRow>
         <DetailRow label="Unchanged">{classes(props.unchanged)}</DetailRow>
         <DetailRow label="Adopted, left alone">{classes(props.adopted)}</DetailRow>
+        {props.deletedByHand ? (
+          <DetailRow label="Deleted by hand, left in the trash">
+            {classes(props.deletedByHand)}
+          </DetailRow>
+        ) : null}
         <DetailRow label="In a state with a manager">{centres(props.managedState)}</DetailRow>
         {newStates.length ? (
           <DetailRow label={label('New states', 'States to create')}>

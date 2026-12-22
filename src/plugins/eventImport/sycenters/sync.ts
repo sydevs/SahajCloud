@@ -7,8 +7,11 @@
  *   synced there before keeps updating, and is trashed with the rest, until
  *   someone adopts it.
  * - An adopted class (one with a manager) is never touched again.
- * - An unadopted class whose centre left `/cache`, went a year without an
- *   update, came to carry a `sync_platform` or left India is trashed.
+ * - An unadopted class is trashed only on SYCenters' word: its centre left
+ *   `/cache`, went a year without an update, came to carry a `sync_platform`
+ *   or left India. One the sync trashed comes back when its centre does.
+ * - One a person trashed stays there, still kept in step, until a person
+ *   restores it. Deleted for good, it comes back as a new class.
  * - A centre SYCenters itself mirrors from elsewhere (`sync_platform`) is never
  *   imported, so neither side imports its own listings back.
  *
@@ -56,6 +59,8 @@ export type SyncReport = {
   eligible: number
   created: ReportedCentre[]
   updated: ReportedCentre[]
+  /** Classes the sync had trashed, back because their centre is. */
+  restored: ReportedCentre[]
   trashed: ReportedCentre[]
   /** Centres with no pin (`lat = lng = 0`), skipped until SYCenters adds one. */
   noLocation: ReportedCentre[]
@@ -63,12 +68,16 @@ export type SyncReport = {
   unchanged: number
   /** Synced classes a manager has adopted, which the sync no longer touches. */
   adopted: number
+  /** Synced classes a person moved to the trash: kept in step, and left there. */
+  deletedByHand: number
   /** Centres not created because their state has a manager. */
   managedState: number
   createdRegions: { name: string; level: 'city' | 'region'; parent: string }[]
 }
 
-type Synced = Pick<Event, 'id' | 'manager' | 'deletedAt' | 'schedule' | 'systemMeta'>
+/** What a write to a synced class decides on. */
+type Current = Pick<Event, 'id' | 'manager' | 'deletedAt' | 'systemMeta'>
+type Synced = Current & Pick<Event, 'schedule'>
 
 interface StateRegion {
   id: number
@@ -107,7 +116,10 @@ export async function syncSyCenters(args: {
   const cutoff = addDays(now, -FRESH_DAYS)
 
   const india = await loadIndia(req)
-  const centres = (await api.cache()).filter(({ country }) => country === 'India')
+  const listed = new Map((await api.cache()).map((centre) => [String(centre.id), centre]))
+  const centres = [...listed.values()].filter(({ country }) => country === 'India')
+  // SYCenters failing, never every centre closing at once: trashing on it would empty India.
+  if (!centres.length) throw new Error('SYCenters /cache listed no centre in India')
   const synced = await loadSynced(req)
   const run: Run = {
     req,
@@ -122,83 +134,139 @@ export async function syncSyCenters(args: {
       eligible: 0,
       created: [],
       updated: [],
+      restored: [],
       trashed: [],
       noLocation: [],
       failed: [],
       unchanged: 0,
       adopted: 0,
+      deletedByHand: 0,
       managedState: 0,
       createdRegions: [],
     },
   }
 
-  /** Centres still listed: what the trash pass leaves alone. */
-  const kept = new Set<string>()
-  const names = new Map(centres.map(({ id, name }) => [String(id), name ?? '']))
+  /** Centres `/cache` lists but whose own page SYCenters no longer serves. */
+  const vanished = new Set<string>()
   for (const cached of centres) {
-    if (!isEligible(cached, cutoff)) continue
+    if (staleReason(cached, cutoff) || !updatedAt(cached)) continue
     run.report.eligible++
     const outcome = await syncCentre(run, cached, synced.get(String(cached.id)))
-    if (outcome !== 'vanished') kept.add(String(cached.id))
+    if (outcome === 'vanished') vanished.add(String(cached.id))
   }
 
   for (const [syncId, event] of synced) {
-    if (kept.has(syncId) || event.deletedAt || event.manager) continue
-    if (!dryRun) {
-      await req.payload.update({
-        collection: 'events',
-        id: event.id,
-        data: { deletedAt: now.toISOString() },
-        overrideAccess: true,
-        context: importWriteContext(),
-        depth: 0,
-        select: { syncId: true },
-      })
-    }
-    run.report.trashed.push({
-      id: Number(syncId),
-      name: names.get(syncId) ?? '',
-      eventId: event.id,
-    })
+    if (event.deletedAt || event.manager) continue
+    const reason = vanished.has(syncId) ? GONE : staleReason(listed.get(syncId), cutoff)
+    if (!reason) continue
+    const name = listed.get(syncId)?.name ?? ''
+    await trashClass(run, { id: Number(syncId), name, eventId: event.id, reason }, now)
   }
   return run.report
 }
 
-function isEligible(centre: CacheCentre, cutoff: Date): boolean {
-  if (centre.sync_platform?.trim()) return false
-  const updated = centre.updated_at ? new Date(centre.updated_at) : null
-  return updated !== null && !Number.isNaN(updated.getTime()) && updated >= cutoff
+const GONE = 'no longer on SYCenters'
+
+/**
+ * Why a synced class's centre no longer qualifies, or null. ⚠ Null too where
+ * SYCenters says too little to tell, as for an entry that did not parse: only
+ * what it says trashes a class.
+ */
+function staleReason(cached: CacheCentre | undefined, cutoff: Date): null | string {
+  if (!cached) return GONE
+  const platform = cached.sync_platform?.trim()
+  if (platform) return `mirrored from ${platform}`
+  if (cached.country && cached.country !== 'India') return `moved to ${cached.country}`
+  const updated = updatedAt(cached)
+  return updated && updated < cutoff ? 'not updated on SYCenters for a year' : null
+}
+
+function updatedAt({ updated_at }: CacheCentre): Date | null {
+  const at = updated_at ? new Date(updated_at) : null
+  return at && !Number.isNaN(at.getTime()) ? at : null
+}
+
+/**
+ * Whether a synced class is live, or in the trash and by whose doing. The sync
+ * stamps `trashedAt` with the `deletedAt` it writes, so one in the trash with
+ * any other `deletedAt` was put there by a person.
+ */
+function trashState({ deletedAt, systemMeta }: Current): 'live' | 'person' | 'sync' {
+  if (!deletedAt) return 'live'
+  const stamped = systemMeta?.sync?.trashedAt
+  return stamped && Date.parse(stamped) === Date.parse(deletedAt) ? 'sync' : 'person'
+}
+
+/** Moves an unadopted class to the trash, as the sync's own doing. */
+async function trashClass(
+  run: Run,
+  line: ReportedCentre & { eventId: number },
+  now: Date,
+): Promise<void> {
+  const { req, report } = run
+  if (report.dryRun) {
+    report.trashed.push(line)
+    return
+  }
+  try {
+    // Read again: someone may have adopted or trashed it since the run began.
+    const fresh = await currentState(req, line.eventId)
+    if (!fresh || fresh.manager || fresh.deletedAt) return
+    const at = now.toISOString()
+    await req.payload.update({
+      collection: 'events',
+      id: line.eventId,
+      data: {
+        deletedAt: at,
+        systemMeta: { ...fresh.systemMeta, sync: { ...fresh.systemMeta?.sync, trashedAt: at } },
+      },
+      overrideAccess: true,
+      context: importWriteContext(),
+      depth: 0,
+      select: { syncId: true },
+    })
+    report.trashed.push(line)
+  } catch (error) {
+    report.failed.push({ ...line, reason: refusalOf(error).join('; ') })
+  }
 }
 
 async function syncCentre(
   run: Run,
   cached: CacheCentre,
   existing: Synced | undefined,
-): Promise<'kept' | 'vanished'> {
+): Promise<'vanished' | undefined> {
   const { report } = run
   const entry: ReportedCentre = { id: cached.id, name: cached.name ?? '', eventId: existing?.id }
   const fail = (...reasons: string[]) => {
     report.failed.push({ ...entry, reason: reasons.join('; ') })
-    return 'kept' as const
+    return undefined
   }
 
   if (existing?.manager) {
     report.adopted++
-    return 'kept'
+    return
   }
+  const trash = existing ? trashState(existing) : 'live'
   const state = cached.state ? INDIA_STATES[cached.state] : undefined
   if (!state) return fail(`unknown state "${cached.state ?? ''}"`)
   if (!existing && stateRegionOf(run, { name: state.name })?.managed) {
     report.managedState++
-    return 'kept'
+    return
   }
   if (!cached.lat || !cached.lng) {
     report.noLocation.push(entry)
-    return 'kept'
+    return
   }
-  if (existing && existing.systemMeta?.sync?.sourceUpdatedAt === cached.updated_at) {
-    report.unchanged++
-    return 'kept'
+  // One the sync trashed is read even unchanged, to restore it.
+  if (
+    existing &&
+    trash !== 'sync' &&
+    existing.systemMeta?.sync?.sourceUpdatedAt === cached.updated_at
+  ) {
+    if (trash === 'person') report.deletedByHand++
+    else report.unchanged++
+    return
   }
 
   const centre = await run.api.centre(cached.id)
@@ -208,7 +276,7 @@ async function syncCentre(
   if ('reasons' in placed) return fail(...placed.reasons)
   if (!existing && placed.state?.managed) {
     report.managedState++
-    return 'kept'
+    return
   }
 
   const built = centreEventData({
@@ -220,21 +288,28 @@ async function syncCentre(
     keepSchedule: Boolean(existing?.schedule && meetsAsCentre(existing.schedule, centre)),
   })
   if (!built.ok) return fail(built.error)
-  const data = {
-    ...built.data,
-    systemMeta: {
-      ...existing?.systemMeta,
-      sync: { sourceUpdatedAt: centre.updated_at ?? undefined },
-    },
-  }
 
   const written = await inTransaction<{ created: Created; eventId?: number }>(
     run.req,
     async (rowReq) => {
       try {
+        // Read again: someone may have adopted, trashed or restored it since the run began.
+        const fresh =
+          existing && !report.dryRun ? await currentState(rowReq, existing.id) : existing
+        if (existing && (!fresh || fresh.manager || trashState(fresh) !== trash)) {
+          return { reasons: ['changed in the CMS while the sync ran; the next run tries again'] }
+        }
         const regions = await ensureRegions(run, rowReq, placed)
         if ('reasons' in regions) return regions
-        const write = { ...data, region: regions.cityId }
+        const write = {
+          ...built.data,
+          region: regions.cityId,
+          // `/cache`'s own time, which the next run compares, and no `trashedAt`.
+          systemMeta: {
+            ...fresh?.systemMeta,
+            sync: { sourceUpdatedAt: cached.updated_at ?? undefined },
+          },
+        }
         if (report.dryRun) {
           const reasons = existing ? [] : await refusals(rowReq, createData(write), regions.cityId)
           return reasons.length ? { reasons } : { created: regions.created, eventId: existing?.id }
@@ -245,7 +320,8 @@ async function syncCentre(
           await rowReq.payload.update({
             collection: 'events',
             id: existing.id,
-            data: { ...write, ...(existing.deletedAt ? { deletedAt: null } : {}) } as never,
+            // Restored only from the sync's own trashing: one a person trashed stays there.
+            data: { ...write, ...(trash === 'sync' ? { deletedAt: null } : {}) } as never,
             trash: true,
             overrideAccess: true,
             locale: 'en',
@@ -276,8 +352,11 @@ async function syncCentre(
   if ('reasons' in written) return fail(...written.reasons)
 
   remember(run, written.created)
-  ;(existing ? report.updated : report.created).push({ ...entry, eventId: written.eventId })
-  return 'kept'
+  const line = { ...entry, eventId: written.eventId }
+  if (!existing) report.created.push(line)
+  else if (trash === 'sync') report.restored.push(line)
+  else if (trash === 'person') report.deletedByHand++
+  else report.updated.push(line)
 }
 
 /** The regions a centre created, for the next centre in that town or state, and for the report. */
@@ -507,6 +586,20 @@ async function loadStates(req: PayloadRequest, indiaId: number): Promise<StateRe
     mapboxId: region.mapboxId,
     managed: (region.managers?.length ?? 0) > 0,
   }))
+}
+
+/** A synced class as it stands now, trashed or not, for a write decided on an older read. */
+async function currentState(req: PayloadRequest, id: number): Promise<Current | null> {
+  return (await req.payload.findByID({
+    collection: 'events',
+    id,
+    trash: true,
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    select: { manager: true, deletedAt: true, systemMeta: true },
+    req,
+  })) as Current | null
 }
 
 /** Every class synced from SYCenters, trashed ones included, by its SYCenters id. */

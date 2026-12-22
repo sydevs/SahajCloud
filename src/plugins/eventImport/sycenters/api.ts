@@ -62,6 +62,17 @@ export type CacheCentre = z.infer<typeof cacheCentre>
 /** One centre as `/centers/{id}` answers it. */
 export type Centre = z.infer<typeof centre>
 
+/**
+ * One `/cache` entry. ⚠ One that fails to parse still lists its centre, so its id
+ * stays: dropping it would read as the centre leaving SYCenters, and trash its class.
+ */
+export function cacheEntry(entry: unknown): CacheCentre | null {
+  const parsed = cacheCentre.safeParse(entry)
+  if (parsed.success) return parsed.data
+  const listed = z.object({ id: z.number().int() }).safeParse(entry)
+  return listed.success ? { id: listed.data.id } : null
+}
+
 /** The fetches a sync makes, so a test can stand in for the network. */
 export interface SyCentersApi {
   cache(): Promise<CacheCentre[]>
@@ -111,11 +122,7 @@ export function syCentersApi(): SyCentersApi | null {
     async cache() {
       const body = z.object({ centers: z.array(z.unknown()) }).safeParse(await get('/cache'))
       if (!body.success) throw new Error('SYCenters /cache answered without a `centers` list')
-      // One malformed entry is left out, not the whole list.
-      return body.data.centers.flatMap((entry) => {
-        const parsed = cacheCentre.safeParse(entry)
-        return parsed.success ? [parsed.data] : []
-      })
+      return body.data.centers.flatMap((entry) => cacheEntry(entry) ?? [])
     },
     async centre(id) {
       const body = await get(`/centers/${id}`)

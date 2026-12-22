@@ -949,6 +949,11 @@ export const Events: CollectionConfig = {
                   description:
                     "The source's own last-change time, so an unchanged class is neither fetched nor written.",
                 },
+                trashedAt: {
+                  type: 'string',
+                  description:
+                    'The `deletedAt` the sync wrote when it trashed the class. A class in the trash with any other `deletedAt` was put there by a person, and the sync leaves it there.',
+                },
               },
             },
           },
