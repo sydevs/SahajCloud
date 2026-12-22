@@ -238,8 +238,6 @@ export type GeocodeLocationArgs = LookupScope &
     | { kind: 'postcode'; postcode: string }
   )
 
-type PlaceArgs = Extract<GeocodeLocationArgs, { kind: 'place' }>
-
 /**
  * The layers each lookup may answer with. An address lookup still reaches a
  * street or a town when the street number is unknown, which the caller reads
@@ -298,7 +296,10 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
  * The structured query, then free text, with the row's state and then without it: the
  * first answer kept wins.
  */
-async function lookupTown(args: PlaceArgs, token: string): Promise<GeocodeOutcome> {
+async function lookupTown(
+  args: Extract<GeocodeLocationArgs, { kind: 'place' }>,
+  token: string,
+): Promise<GeocodeOutcome> {
   // A row's state is not always the one Mapbox files its towns under: Italy's
   // lie in a province, and England is one state, not `South East`.
   const scopes = args.region?.trim() ? [args, { ...args, region: null }] : [args]
