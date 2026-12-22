@@ -294,7 +294,10 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
   return locationOf(answer.feature)
 }
 
-/** The structured query, then free text, each with the state and then without it: the first answer kept wins. */
+/**
+ * The structured query, then free text, with the row's state and then without it: the
+ * first answer kept wins.
+ */
 async function lookupTown(args: PlaceArgs, token: string): Promise<GeocodeOutcome> {
   // A row's state is not always the one Mapbox files its towns under: Italy's
   // lie in a province, and England is one state, not `South East`.
@@ -310,7 +313,8 @@ async function lookupTown(args: PlaceArgs, token: string): Promise<GeocodeOutcom
     if (!namesTown(answer.feature, args.city)) continue
     const found = locationOf(answer.feature)
     if (found.status !== 'found' || namesState(answer.feature, args.region)) return found
-    // A state spelled another way (`Toscana`, `Distrito Federal`) is Mapbox's of that name, by extent.
+    // Mapbox may file the town a level below the row's state (`Lazio`) or name that state
+    // another way (`Distrito Federal`), so the state's extent decides.
     extent ??= fetchForwardFeature(freeTextUrl('region', args.countryCode, [args.region], token))
     const state = await extent
     if (state.status !== 'answered') return state
