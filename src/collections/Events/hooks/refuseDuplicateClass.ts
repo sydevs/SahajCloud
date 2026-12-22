@@ -16,6 +16,7 @@ import { APIError } from 'payload'
 
 import { DEFAULT_LOCALE, type LocalizedText } from '@/lib/locales'
 import { getLocalDateISO, getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
+import { comparableText } from '@/lib/utilities/comparableText'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event } from '@/payload-types'
 
@@ -167,12 +168,7 @@ function cadenceKey(schedule: NonNullable<Candidate['schedule']>, localDate: str
  */
 function streetKey(street: LocalizedText | string | null | undefined): string {
   const text = typeof street === 'object' && street !== null ? street[DEFAULT_LOCALE] : street
-  return (text ?? '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
+  return comparableText(text ?? '')
 }
 
 function urlKey(url: string | null | undefined): string {
