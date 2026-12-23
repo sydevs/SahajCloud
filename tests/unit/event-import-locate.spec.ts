@@ -6,7 +6,7 @@
 
 import type { PayloadRequest } from 'payload'
 
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { GeocodedLocation, GeocodeLocationArgs, GeocodeOutcome } from '@/lib/mapbox/geocoder'
 import { addressFeatureMapboxId } from '@/lib/mapbox/geocoder'
@@ -147,9 +147,32 @@ describe('locateRow', () => {
   it('tells an online row whose city is missed about its city, not its address', async () => {
     // An online row has no address — that column is Required for offline only.
     const geocode = geocoder({})
-    expect(await locateRow(row({ eventType: 'online', address: '' }), geocode)).toEqual({
+    expect(await locateRow(row({ eventType: 'online', address: '', state: '' }), geocode)).toEqual({
       ok: false,
       error: 'the city "Bidar" could not be found — check the city and country',
+    })
+  })
+
+  it('reports an online class in a town Mapbox does not know as not found', async () => {
+    // Every lookup for `Vikaspuri, Delhi` answered Indore, and the class was filed there.
+    const indore = {
+      properties: { mapbox_id: 'mbx-indore', name: 'Indore', feature_type: 'place' },
+      geometry: { coordinates: [75.86, 22.72] },
+    }
+    vi.stubEnv('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN', 'test-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ features: [indore] }) })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    })
+    expect(
+      await locateRow(row({ eventType: 'online', address: '', city: 'Vikaspuri', state: 'Delhi' })),
+    ).toEqual({
+      ok: false,
+      error: 'the city "Vikaspuri" could not be found in Delhi — check the city, state and country',
     })
   })
 

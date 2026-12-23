@@ -89,7 +89,7 @@ export const IMPORT_COLUMNS: readonly ColumnSpec[] = [
     name: 'state',
     field: 'address.region',
     requirement: 'optional',
-    help: 'State, province or region. Improves the address match where a city name repeats.',
+    help: 'State, province or region. A class is skipped when its city cannot be found in it.',
     example: 'Berlin',
   },
   {

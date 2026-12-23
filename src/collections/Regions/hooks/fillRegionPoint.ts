@@ -1,11 +1,11 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
+import { circleBbox, withMinimumSide } from '@/lib/geography/bbox'
 import { lookupMapboxPoint } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
-import { circleBbox, withMinimumSide } from '../regionBbox'
 import { isoCodeOrNull } from './requireIsoCodeShape'
 
 /**

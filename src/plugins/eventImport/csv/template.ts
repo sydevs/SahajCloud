@@ -13,6 +13,8 @@
 
 import { stringify } from 'csv-stringify/sync'
 
+import { comparableText } from '@/lib/utilities/comparableText'
+
 import { IMPORT_COLUMNS, type ColumnRequirement, type RawImportRow } from './columns'
 
 /**
@@ -33,20 +35,12 @@ const HELP_TEXTS = IMPORT_COLUMNS.map(
   ({ requirement, help }) => `${REQUIREMENT_PREFIX[requirement]}${help}`,
 )
 /**
- * A help cell as compared, with its punctuation dropped rather than listed. ⚠
- * **Spreadsheets and the tools around them re-type punctuation**: one em dash
- * saved back as a hyphen left a Karnataka file's help row unrecognised, and it
- * was read as a class with twelve errors.
+ * Every help string as compared, with its punctuation dropped rather than
+ * listed. ⚠ **Spreadsheets and the tools around them re-type punctuation**: one
+ * em dash saved back as a hyphen left a Karnataka file's help row unrecognised,
+ * and it was read as a class with twelve errors.
  */
-function helpKey(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-}
-
-const HELP_TEXT_SET: ReadonlySet<string> = new Set(HELP_TEXTS.filter(Boolean).map(helpKey))
+const HELP_TEXT_SET: ReadonlySet<string> = new Set(HELP_TEXTS.filter(Boolean).map(comparableText))
 
 /**
  * Header row, a commented help row, and one example row.
@@ -92,7 +86,7 @@ export function skippedRowsCsv(
 export function isTemplateHelpRow(record: readonly string[]): boolean {
   let matched = false
   for (const cell of record) {
-    const text = helpKey(cell?.trim().replace(/^#\s*/, '') ?? '')
+    const text = comparableText(cell?.trim().replace(/^#\s*/, '') ?? '')
     if (!text) continue
     if (!HELP_TEXT_SET.has(text)) return false
     matched = true
