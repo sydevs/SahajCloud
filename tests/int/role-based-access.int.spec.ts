@@ -1517,9 +1517,9 @@ describe('Role-Based Access Control', () => {
 
     it('offers English alone to a manager whose only role is derived', async () => {
       // The role is held in every locale and still opens none here: the only
-      // localized fields either Atlas role grants are address names a job
-      // writes. Asserted against the booted config, not trusted — the day one
-      // of them takes a localized field a manager AUTHORS, this is wrong.
+      // localized fields either Atlas role grants are named in every locale by
+      // the system, a manager authoring at most the English. Asserted against
+      // the booted config, not trusted — a new localized field is a decision.
       const listed = await testData.createManager(payload, { name: 'Locales', roles: {} })
       await payload.update({
         collection: 'regions',
@@ -1551,7 +1551,9 @@ describe('Role-Based Access Control', () => {
           ]
         })
 
-      expect(localizedPaths(payload.collections.regions!.config.flattenedFields)).toEqual([])
+      // A region's name is typed in English and named elsewhere by its own save
+      // (`nameRegionInEveryLocale`), so an admin locale would only overwrite Mapbox's.
+      expect(localizedPaths(payload.collections.regions!.config.flattenedFields)).toEqual(['name'])
       // An allowlist, so a third entry is the bug: these two are
       // `localizeEventAddress`'s to write, and a street a manager types over is
       // copied into every locale, so an admin locale of their own would only
