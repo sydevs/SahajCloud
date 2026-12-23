@@ -27,4 +27,11 @@ describe('regionNames', () => {
     expect(names.en).toBe('Bengaluru')
     expect(names.fr).toBe('Bengaluru')
   })
+
+  it("names every locale from Mapbox when another locale's save holds the picker's English fill", () => {
+    const names = regionNames({ sourceLocale: 'kn', source: 'Bengaluru', found })
+    expect(names.kn).toBe('ಬೆಂಗಳೂರು')
+    expect(names.en).toBe('Bengaluru')
+    expect(names.de).toBe('Bangalore')
+  })
 })
