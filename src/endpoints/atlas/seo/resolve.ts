@@ -106,6 +106,7 @@ async function regionBreadcrumbs(
     depth: 0,
     pagination: false,
     overrideAccess: true,
+    locale,
     select: { name: true },
     req: asTrustedReq(req),
   })
