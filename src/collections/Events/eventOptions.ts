@@ -34,3 +34,6 @@ export const EVENT_REGISTRATION_MODE_OPTIONS = [
   { label: 'Sahaj Atlas', value: 'sahaj-atlas' },
   { label: 'External', value: 'external' },
 ] as const
+
+/** The outside directories a class is synced from (`syncSource`). */
+export const EVENT_SYNC_SOURCE_OPTIONS = [{ label: 'SYCenters', value: 'sycenters' }] as const

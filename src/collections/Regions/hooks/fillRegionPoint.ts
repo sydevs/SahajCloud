@@ -6,7 +6,6 @@ import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
 import { lookupRegionPlace } from '../nameRegion'
-
 import { isoCodeOrNull } from './requireIsoCodeShape'
 
 /**

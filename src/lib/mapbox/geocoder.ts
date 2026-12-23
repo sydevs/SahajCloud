@@ -1,5 +1,5 @@
 /**
- * Server-side Mapbox forward-geocoder for the bulk event import.
+ * Server-side Mapbox geocoder for the bulk event import and the SYCenters sync.
  *
  * One row's postal address, or an online class's town alone, resolves to a
  * point plus the town around it — the town is what picks the city region a
@@ -36,6 +36,7 @@ import {
  * wrong town. v6 takes the street, postcode, town and state as separate fields.
  */
 const GEOCODE_URL = 'https://api.mapbox.com/search/geocode/v6/forward'
+const REVERSE_URL = 'https://api.mapbox.com/search/geocode/v6/reverse'
 
 /**
  * ⚠ **Three attempts of 8 s bound one request at about 25 s**, and a town lookup
@@ -67,7 +68,7 @@ type LookupFailure =
   | { status: 'unconfigured'; httpStatus: number | null }
 
 /**
- * What one `/forward` lookup came to, after its retries: the first feature, or
+ * What one lookup came to, after its retries: the first feature, or
  * a failure every caller passes straight on. `missed` is not among them — it
  * is the caller reading an answer, never the request.
  */
@@ -78,9 +79,13 @@ type ForwardAnswer =
 /** The one rejection `fetchForwardFeature` retries: Mapbox may answer differently. */
 class ForwardUnavailable extends Error {}
 
-/** GET the first feature, retrying what may answer differently next time. */
+/** GET the first feature of one `/forward` query. */
 async function fetchForwardFeature(query: ForwardQuery, token: string): Promise<ForwardAnswer> {
-  const url = forwardUrl(query, token)
+  return fetchFeature(forwardUrl(query, token))
+}
+
+/** GET the first feature, retrying what may answer differently next time. */
+async function fetchFeature(url: string): Promise<ForwardAnswer> {
   try {
     return await pRetry(
       async () => {
@@ -138,17 +143,17 @@ function accessToken(): string | null {
   return process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || null
 }
 
-/** One `/forward` query's own parameters; a blank one is left out. */
+/** One query's own parameters; a blank one is left out. */
 type ForwardQuery = Record<string, null | string | undefined>
 
 /**
- * The `/forward` URL for one query, on what every lookup sends.
+ * What every lookup sends, whichever endpoint it goes to.
  *
- * ⚠ **`permanent` belongs here and nowhere else.** Every `/forward` URL is
- * assembled here, so no lookup can reach Mapbox without the flag — and every
- * answer here is stored (#893).
+ * ⚠ **`permanent` belongs here and nowhere else.** Every lookup URL is
+ * assembled past this one, so no lookup can reach Mapbox without the flag —
+ * and every answer here is stored (#893).
  */
-function forwardUrl(query: ForwardQuery, token: string): string {
+function lookupParams(query: ForwardQuery, token: string): URLSearchParams {
   const params = new URLSearchParams({
     limit: '1',
     language: 'en',
@@ -158,7 +163,12 @@ function forwardUrl(query: ForwardQuery, token: string): string {
   for (const [key, value] of Object.entries(query)) {
     if (value?.trim()) params.set(key, value.trim())
   }
-  return `${GEOCODE_URL}?${params.toString()}`
+  return params
+}
+
+/** The `/forward` URL for one query. */
+function forwardUrl(query: ForwardQuery, token: string): string {
+  return `${GEOCODE_URL}?${lookupParams(query, token).toString()}`
 }
 
 /** A lookup for `types` in one country, so same-named places elsewhere don't win. */
@@ -231,14 +241,15 @@ interface LookupScope {
 
 /**
  * One lookup, field by field: an address placed by its street, postcode and
- * town; a town alone (an online class has no hall); or a postcode alone,
- * which asks where the postcode is and so names no town.
+ * town; a town alone (an online class has no hall); a postcode alone, which
+ * asks where the postcode is and so names no town; or the town a point lies in.
  */
 export type GeocodeLocationArgs = LookupScope &
   (
     | { kind: 'address'; address?: string | null; postcode?: string | null; city: string }
     | { kind: 'place'; city: string }
     | { kind: 'postcode'; postcode: string }
+    | { kind: 'point'; latitude: number; longitude: number }
   )
 
 /**
@@ -250,6 +261,7 @@ const LOOKUP_TYPES: Record<GeocodeLocationArgs['kind'], string> = {
   address: ['address', 'street', 'postcode', ...TOWN_LAYERS].join(','),
   place: TOWN_LAYERS.join(','),
   postcode: 'postcode',
+  point: 'place,locality',
 }
 
 /** The v6 structured query for one lookup. */
@@ -263,12 +275,21 @@ function structuredQuery(args: GeocodeLocationArgs): ForwardQuery {
   }
 }
 
+/** The `/reverse` URL for a point, which is answered with the town around it. */
+function reverseUrl(args: Extract<GeocodeLocationArgs, { kind: 'point' }>, token: string): string {
+  const params = lookupParams(inCountry(LOOKUP_TYPES.point, args.countryCode), token)
+  params.set('longitude', String(args.longitude))
+  params.set('latitude', String(args.latitude))
+  return `${REVERSE_URL}?${params.toString()}`
+}
+
 /** One geocode lookup's answer: the place it found, or why it found none. */
 export type GeocodeOutcome = { status: 'found'; location: GeocodedLocation } | LookupFailure
 
 /**
- * Forward-geocode one query to a point and its context. A town lookup keeps only
- * an answer that names the town and lies in the row's state.
+ * Geocode one query to a point and its context, or a point to the town around
+ * it. A town lookup keeps only an answer that names the town and lies in the
+ * row's state.
  *
  * ⚠ **v6 answers a town it has no match for with another town, not an empty
  * result**, and ungraded: `place=Vikaspuri&region=Delhi` answered Indore, 800 km
@@ -278,6 +299,11 @@ export type GeocodeOutcome = { status: 'found'; location: GeocodedLocation } | L
 export async function geocodeLocation(args: GeocodeLocationArgs): Promise<GeocodeOutcome> {
   const token = accessToken()
   if (!token) return { status: 'unconfigured', httpStatus: null }
+  if (args.kind === 'point') {
+    const reverse = await fetchFeature(reverseUrl(args, token))
+    if (reverse.status !== 'answered') return reverse
+    return locationOf(reverse.feature)
+  }
   // An address lookup needs a street or a town; a postcode alone is the postcode lookup's.
   const asked =
     args.kind === 'postcode'

@@ -1,0 +1,523 @@
+/**
+ * One SYCenters sync: India's centres updated in the last year become unverified classes with no
+ * manager, kept in step with SYCenters until a manager adopts them, and never touched after.
+ *
+ * - A state whose region has a manager gets no new class; one synced there before keeps updating.
+ * - A centre SYCenters mirrors from elsewhere (`sync_platform`) is never imported.
+ * - An unadopted class is trashed only on SYCenters' word, and comes back with its centre.
+ * - One a person trashed stays there, kept in step, until a person restores it.
+ */
+
+import type { CacheCentre, Centre, SyCentersApi } from './api'
+import type { IndiaState } from './india'
+import type { PayloadRequest } from 'payload'
+
+import { Temporal } from '@js-temporal/polyfill'
+import { APIError, ValidationError } from 'payload'
+
+import { findDuplicateClass } from '@/collections/Events/hooks/refuseDuplicateClass'
+import { newEventDefaults } from '@/collections/UserSubmissions/lifecycle/mergeProposal'
+import { addDays } from '@/lib/eventVerification/periods'
+import { distanceKm } from '@/lib/geography/distance'
+import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
+import type { Event } from '@/payload-types'
+
+import { memoiseGeocode, type Geocode } from '../locate'
+import { cityFor, countryRegion, createRegion, stateRegions, type StateRegion } from '../regions'
+import { importWriteContext, type Skip } from '../run'
+import { inTransaction } from '../transaction'
+import { fieldErrors, reasonsOf } from '../validate'
+import { centreEventData, meetsAsCentre, SYNC_SOURCE } from './eventData'
+import { INDIA_STATES, INDIA_TIMEZONE } from './india'
+
+/** How recently a centre must have changed on SYCenters to be listed. */
+const FRESH_DAYS = 365
+
+type ReportedCentre = {
+  id: number
+  name: string
+  eventId?: number
+  reason?: string
+}
+
+export type SyncReport = {
+  dryRun: boolean
+  /** India's centres in `/cache`, and those fresh enough and not mirrored. */
+  india: number
+  eligible: number
+  created: ReportedCentre[]
+  updated: ReportedCentre[]
+  /** Classes the sync had trashed, back because their centre is. */
+  restored: ReportedCentre[]
+  trashed: ReportedCentre[]
+  failed: (ReportedCentre & { reason: string })[]
+  unchanged: number
+  /** Synced classes a manager has adopted, which the sync no longer touches. */
+  adopted: number
+  /** Synced classes a person moved to the trash: kept in step, and left there. */
+  deletedByHand: number
+  /** Centres not created because their state has a manager, counted by state. */
+  managedState: Record<string, number>
+  /** Regions created (or, in a dry run, to create), by name. */
+  newStates: string[]
+  newCities: string[]
+}
+
+/** What a write to a synced class decides on. */
+type Current = Pick<Event, 'id' | 'manager' | 'deletedAt' | 'systemMeta'>
+type Synced = Current & Pick<Event, 'schedule'>
+
+interface Run {
+  req: PayloadRequest
+  api: SyCentersApi
+  geocode: Geocode
+  india: { id: number; name: string }
+  states: StateRegion[]
+  /** City regions by the Mapbox place id each holds, the run's own creates included. */
+  cities: Map<string, number>
+  report: SyncReport
+}
+
+/** The regions a centre's write created, for the next centre to file under. */
+interface Created {
+  state?: StateRegion
+  city?: { placeId: string; id: number; name: string }
+}
+
+export async function syncSyCenters(args: {
+  req: PayloadRequest
+  api: SyCentersApi
+  dryRun: boolean
+  geocode?: Geocode
+  now?: Date
+}): Promise<SyncReport> {
+  const { req, api, dryRun } = args
+  const now = args.now ?? new Date()
+  const cutoff = addDays(now, -FRESH_DAYS)
+
+  const india = await countryRegion(req, 'IN')
+  const listed = new Map((await api.cache()).map((centre) => [String(centre.id), centre]))
+  const centres = [...listed.values()].filter(({ country }) => country === 'India')
+  // SYCenters failing, never every centre closing at once: trashing on it would empty India.
+  if (!centres.length) throw new Error('SYCenters /cache listed no centre in India')
+  const synced = await loadSynced(req)
+  const run: Run = {
+    req,
+    api,
+    geocode: args.geocode ?? memoiseGeocode(req),
+    india,
+    states: await stateRegions(req, india.id),
+    cities: new Map(),
+    report: {
+      dryRun,
+      india: centres.length,
+      eligible: 0,
+      created: [],
+      updated: [],
+      restored: [],
+      trashed: [],
+      failed: [],
+      unchanged: 0,
+      adopted: 0,
+      deletedByHand: 0,
+      managedState: {},
+      newStates: [],
+      newCities: [],
+    },
+  }
+
+  for (const cached of centres) {
+    if (staleReason(cached, cutoff)) continue
+    if (!updatedAt(cached)) {
+      run.report.failed.push({ id: cached.id, name: cached.name ?? '', reason: NO_DATE })
+      continue
+    }
+    run.report.eligible++
+    await syncCentre(run, cached, synced.get(String(cached.id)))
+  }
+
+  // ⚠ After every read: SYCenters or Mapbox being down has failed the run by now, so an outage
+  // never reads as every centre having gone.
+  for (const [syncId, event] of synced) {
+    if (event.deletedAt || event.manager) continue
+    const reason = staleReason(listed.get(syncId), cutoff)
+    if (!reason) continue
+    const name = listed.get(syncId)?.name ?? ''
+    await trashClass(run, { id: Number(syncId), name, eventId: event.id, reason }, now)
+  }
+  return run.report
+}
+
+/** Nothing dates the centre, so nothing says whether it is fresh or has changed. */
+const NO_DATE = 'SYCenters gave no last-change date'
+
+/**
+ * Why a synced class's centre no longer qualifies, or null. ⚠ Null too where
+ * SYCenters says too little to tell, as for an entry with no date: only what it
+ * says trashes a class.
+ */
+function staleReason(cached: CacheCentre | undefined, cutoff: Date): null | string {
+  if (!cached) return 'gone from SYCenters'
+  const platform = cached.sync_platform?.trim()
+  if (platform) return `mirrored from ${platform}`
+  if (cached.country && cached.country !== 'India') return `moved to ${cached.country}`
+  const updated = updatedAt(cached)
+  return updated && updated < cutoff ? 'not updated for a year' : null
+}
+
+function updatedAt({ updated_at }: CacheCentre): Date | null {
+  const at = updated_at ? new Date(updated_at) : null
+  return at && !Number.isNaN(at.getTime()) ? at : null
+}
+
+/**
+ * Whether a synced class is live, or in the trash and by whose doing. The sync
+ * stamps `trashedAt` with the `deletedAt` it writes, so one in the trash with
+ * any other `deletedAt` was put there by a person.
+ */
+function trashState({ deletedAt, systemMeta }: Current): 'live' | 'person' | 'sync' {
+  if (!deletedAt) return 'live'
+  const stamped = systemMeta?.sync?.trashedAt
+  return stamped && Date.parse(stamped) === Date.parse(deletedAt) ? 'sync' : 'person'
+}
+
+/** Moves an unadopted class to the trash, as the sync's own doing. */
+async function trashClass(
+  run: Run,
+  line: ReportedCentre & { eventId: number },
+  now: Date,
+): Promise<void> {
+  const { req, report } = run
+  if (report.dryRun) {
+    report.trashed.push(line)
+    return
+  }
+  try {
+    // Read again: someone may have adopted or trashed it since the run began.
+    const fresh = await currentState(req, line.eventId)
+    if (!fresh || fresh.manager || fresh.deletedAt) return
+    const at = now.toISOString()
+    await req.payload.update({
+      collection: 'events',
+      id: line.eventId,
+      data: {
+        deletedAt: at,
+        systemMeta: { ...fresh.systemMeta, sync: { ...fresh.systemMeta?.sync, trashedAt: at } },
+      },
+      overrideAccess: true,
+      context: importWriteContext(),
+      depth: 0,
+      select: { syncId: true },
+    })
+    report.trashed.push(line)
+  } catch (error) {
+    report.failed.push({ ...line, reason: refusalOf(error).join('; ') })
+  }
+}
+
+async function syncCentre(
+  run: Run,
+  cached: CacheCentre,
+  existing: Synced | undefined,
+): Promise<void> {
+  const { report } = run
+  const entry: ReportedCentre = { id: cached.id, name: cached.name ?? '', eventId: existing?.id }
+  const fail = (...reasons: string[]) => {
+    report.failed.push({ ...entry, reason: reasons.join('; ') })
+  }
+  const inManagedState = (name: string) => {
+    report.managedState[name] = (report.managedState[name] ?? 0) + 1
+  }
+
+  if (existing?.manager) {
+    report.adopted++
+    return
+  }
+  const trash = existing ? trashState(existing) : 'live'
+  const state = cached.state ? INDIA_STATES[cached.state] : undefined
+  if (!state) return fail(`unknown state "${cached.state ?? ''}"`)
+  if (!existing && stateRegionOf(run, state.isoCode)?.managed) {
+    inManagedState(state.name)
+    return
+  }
+  if (!cached.lat || !cached.lng) {
+    return fail('no pin on SYCenters')
+  }
+  // One the sync trashed is read even unchanged, to restore it.
+  if (
+    existing &&
+    trash !== 'sync' &&
+    existing.systemMeta?.sync?.sourceUpdatedAt === cached.updated_at
+  ) {
+    if (trash === 'person') report.deletedByHand++
+    else report.unchanged++
+    return
+  }
+
+  const centre = await run.api.centre(cached.id)
+  // Removed once `/cache` stops listing it too.
+  if (!centre) return fail('listed by SYCenters, but its page is gone')
+
+  const placed = await place(run, centre, state)
+  if ('reasons' in placed) return fail(...placed.reasons)
+
+  const built = centreEventData({
+    centre,
+    state,
+    location: placed.location,
+    today: Temporal.Now.plainDateISO(INDIA_TIMEZONE),
+    keepSchedule: Boolean(existing?.schedule && meetsAsCentre(existing.schedule, centre)),
+  })
+  if (!built.ok) return fail(built.error)
+
+  const written = await inTransaction<{ created: Created; eventId?: number }>(
+    run.req,
+    async (rowReq) => {
+      try {
+        // Read again: someone may have adopted, trashed or restored it since the run began.
+        const fresh =
+          existing && !report.dryRun ? await currentState(rowReq, existing.id) : existing
+        if (existing && (!fresh || fresh.manager || trashState(fresh) !== trash)) {
+          return { reasons: ['changed in the CMS while the sync ran; the next run tries again'] }
+        }
+        const regions = await ensureRegions(run, rowReq, placed)
+        if ('reasons' in regions) return regions
+        const write = {
+          ...built.data,
+          region: regions.cityId,
+          // `/cache`'s own time, which the next run compares, and no `trashedAt`.
+          systemMeta: {
+            ...fresh?.systemMeta,
+            sync: { sourceUpdatedAt: cached.updated_at ?? undefined },
+          },
+        }
+        if (report.dryRun) {
+          const reasons = existing ? [] : await refusals(rowReq, createData(write), regions.cityId)
+          return reasons.length ? { reasons } : { created: regions.created, eventId: existing?.id }
+        }
+        const options = {
+          collection: 'events',
+          overrideAccess: true,
+          locale: 'en',
+          depth: 0,
+          select: { syncId: true },
+          context: importWriteContext(),
+          // A fresh context: memos read before this centre's city existed would miss it.
+          req: { ...rowReq, context: {} },
+        } as const
+        if (existing) {
+          await rowReq.payload.update({
+            ...options,
+            id: existing.id,
+            // Restored only from the sync's own trashing: one a person trashed stays there.
+            data: { ...write, ...(trash === 'sync' ? { deletedAt: null } : {}) } as never,
+            trash: true,
+          })
+          return { created: regions.created, eventId: existing.id }
+        }
+        const doc = await rowReq.payload.create({
+          ...options,
+          data: createData(write) as never,
+          draft: false,
+        })
+        return { created: regions.created, eventId: doc.id }
+      } catch (error) {
+        return { reasons: refusalOf(error) }
+      }
+    },
+  )
+  if ('reasons' in written) return fail(...written.reasons)
+
+  remember(run, written.created)
+  const line = { ...entry, eventId: written.eventId }
+  if (!existing) report.created.push(line)
+  else if (trash === 'sync') report.restored.push(line)
+  else if (trash === 'person') report.deletedByHand++
+  else report.updated.push(line)
+}
+
+/** The regions a centre created, for the next centre in that town or state, and for the report. */
+function remember(run: Run, { state, city }: Created): void {
+  if (state) {
+    run.states.push(state)
+    run.report.newStates.push(state.name)
+  }
+  if (city) {
+    run.cities.set(city.placeId, city.id)
+    run.report.newCities.push(city.name)
+  }
+}
+
+/** A create's fields beyond the update's: the contract every new listing shares, unadopted. */
+function createData(data: Record<string, unknown>): Record<string, unknown> {
+  return { ...newEventDefaults(data, null), ...data }
+}
+
+/**
+ * What the real create would refuse, for a dry run that makes none. A city the
+ * run has yet to create has no id to check, so its region is left to the real run.
+ */
+async function refusals(
+  req: PayloadRequest,
+  data: Record<string, unknown>,
+  cityId: number,
+): Promise<string[]> {
+  const reasons = await fieldErrors(req, data, importWriteContext(), {
+    skipPaths: cityId > 0 ? [] : ['region'],
+  })
+  if (reasons.length) return reasons
+  const twin = await findDuplicateClass(req, data as Partial<Event>)
+  return twin ? [`repeats the class "${twin.label}" already listed`] : []
+}
+
+/** A centre's pin and town, its city region where one exists, and its state as SYCenters names it. */
+interface Placement {
+  location: GeocodedLocation
+  cityId: null | number
+  state: IndiaState
+}
+
+async function place(run: Run, centre: Centre, state: IndiaState): Promise<Placement | Skip> {
+  const location = await townNear(run, centre, state)
+  if ('reasons' in location) return location
+  const cityId = location.placeId ? await cityFor(run.req, run.cities, location.placeId) : null
+  return { location, cityId, state }
+}
+
+/**
+ * How far from a centre's pin the town it names may lie. Asked for a name it
+ * has no place for, Mapbox answers with somewhere else entirely (Baner →
+ * Indapur, 140 km; anything in Delhi → Indore), so a name counts only near the
+ * pin: a city close by, a district — named for its main town — further out.
+ */
+const CITY_KM = 30
+const DISTRICT_KM = 100
+
+/**
+ * The town a centre is filed under, at the centre's own pin: its city or
+ * district by name, else whatever town Mapbox says the pin lies in. That last
+ * is the fallback, not the first ask, because in India it is often a taluk —
+ * Pune's western suburbs all lie in "Mulshi".
+ */
+async function townNear(
+  run: Run,
+  centre: Centre,
+  state: IndiaState,
+): Promise<GeocodedLocation | Skip> {
+  const pin = { latitude: Number(centre.lat), longitude: Number(centre.lng) }
+  // A district comes as SYCenters' own key (`West_Delhi`), and now and then a city too.
+  const named = (value: null | string | undefined) => value?.replaceAll('_', ' ').trim() ?? ''
+  const scope = { region: state.name, countryCode: 'IN' }
+  const asks = [
+    { args: { kind: 'place', city: named(centre.city), ...scope }, maxKm: CITY_KM },
+    { args: { kind: 'place', city: named(centre.district), ...scope }, maxKm: DISTRICT_KM },
+    { args: { kind: 'point', ...pin, countryCode: 'IN' }, maxKm: DISTRICT_KM },
+  ] as const
+  for (const { args, maxKm } of asks) {
+    const outcome = await run.geocode(args)
+    // An outage fails the run, so it never reads as centres that cannot be placed.
+    if (outcome.status === 'unconfigured' || outcome.status === 'unavailable') {
+      throw new Error(`Mapbox could not be asked where centre ${centre.id} is (${outcome.status})`)
+    }
+    if (outcome.status === 'found' && distanceKm(pin, outcome.location) <= maxKm) {
+      return { ...outcome.location, ...pin }
+    }
+  }
+  return { reasons: ["Mapbox knows no town at the centre's pin — check its pin on SYCenters"] }
+}
+
+/** The city region a centre is filed under, creating it and its state where missing. */
+async function ensureRegions(
+  run: Run,
+  req: PayloadRequest,
+  placed: Placement,
+): Promise<{ cityId: number; created: Created } | Skip> {
+  if (placed.cityId !== null) return { cityId: placed.cityId, created: {} }
+  const { placeId, placeName, stateId } = placed.location
+  if (!placeId || !placeName) return { reasons: ['Mapbox named no town for this centre'] }
+
+  const created: Created = {}
+  // ⚠ The state SYCenters names, even where Mapbox puts a border town in the next one.
+  let state = stateRegionOf(run, placed.state.isoCode)
+  if (!state) {
+    if (!stateId) return { reasons: [`Mapbox named no state for ${placeName}`] }
+    const { name, isoCode } = placed.state
+    const id = await createSyncedRegion(run, req, {
+      level: 'region',
+      parent: run.india,
+      mapboxId: stateId,
+      name,
+      isoCode,
+    })
+    state = created.state = { id, name, isoCode, mapboxId: stateId, managed: false }
+  }
+  const cityId = await createSyncedRegion(run, req, {
+    level: 'city',
+    parent: state,
+    mapboxId: placeId,
+    name: placeName,
+  })
+  created.city = { placeId, id: cityId, name: placeName }
+  return { cityId, created }
+}
+
+/** A region the sync creates, or a dry run's stand-in, which no stored region has. */
+async function createSyncedRegion(
+  run: Run,
+  req: PayloadRequest,
+  args: Parameters<typeof createRegion>[1],
+): Promise<number> {
+  return run.report.dryRun ? -1 : createRegion(req, args)
+}
+
+/** India's state region with this ISO code, the run's own creates included. */
+function stateRegionOf(run: Run, isoCode: string): StateRegion | null {
+  return run.states.find((state) => state.isoCode === isoCode) ?? null
+}
+
+/** A synced class as it stands now, trashed or not, for a write decided on an older read. */
+async function currentState(req: PayloadRequest, id: number): Promise<Current | null> {
+  return (await req.payload.findByID({
+    collection: 'events',
+    id,
+    trash: true,
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    select: { manager: true, deletedAt: true, systemMeta: true },
+    req,
+  })) as Current | null
+}
+
+/**
+ * Every class synced from SYCenters, trashed ones included, by its SYCenters id. One deleted
+ * for good is missing, so its centre is imported anew.
+ */
+async function loadSynced(req: PayloadRequest): Promise<Map<string, Synced>> {
+  const { docs } = await req.payload.find({
+    collection: 'events',
+    where: { syncSource: { equals: SYNC_SOURCE } },
+    trash: true,
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+    // The schedule's stored fields only: its virtual ones compute every date the class meets.
+    select: {
+      syncId: true,
+      manager: true,
+      deletedAt: true,
+      systemMeta: true,
+      schedule: { firstDate: true, firstDate_tz: true, weekdays: true },
+    },
+    req,
+  })
+  return new Map(
+    (docs as Event[]).flatMap((doc) => (doc.syncId ? [[doc.syncId, doc] as const] : [])),
+  )
+}
+
+function refusalOf(error: unknown): string[] {
+  if (error instanceof ValidationError) return reasonsOf(error.data.errors)
+  if (error instanceof APIError) return [error.message]
+  throw error
+}

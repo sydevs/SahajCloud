@@ -5,8 +5,8 @@ export interface Point {
 }
 
 /**
- * Great-circle distance in kilometres, by the haversine formula. shortcut: hand-rolled for two
- * callers; reach for `@turf/distance` if a geodesic need beyond a distance appears.
+ * Great-circle distance in kilometres, by the haversine formula. shortcut: hand-rolled for its
+ * town checks; reach for `@turf/distance` if a geodesic need beyond a distance appears.
  */
 export function distanceKm(a: Point, b: Point): number {
   const rad = (deg: number) => (deg * Math.PI) / 180
