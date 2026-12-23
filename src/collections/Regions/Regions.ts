@@ -263,8 +263,8 @@ export const Regions: CollectionConfig = {
                   name: 'name',
                   type: 'text',
                   required: true,
-                  // Named in every locale by `nameRegionInEveryLocale`, from Mapbox's names for
-                  // the place; a name typed in one locale stays that locale's own.
+                  // Named in every locale from Mapbox's names whenever the region gets a place
+                  // (`nameRegionInEveryLocale`); a name typed in one locale is its own till then.
                   localized: true,
                   // Only meaningful once a location is chosen: AddressSearchField populates
                   // it from the picked place. Hidden until `mapboxId` has any value, manual
