@@ -12,9 +12,7 @@ import type { PlaceNames } from '@/lib/mapbox/geocoder'
  * localized field without fallback: a locale left empty is an empty Street field for a manager
  * editing in it.
  *
- * With no `found`, the hand-typed `source` is the address in every locale. A typed street that
- * ends in its town ("M. G. Road, Karwar") drops it wherever the town reads otherwise, or the
- * line would name the town twice, once in each script.
+ * With no `found`, the hand-typed `source` is the address in every locale.
  */
 export function localizedNames(args: {
   /** The class's languages, ISO 639-1. */
@@ -35,8 +33,12 @@ export function localizedNames(args: {
     const own = found?.[language]
     const ownStreet = offered.includes(language) ? own?.street : null
     const town = own?.city || english?.city || source.city || null
+    // A typed street ending in its town ("M. G. Road, Karwar") drops it where the town reads
+    // otherwise, or the line names the town twice, once in each script. One that is only the
+    // town is the town there, as a required Street takes a value in every locale.
     const renamed = town && source.city && !sameName(town, source.city)
-    street[code] = ownStreet || english?.street || (renamed ? bareStreet : source.street) || null
+    const typedStreet = renamed ? bareStreet || town : source.street
+    street[code] = ownStreet || english?.street || typedStreet || null
     city[code] = town
   }
 
