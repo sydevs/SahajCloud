@@ -12,7 +12,9 @@ import type { PlaceNames } from '@/lib/mapbox/geocoder'
  * localized field without fallback: a locale left empty is an empty Street field for a manager
  * editing in it.
  *
- * With no `found`, the hand-typed `source` is the address in every locale.
+ * With no `found`, the hand-typed `source` is the address in every locale. A typed street that
+ * ends in its town ("M. G. Road, Karwar") drops it wherever the town reads otherwise, or the
+ * line would name the town twice, once in each script.
  */
 export function localizedNames(args: {
   /** The class's languages, ISO 639-1. */
@@ -24,6 +26,7 @@ export function localizedNames(args: {
 }): { street: Required<LocalizedText>; city: Required<LocalizedText> } {
   const { offered, source, found } = args
   const english = found?.en
+  const bareStreet = withoutTown(source.street, source.city)
   const street = {} as Required<LocalizedText>
   const city = {} as Required<LocalizedText>
 
@@ -31,9 +34,26 @@ export function localizedNames(args: {
     const language = baseLanguage(code)
     const own = found?.[language]
     const ownStreet = offered.includes(language) ? own?.street : null
-    street[code] = ownStreet || english?.street || source.street || null
-    city[code] = own?.city || english?.city || source.city || null
+    const town = own?.city || english?.city || source.city || null
+    const renamed = town && source.city && !sameName(town, source.city)
+    street[code] = ownStreet || english?.street || (renamed ? bareStreet : source.street) || null
+    city[code] = town
   }
 
   return { street, city }
+}
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
+
+/** Whether two names are one, case and accents aside, as the atlas compares a line's parts. */
+function sameName(a: string, b: string): boolean {
+  return collator.compare(a.trim(), b.trim()) === 0
+}
+
+/** `street` less a last comma-separated part naming `town`. */
+function withoutTown(street: string | null, town: string | null): string | null {
+  const parts = street?.split(',') ?? []
+  const last = parts.pop()
+  if (!town || !last || !sameName(last, town)) return street
+  return parts.join(',').trim() || null
 }

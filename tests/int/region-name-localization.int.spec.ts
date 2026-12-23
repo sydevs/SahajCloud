@@ -1,21 +1,17 @@
 import { createLocalReq, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  LocalizeRegionName,
-  localizeRegionName,
-} from '@/jobs/LocalizeRegionName/LocalizeRegionName'
 import { autoEventTitle } from '@/lib/eventTitle/autoTitle'
 import type { Region } from '@/payload-types'
 
-import { runTaskHandler } from '../utils/taskRunner'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 const KARWAR = 'dXJuOm1ieHBsYzpBVHVJYXc'
 
-/** A name of its own per region, since the slug is made from it and must be unique. */
+/** A name and a place of its own per region: the slug and the `mapboxId` are both unique. */
 const named = (name: string) => `${name} ${Math.random().toString(36).slice(2, 8)}`
+const karwarId = () => `${KARWAR}-${Math.random().toString(36).slice(2, 8)}`
 
 /** Karwar answered for its own id, with its own translations on its own layer. */
 function mapboxAnswer(url: string) {
@@ -69,17 +65,6 @@ describe('region name localization', () => {
     vi.unstubAllEnvs()
   })
 
-  const queuedFor = async (regionId: number) => {
-    const { docs } = await payload.find({
-      collection: 'payload-jobs',
-      where: { taskSlug: { equals: 'localizeRegionName' } },
-      limit: 200,
-      sort: 'createdAt',
-      depth: 0,
-    })
-    return docs.filter((job) => (job.input as { regionId?: number }).regionId === regionId)
-  }
-
   const nameIn = async (id: number, locale: 'en' | 'en-AU' | 'fr' | 'kn') =>
     (
       (await payload.findByID({
@@ -91,18 +76,17 @@ describe('region name localization', () => {
       })) as Region
     ).name
 
-  const run = (region: Region, sourceLocale = 'en') =>
-    runTaskHandler(LocalizeRegionName, { payload, input: { regionId: region.id, sourceLocale } })
-
-  it('names a new region in every locale from Mapbox, keeping its English name', async () => {
+  it("names a new region in every locale from the save's one lookup, keeping its English name", async () => {
+    const parent = await testData.createRegion(payload, { level: 'country' })
+    vi.mocked(fetch).mockClear()
     const region = await testData.createRegion(payload, {
       name: 'Karwar Town',
-      mapboxId: `${KARWAR}-${Date.now()}`,
+      mapboxId: karwarId(),
+      parent: parent.id,
     })
-    const [job] = await queuedFor(region.id)
-    expect(job?.input).toMatchObject({ regionId: region.id, sourceLocale: 'en' })
+    // The point and the names come from one request.
+    expect(fetch).toHaveBeenCalledTimes(1)
 
-    expect((await run(region)).outcome).toBe('localized')
     expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
     expect(await nameIn(region.id, 'en')).toBe('Karwar Town')
     expect(await nameIn(region.id, 'en-AU')).toBe('Karwar Town')
@@ -110,69 +94,43 @@ describe('region name localization', () => {
     expect(await nameIn(region.id, 'fr')).toBe('Karwar Town')
     // The adapter's own write would have emptied the breadcrumbs, and the path with them.
     const after = await payload.findByID({ collection: 'regions', id: region.id, depth: 0 })
-    expect(after.breadcrumbs).toHaveLength(region.breadcrumbs?.length ?? 0)
-    expect(after.breadcrumbs?.length).toBeGreaterThan(1)
+    expect(after.breadcrumbs).toHaveLength(2)
   })
 
-  it('copies a manual place into every locale, asking Mapbox nothing', async () => {
-    const manual = await testData.createRegion(payload, { name: 'Hand Placed' })
+  it('copies a manual place into every locale, asking Mapbox nothing, and names a new place', async () => {
     vi.mocked(fetch).mockClear()
-    expect((await run(manual)).outcome).toBe('copied')
+    const region = await testData.createRegion(payload, { name: 'Hand Placed' })
     expect(fetch).not.toHaveBeenCalled()
-    expect(await nameIn(manual.id, 'kn')).toBe('Hand Placed')
+    expect(await nameIn(region.id, 'kn')).toBe('Hand Placed')
+
+    await payload.update({ collection: 'regions', id: region.id, data: { mapboxId: karwarId() } })
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+    expect(await nameIn(region.id, 'en')).toBe('Hand Placed')
   })
 
-  it("leaves a place picked while Mapbox answered to that save's own run", async () => {
-    const name = named('Karwar Town')
-    const region = await testData.createRegion(payload, {
-      name,
-      mapboxId: `${KARWAR}-moved-${Date.now()}`,
-    })
-    const outcome = await localizeRegionName({
-      req: await createLocalReq({}, payload),
-      regionId: region.id,
-      sourceLocale: 'en',
-      lookup: async () => {
-        await payload.db.updateOne({
-          collection: 'regions',
-          id: region.id,
-          data: { mapboxId: `manual-moved-${Date.now()}` },
-        })
-        return { status: 'found', names: { kn: 'ಕಾರವಾರ' } }
-      },
-    })
-    expect(outcome).toBe('moved')
-    expect(await nameIn(region.id, 'kn')).not.toBe('ಕಾರವಾರ')
-  })
+  it('carries a rename to the locales that held the old name, and no other', async () => {
+    const before = named('Karwar Town')
+    const region = await testData.createRegion(payload, { name: before, mapboxId: karwarId() })
 
-  it('queues a run for an English rename, and none for a rename in another locale', async () => {
-    const region = await testData.createRegion(payload, { name: 'Before' })
-    const before = (await queuedFor(region.id)).length
+    const after = named('Karwar City')
+    await payload.update({ collection: 'regions', id: region.id, data: { name: after } })
+    expect(await nameIn(region.id, 'fr')).toBe(after)
+    expect(await nameIn(region.id, 'en-AU')).toBe(after)
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
 
     await payload.update({
       collection: 'regions',
       id: region.id,
       locale: 'kn',
-      data: { name: 'ಮೊದಲು' },
+      data: { name: 'ಕಾರವಾರ ನಗರ' },
     })
-    expect(await queuedFor(region.id)).toHaveLength(before)
-
-    await payload.update({
-      collection: 'regions',
-      id: region.id,
-      locale: 'en',
-      data: { name: 'After' },
-    })
-    expect(await queuedFor(region.id)).toHaveLength(before + 1)
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ ನಗರ')
+    expect(await nameIn(region.id, 'en')).toBe(after)
   })
 
   it("composes an online class's auto-title with the region's name in the reader's locale", async () => {
     const name = named('Karwar Town')
-    const region = await testData.createRegion(payload, {
-      name,
-      mapboxId: `${KARWAR}-title-${Date.now()}`,
-    })
-    await run(region)
+    const region = await testData.createRegion(payload, { name, mapboxId: karwarId() })
     const req = await createLocalReq({}, payload)
     expect(await autoEventTitle({ region: region.id, req, locale: 'kn' })).toContain('ಕಾರವಾರ')
     expect(await autoEventTitle({ region: region.id, req, locale: 'en' })).toContain(name)

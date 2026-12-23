@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { regionNames } from '@/lib/atlas/regionNames'
+import { regionNames } from '@/collections/Regions/regionNames'
 import { LOCALES } from '@/lib/locales'
 
 const found = { en: 'Bengaluru', kn: 'ಬೆಂಗಳೂರು', de: 'Bangalore' }

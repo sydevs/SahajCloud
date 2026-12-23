@@ -22,6 +22,7 @@ import { localizeEventAddress } from '../src/jobs/LocalizeEventAddress/LocalizeE
 import { townNamesNear } from '../src/jobs/LocalizeEventAddress/townNames'
 import { lookupAddressNames } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
+import { namedPerLocale } from './lib/namedPerLocale'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
@@ -147,12 +148,6 @@ async function main(): Promise<void> {
   console.log(JSON.stringify(tally))
   if (failures.length > 0) console.error(`Failed, re-run to retry:\n${failures.join('\n')}`)
   exitAfterFlush(failures.length > 0 ? 1 : 0)
-}
-
-/** Whether a locale-keyed town reads differently somewhere: a town the job has named. */
-function namedPerLocale(city: unknown): boolean {
-  if (!city || typeof city !== 'object') return false
-  return new Set(Object.values(city).filter(Boolean)).size > 1
 }
 
 /** One typed town, as the town lookup is memoized on it. */

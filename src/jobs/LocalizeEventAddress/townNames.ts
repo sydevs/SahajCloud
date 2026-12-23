@@ -1,5 +1,5 @@
 import { distanceKm, type Point } from '@/lib/geography/distance'
-import { geocodeLocation, lookupPlaceNames } from '@/lib/mapbox/geocoder'
+import { geocodeLocation, lookupMapboxPlace } from '@/lib/mapbox/geocoder'
 
 /**
  * How far a town's own point may lie from the class it names. A namesake in the same state is
@@ -32,7 +32,7 @@ export async function townNamesNear(args: {
   if (town.status !== 'found' || !town.location.placeId) return null
   if (distanceKm(args.point, town.location) > MAX_TOWN_KM) return null
 
-  const names = await lookupPlaceNames(town.location.placeId)
-  if (names.status === 'unavailable') throw new Error(`Mapbox did not answer for ${args.city}.`)
-  return names.status === 'found' ? names.names : null
+  const place = await lookupMapboxPlace(town.location.placeId)
+  if (place.status === 'unavailable') throw new Error(`Mapbox did not answer for ${args.city}.`)
+  return place.status === 'found' ? place.names : null
 }

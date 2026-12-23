@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   geocodeLocation,
   lookupAddressNames,
-  lookupMapboxPoint,
-  lookupPlaceNames,
+  lookupMapboxPlace,
   type GeocodeLocationArgs,
 } from '@/lib/mapbox/geocoder'
 
@@ -683,7 +682,7 @@ describe('geocodeLocation', () => {
   })
 })
 
-describe('lookupMapboxPoint', () => {
+describe('lookupMapboxPlace', () => {
   const QUEBEC = 'dXJuOm1ieHBsYzpBNnBJSnc'
   const answer = (mapboxId: string, extra: Record<string, unknown> = {}) => ({
     features: [
@@ -696,7 +695,7 @@ describe('lookupMapboxPoint', () => {
 
   it('asks for the id permanently, with no type or country narrowing', async () => {
     const fetchSpy = stubFetch(() => ({ body: answer(QUEBEC) }))
-    await lookupMapboxPoint(QUEBEC)
+    await lookupMapboxPlace(QUEBEC)
     const url = new URL(String(fetchSpy.mock.calls[0]?.[0]))
     expect(url.searchParams.get('q')).toBe(QUEBEC)
     expect(url.searchParams.get('permanent')).toBe('true')
@@ -706,23 +705,24 @@ describe('lookupMapboxPoint', () => {
 
   it('returns the feature point as latitude and longitude', async () => {
     stubFetch(() => ({ body: answer(QUEBEC) }))
-    expect(await lookupMapboxPoint(QUEBEC)).toEqual({
+    expect(await lookupMapboxPlace(QUEBEC)).toEqual({
       status: 'found',
       latitude: 46.812187,
       longitude: -71.20278,
       isoCode: null,
       bbox: null,
+      names: {},
     })
   })
 
   it('returns the place’s own box, and none for a malformed one', async () => {
     const boxed = (bbox: unknown) => answer(QUEBEC, { bbox })
     stubFetch(() => ({ body: boxed([-71.55, 46.73, -71.13, 46.98]) }))
-    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: [-71.55, 46.73, -71.13, 46.98] })
+    expect(await lookupMapboxPlace(QUEBEC)).toMatchObject({ bbox: [-71.55, 46.73, -71.13, 46.98] })
     stubFetch(() => ({ body: boxed([-71.55, 46.73]) }))
-    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: null })
+    expect(await lookupMapboxPlace(QUEBEC)).toMatchObject({ bbox: null })
     stubFetch(() => ({ body: boxed([-71.55, 46.98, -71.13, 46.73]) }))
-    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ bbox: null })
+    expect(await lookupMapboxPlace(QUEBEC)).toMatchObject({ bbox: null })
   })
 
   it('reads a country’s or state’s ISO code off its own layer', async () => {
@@ -742,33 +742,33 @@ describe('lookupMapboxPoint', () => {
       ],
     })
     stubFetch(() => ({ body: region('region') }))
-    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: 'CA-QC' })
+    expect(await lookupMapboxPlace(QUEBEC)).toMatchObject({ isoCode: 'CA-QC' })
     stubFetch(() => ({ body: region('country') }))
-    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: 'CA' })
+    expect(await lookupMapboxPlace(QUEBEC)).toMatchObject({ isoCode: 'CA' })
     // A city carries both layers, which are its state's and country's codes, not its own.
     stubFetch(() => ({ body: region('place') }))
-    expect(await lookupMapboxPoint(QUEBEC)).toMatchObject({ isoCode: null })
+    expect(await lookupMapboxPlace(QUEBEC)).toMatchObject({ isoCode: null })
   })
 
   it('refuses a feature whose id is not the one asked for', async () => {
     stubFetch(() => ({ body: answer('some-other-place') }))
-    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'missed' })
+    expect(await lookupMapboxPlace(QUEBEC)).toEqual({ status: 'missed' })
   })
 
   it('misses on no features and asks nothing without a token', async () => {
     stubFetch(() => ({ body: { features: [] } }))
-    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'missed' })
+    expect(await lookupMapboxPlace(QUEBEC)).toEqual({ status: 'missed' })
     vi.stubEnv('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN', '')
     const fetchSpy = stubFetch(() => ({ body: answer(QUEBEC) }))
-    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'unconfigured', httpStatus: null })
+    expect(await lookupMapboxPlace(QUEBEC)).toEqual({ status: 'unconfigured', httpStatus: null })
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('reports a rejected token as unconfigured and a Mapbox refusal as refused', async () => {
     stubFetch(() => ({ status: 401, body: {} }))
-    expect(await lookupMapboxPoint(QUEBEC)).toEqual({ status: 'unconfigured', httpStatus: 401 })
+    expect(await lookupMapboxPlace(QUEBEC)).toEqual({ status: 'unconfigured', httpStatus: 401 })
     stubFetch(() => ({ status: 422, body: { message: 'bad' } }))
-    expect(await lookupMapboxPoint(QUEBEC)).toEqual({
+    expect(await lookupMapboxPlace(QUEBEC)).toEqual({
       status: 'refused',
       httpStatus: 422,
       message: 'bad',
@@ -777,7 +777,7 @@ describe('lookupMapboxPoint', () => {
 
   it('is unavailable once the retries run out', async () => {
     stubStatuses(500, 500, 500)
-    expect(await settled(lookupMapboxPoint(QUEBEC))).toEqual({ status: 'unavailable' })
+    expect(await settled(lookupMapboxPlace(QUEBEC))).toEqual({ status: 'unavailable' })
   })
 })
 
@@ -877,7 +877,7 @@ describe('lookupAddressNames', () => {
   })
 })
 
-describe('lookupPlaceNames', () => {
+describe('lookupMapboxPlace names', () => {
   const ID = 'mbx-karnataka'
 
   /** A state answered for its own id: its name, and its translations on its own layer. */
@@ -908,7 +908,7 @@ describe('lookupPlaceNames', () => {
 
   it('names the place itself in every locale language from one request', async () => {
     const fetchSpy = stubFetch(() => ({ body: state({ en: 'Karnataka', kn: 'ಕರ್ನಾಟಕ' }) }))
-    expect(await settled(lookupPlaceNames(ID))).toEqual({
+    expect(await settled(lookupMapboxPlace(ID))).toMatchObject({
       status: 'found',
       names: { en: 'Karnataka', kn: 'ಕರ್ನಾಟಕ' },
     })
@@ -924,12 +924,12 @@ describe('lookupPlaceNames', () => {
         ? { body: state({}) }
         : { status: 422, body: { message: 'language not supported' } },
     )
-    expect(await settled(lookupPlaceNames(ID))).toEqual({
+    expect(await settled(lookupMapboxPlace(ID))).toMatchObject({
       status: 'found',
       names: { en: 'Karnataka' },
     })
 
     stubFetch(() => ({ body: { features: [{ properties: { mapbox_id: 'other' } }] } }))
-    expect(await settled(lookupPlaceNames(ID))).toEqual({ status: 'missed' })
+    expect(await settled(lookupMapboxPlace(ID))).toEqual({ status: 'missed' })
   })
 })

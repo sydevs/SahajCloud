@@ -16,7 +16,7 @@ import { parseArgs } from 'node:util'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { circleBbox, withMinimumSide } from '../src/lib/geography/bbox'
-import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
+import { lookupMapboxPlace } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
@@ -91,7 +91,7 @@ async function main(): Promise<void> {
     const note = (reason: string) =>
       failures.push({ id: region.id, mapboxId, name: region.name ?? '', reason })
     const label = `${region.id} ${region.level} ${region.name}`
-    const found = isManualMapboxId(mapboxId) ? null : await lookupMapboxPoint(mapboxId)
+    const found = isManualMapboxId(mapboxId) ? null : await lookupMapboxPlace(mapboxId)
     if (found && found.status !== 'found') {
       note(found.status)
       continue

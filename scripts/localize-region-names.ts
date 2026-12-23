@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Name every region in every locale: what `localizeRegionName` does after a save, run once over
- * the regions that predate it. The English name each region holds is kept, and named elsewhere.
+ * Name every region in every locale, as a save giving a region its place does (`nameRegion`):
+ * run once over the regions that predate it. The English name each region holds is kept, and
+ * named elsewhere.
  *
  * Lists the regions it would touch and the Mapbox requests that costs. **A dry run unless
- * `--apply` is passed**, and the dry run asks Mapbox nothing. A region that fails is listed and
- * skipped; re-running is safe, and `--from` resumes at an id.
+ * `--apply` is passed**, and the dry run asks Mapbox nothing. A region already named per locale
+ * is left alone, so a re-run retries only the rest; `--from` resumes at an id.
  *
  * Usage: `pnpm tsx scripts/localize-region-names.ts [--apply] [--from 1234]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
@@ -16,8 +17,9 @@ import { createLocalReq } from 'payload'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { localizeRegionName } from '../src/jobs/LocalizeRegionName/LocalizeRegionName'
+import { nameRegion } from '../src/collections/Regions/nameRegion'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
+import { namedPerLocale } from './lib/namedPerLocale'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
@@ -46,16 +48,18 @@ async function main(): Promise<void> {
     pagination: false,
     overrideAccess: true,
     sort: 'id',
+    locale: 'all',
     where: { id: { greater_than_equal: from } },
-    select: { level: true, mapboxId: true },
+    select: { name: true, level: true, mapboxId: true },
   })
+  const pending = docs.filter((region) => !namedPerLocale(region.name))
 
   // A venue's name is a person's, and a manual place has no Mapbox names: both are copied.
-  const looked = docs.filter(
+  const looked = pending.filter(
     (region) => region.level !== 'venue' && !isManualMapboxId(region.mapboxId),
   ).length
   console.log(
-    `${docs.length} regions; ${looked} named from Mapbox, one request each; ${docs.length - looked} copied.`,
+    `${pending.length} regions to name (${docs.length - pending.length} already named per locale); ${looked} from Mapbox, one request each; ${pending.length - looked} copied.`,
   )
   if (!apply) {
     console.log('Dry run: nothing written. Pass --apply to write.')
@@ -66,11 +70,14 @@ async function main(): Promise<void> {
   const req = await createLocalReq({}, payload)
   const failures: string[] = []
   const tally: Record<string, number> = {}
-  for (const region of docs) {
+  for (const region of pending) {
+    const source = (region.name as unknown as Record<string, string | null> | null)?.en
     try {
-      const outcome = await localizeRegionName({ req, regionId: region.id, sourceLocale: 'en' })
+      if (!source) throw new Error('it has no English name')
+      const outcome = await nameRegion({ req, region, sourceLocale: 'en', source })
       tally[outcome] = (tally[outcome] ?? 0) + 1
       console.log(`${region.id}: ${outcome}`)
+      if (outcome === 'unanswered') failures.push(`${region.id}: Mapbox did not answer`)
     } catch (error) {
       failures.push(`${region.id}: ${error instanceof Error ? error.message : String(error)}`)
       console.error(`${region.id}: failed`)
@@ -78,7 +85,7 @@ async function main(): Promise<void> {
   }
 
   console.log(JSON.stringify(tally))
-  if (failures.length > 0) console.error(`Failed, re-run to retry:\n${failures.join('\n')}`)
+  if (failures.length > 0) console.error(`Not named, re-run to retry:\n${failures.join('\n')}`)
   exitAfterFlush(failures.length > 0 ? 1 : 0)
 }
 

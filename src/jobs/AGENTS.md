@@ -96,10 +96,6 @@ monthly` only drains a row already past its `waitUntil`.
   from Mapbox (`src/collections/Events/AGENTS.md`). On `default`, kicked by `runQueueSoon`, so the
   class import's five-minute cron is its safety net. ⚠ Its write is guarded on the `mapboxId` it
   looked up: a place picked while Mapbox answers wins, and its own save queues the next run.
-- **`LocalizeRegionName`** — names a region in every locale from Mapbox's names for its place,
-  on create, a new place, or an English rename. ⚠ It writes in SQL, beneath the collection's
-  hooks and the adapter's own write (`writeRegionNames` says why), guarded on the `mapboxId` it
-  looked up, as above.
 - **`PruneTranslations`** — storage holds deltas only (`src/lib/translations/AGENTS.md`), and a
   save drops a value equal to what code supplies; this republishes a locale whose value came to
   match code afterwards. ⚠ It leaves a global with any pending draft alone: publishing one locale

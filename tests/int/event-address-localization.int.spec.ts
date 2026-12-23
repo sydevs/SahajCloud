@@ -229,7 +229,7 @@ describe('event address localization', () => {
       )
     })
 
-    it('names the town in every locale, and keeps the typed street', async () => {
+    it('names the town in every locale, dropping it from the end of the typed street there', async () => {
       const event = await typedEvent(14.815)
       const { outcome } = await runTaskHandler(LocalizeEventAddress, {
         payload,
@@ -242,8 +242,9 @@ describe('event address localization', () => {
         locale: 'kn',
       })) as Event
       expect(kn.address?.city).toBe('ಕಾರವಾರ')
-      expect(kn.address?.street).toBe('M. G. Road, Karwar')
-      expect((await readIn(event.id, 'en')).address?.city).toBe('Karwar')
+      expect(kn.address?.street).toBe('M. G. Road')
+      const en = await readIn(event.id, 'en')
+      expect(en.address).toMatchObject({ street: 'M. G. Road, Karwar', city: 'Karwar' })
     })
 
     it('copies a town Mapbox places too far from the pin to be the same one', async () => {
