@@ -169,13 +169,18 @@ describe('SYCenters sync', () => {
   const MIRRORED = centre(4, { sync_platform: 'sahaj-atlas' })
   const UNPINNED = centre(5, { lat: 0, lng: 0 })
   const ABROAD = centre(6, { country: 'Nepal' })
+  const UNDATED = centre(12, { updated_at: null })
 
   it('a dry run reports what it would do and writes nothing', async () => {
     const regionsBefore = (await payload.count({ collection: 'regions' })).totalDocs
-    const report = await sync(stubApi([centre(1), KERALA, STALE, MIRRORED, UNPINNED, ABROAD]), true)
+    const report = await sync(
+      stubApi([centre(1), KERALA, STALE, MIRRORED, UNPINNED, ABROAD, UNDATED]),
+      true,
+    )
 
-    expect(report.failed).toEqual([])
-    expect(report).toMatchObject({ india: 5, eligible: 3, managedState: { Kerala: 1 } })
+    // A centre nothing dates is named, not folded into the gap between `india` and `eligible`.
+    expect(report.failed).toMatchObject([{ id: 12, reason: 'SYCenters gave no last-change date' }])
+    expect(report).toMatchObject({ india: 6, eligible: 3, managedState: { Kerala: 1 } })
     expect(report.created.map(({ id }) => id)).toEqual([1])
     expect(report.noLocation.map(({ id }) => id)).toEqual([5])
     expect(report.createdRegions).toEqual([

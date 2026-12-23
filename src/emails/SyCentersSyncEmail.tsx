@@ -184,7 +184,7 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
               <Text style={calloutTitle}>{stuckTitle}</Text>
               {dryRun ? null : <Text style={calloutNote}>The next run tries each again.</Text>}
               <CentreGroup title="No pin on SYCenters" centres={noLocation} />
-              <CentreGroup title="Could not be placed or saved" centres={failed} />
+              <CentreGroup title="Could not be read, placed or saved" centres={failed} />
             </Column>
           </Row>
         </Section>

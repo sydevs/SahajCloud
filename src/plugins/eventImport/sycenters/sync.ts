@@ -137,7 +137,11 @@ export async function syncSyCenters(args: {
   /** Centres `/cache` lists but whose own page SYCenters no longer serves. */
   const vanished = new Set<string>()
   for (const cached of centres) {
-    if (staleReason(cached, cutoff) || !updatedAt(cached)) continue
+    if (staleReason(cached, cutoff)) continue
+    if (!updatedAt(cached)) {
+      run.report.failed.push({ id: cached.id, name: cached.name ?? '', reason: NO_DATE })
+      continue
+    }
     run.report.eligible++
     const outcome = await syncCentre(run, cached, synced.get(String(cached.id)))
     if (outcome === 'vanished') vanished.add(String(cached.id))
@@ -156,6 +160,8 @@ export async function syncSyCenters(args: {
 }
 
 const GONE = 'gone from SYCenters'
+/** Nothing dates the centre, so nothing says whether it is fresh or has changed. */
+const NO_DATE = 'SYCenters gave no last-change date'
 
 /**
  * Why a synced class's centre no longer qualifies, or null. ⚠ Null too where
