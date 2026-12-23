@@ -1,5 +1,6 @@
 import { baseLanguage, LOCALES, type LocalizedText } from '@/lib/locales'
 import type { PlaceNames } from '@/lib/mapbox/geocoder'
+import { comparableText } from '@/lib/utilities/comparableText'
 
 /**
  * The street and town an offline class shows in each locale.
@@ -36,7 +37,7 @@ export function localizedNames(args: {
     // A typed street ending in its town ("M. G. Road, Karwar") drops it where the town reads
     // otherwise, or the line names the town twice, once in each script. One that is only the
     // town is the town there, as a required Street takes a value in every locale.
-    const renamed = town && source.city && !sameName(town, source.city)
+    const renamed = town && source.city && comparableText(town) !== comparableText(source.city)
     const typedStreet = renamed ? bareStreet || town : source.street
     street[code] = ownStreet || english?.street || typedStreet || null
     city[code] = town
@@ -45,17 +46,10 @@ export function localizedNames(args: {
   return { street, city }
 }
 
-const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
-
-/** Whether two names are one, case and accents aside, as the atlas compares a line's parts. */
-function sameName(a: string, b: string): boolean {
-  return collator.compare(a.trim(), b.trim()) === 0
-}
-
 /** `street` less a last comma-separated part naming `town`. */
 function withoutTown(street: string | null, town: string | null): string | null {
   const parts = street?.split(',') ?? []
   const last = parts.pop()
-  if (!town || !last || !sameName(last, town)) return street
+  if (!town || !last || comparableText(last) !== comparableText(town)) return street
   return parts.join(',').trim() || null
 }
