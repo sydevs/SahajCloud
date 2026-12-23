@@ -60,14 +60,15 @@ export async function createCity(
     }
   }
   try {
-    // ⚠ **Created as the uploader**, so the region subtree they may write decides, as it
-    // does for the classes. The name is Mapbox's own, as the admin's location picker fills
-    // it in, and the import page lists every region it created.
-    const regionId = await createRegion(
-      req,
-      { level: 'city', parent, mapboxId: placeId, name: placeName },
-      { user: run.uploader, locale: run.locale },
-    )
+    // The name is Mapbox's own, as the admin's location picker fills it in, and the import
+    // page lists every region it created.
+    const regionId = await createRegion(req, {
+      level: 'city',
+      parent,
+      mapboxId: placeId,
+      name: placeName,
+      actor: { user: run.uploader, locale: run.locale },
+    })
     return { regionId, name: placeName, parentName: parent.name }
   } catch (error) {
     return {
