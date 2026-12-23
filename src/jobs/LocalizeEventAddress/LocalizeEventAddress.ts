@@ -122,7 +122,11 @@ export async function localizeEventAddress(args: {
     })
     if (town) {
       townNamed = true
-      found = townAsNames(town, sourceLocale, source.city)
+      // The typed town keeps the language it was typed in: a manager's spelling there is shown.
+      const spelled = { ...town, [baseLanguage(sourceLocale)]: source.city }
+      found = Object.fromEntries(
+        Object.entries(spelled).map(([language, name]) => [language, { street: null, city: name }]),
+      )
     }
   }
 
@@ -138,19 +142,4 @@ export async function localizeEventAddress(args: {
   if (!landed) return 'moved'
   if (townNamed) return 'town'
   return found ? 'localized' : 'copied'
-}
-
-/**
- * A town's names as `localizedNames` reads Mapbox's, with the typed town kept in the language
- * it was typed in: a manager's spelling there is the one the class shows.
- */
-function townAsNames(
-  town: Record<string, string>,
-  sourceLocale: LocaleCode,
-  typed: string,
-): Record<string, PlaceNames> {
-  const names: Record<string, PlaceNames> = {}
-  for (const [language, city] of Object.entries(town)) names[language] = { street: null, city }
-  names[baseLanguage(sourceLocale)] = { street: null, city: typed }
-  return names
 }
