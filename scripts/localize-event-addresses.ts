@@ -85,7 +85,12 @@ async function main(): Promise<void> {
   // A typed town costs up to five lookups, four by name and one for its state's extent, once per
   // town (`townNamesNear` memoizes them on the run's request); a Mapbox address that misses costs
   // the same on top of its own.
-  const towns = new Set(docs.map(townKey).filter((key) => key !== null))
+  const towns = new Set(
+    docs.flatMap(({ address }) => {
+      const town = (address?.city as LocalizedText | undefined)?.en
+      return town ? [[town, address?.region, address?.country].join('|')] : []
+    }),
+  )
   const requests = [...languagesByAddress.values()].reduce((sum, set) => sum + 1 + set.size, 0)
   console.log(
     `${docs.length} published offline classes; ${languagesByAddress.size} distinct Mapbox addresses and ${towns.size} distinct towns; about ${requests} Mapbox requests, plus up to ${towns.size * 5} for towns.`,
@@ -136,16 +141,6 @@ async function main(): Promise<void> {
   console.log(JSON.stringify(tally))
   if (failures.length > 0) console.error(`Failed, re-run to retry:\n${failures.join('\n')}`)
   exitAfterFlush(failures.length > 0 ? 1 : 0)
-}
-
-/** One typed town, as `townNamesNear` memoizes its lookup. */
-function townKey(event: {
-  address?: { city?: unknown; region?: unknown; country?: unknown } | null
-}) {
-  const city = event.address?.city as LocalizedText | undefined
-  const english = city?.en
-  if (!english) return null
-  return [english, event.address?.region, event.address?.country].join('|')
 }
 
 main().catch((error) => {
