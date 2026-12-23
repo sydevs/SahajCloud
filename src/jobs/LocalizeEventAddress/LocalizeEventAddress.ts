@@ -20,11 +20,9 @@ import { townNamesNear } from './townNames'
 /**
  * Name an offline class's street and town in every locale (`localizedNames`).
  *
- * Queued by `queueAddressLocalization` when a published class gets a new address or new
- * languages, or is first published, and by the backfill script. The stored `mapboxId` is what
- * is looked up; a hand-typed street is copied into every locale from `sourceLocale`, and a
- * hand-typed town is named from the Mapbox town it matches near the pin (`townNamesNear`) — as
- * is an address whose id Mapbox no longer answers for, such as an interpolated one.
+ * Queued by `queueAddressLocalization` and run by the backfill script. The stored `mapboxId` is
+ * looked up; a hand-typed street is copied from `sourceLocale`, and its town named from the
+ * Mapbox town near the pin (`townNamesNear`), as is an address Mapbox no longer answers for.
  *
  * ⚠ **A draft is left alone.** The write lands on the main row, so localizing a draft's
  * address would publish it; publishing queues this again.
@@ -62,17 +60,8 @@ export async function localizeEventAddress(args: {
   copySource?: boolean
   /** The backfill memoizes this, since classes share addresses. */
   lookup?: typeof lookupAddressNames
-  /** The backfill memoizes this too, since classes share towns. */
-  townLookup?: typeof townNamesNear
 }): Promise<'localized' | 'town' | 'copied' | 'skipped' | 'moved'> {
-  const {
-    req,
-    eventId,
-    sourceLocale,
-    copySource = false,
-    lookup = lookupAddressNames,
-    townLookup = townNamesNear,
-  } = args
+  const { req, eventId, sourceLocale, copySource = false, lookup = lookupAddressNames } = args
   const payload = req.payload
 
   const event = (await payload.findByID({
@@ -80,6 +69,8 @@ export async function localizeEventAddress(args: {
     id: eventId,
     locale: 'all',
     depth: 0,
+    // Only what is read below: an unselected field skips its afterRead, `webPath` among them.
+    select: { _status: true, eventType: true, languages: true, address: true },
     overrideAccess: true,
     disableErrors: true,
     req: localeIsolatedReq(req),
@@ -115,7 +106,7 @@ export async function localizeEventAddress(args: {
     } else if (answer.status === 'unavailable') {
       throw new Error(`Mapbox did not answer for event ${eventId}.`)
     }
-    // A miss or a refusal is final: the typed address stands in every locale.
+    // A miss or a refusal is final for the address: it stands as typed, its town named below.
   }
 
   // With no Mapbox address to name it, a typed town is still named in every locale where
@@ -123,7 +114,7 @@ export async function localizeEventAddress(args: {
   let townNamed = false
   const { latitude, longitude } = address
   if (!found && source.city && typeof latitude === 'number' && typeof longitude === 'number') {
-    const town = await townLookup({
+    const town = await townNamesNear(req, {
       city: source.city,
       state: address.region,
       countryCode: address.country,

@@ -15,10 +15,10 @@ import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
 
+import type { LocalizedText } from '@/lib/locales'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { nameRegion } from '../src/collections/Regions/nameRegion'
-import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
+import { nameRegion, namedFromMapbox } from '../src/collections/Regions/nameRegion'
 import { namedPerLocale } from './lib/namedPerLocale'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
@@ -54,10 +54,7 @@ async function main(): Promise<void> {
   })
   const pending = docs.filter((region) => !namedPerLocale(region.name))
 
-  // A venue's name is a person's, and a manual place has no Mapbox names: both are copied.
-  const looked = pending.filter(
-    (region) => region.level !== 'venue' && !isManualMapboxId(region.mapboxId),
-  ).length
+  const looked = pending.filter(namedFromMapbox).length
   console.log(
     `${pending.length} regions to name (${docs.length - pending.length} already named per locale); ${looked} from Mapbox, one request each; ${pending.length - looked} copied.`,
   )
@@ -71,7 +68,7 @@ async function main(): Promise<void> {
   const failures: string[] = []
   const tally: Record<string, number> = {}
   for (const region of pending) {
-    const source = (region.name as unknown as Record<string, string | null> | null)?.en
+    const source = (region.name as unknown as LocalizedText | null)?.en
     try {
       if (!source) throw new Error('it has no English name')
       const outcome = await nameRegion({ req, region, sourceLocale: 'en', source })

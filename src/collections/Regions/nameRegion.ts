@@ -21,9 +21,16 @@ export function lookupRegionPlace(req: PayloadRequest, mapboxId: string): Promis
 }
 
 /**
- * Name a region in every locale (`regionNames`), from Mapbox's names for its place. A venue's
- * name is a person's, and a manual place has no Mapbox names, so both are copied into every
- * locale — as is every name where Mapbox did not answer, which answers `unanswered`.
+ * Whether Mapbox names a region: a venue's name is a person's, and a manual place has no
+ * Mapbox names.
+ */
+export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boolean {
+  return region.level !== 'venue' && !isManualMapboxId(region.mapboxId)
+}
+
+/**
+ * Name a region in every locale (`regionNames`), from Mapbox's names for its place, or copy
+ * its name into every locale where Mapbox has none to give: `unanswered` where it did not answer.
  *
  * ⚠ **Written in SQL, beneath the collection's hooks and the adapter's own write.** A localized
  * field sends the adapter down its full write, which rewrites every array the data leaves out as
@@ -39,8 +46,7 @@ export async function nameRegion(args: {
   source: string
 }): Promise<'localized' | 'copied' | 'unanswered'> {
   const { req, region, sourceLocale, source } = args
-  const looked = region.level !== 'venue' && !isManualMapboxId(region.mapboxId)
-  const answer = looked ? await lookupRegionPlace(req, region.mapboxId) : null
+  const answer = namedFromMapbox(region) ? await lookupRegionPlace(req, region.mapboxId) : null
   const found = answer?.status === 'found' ? answer.names : undefined
   const names = regionNames({ sourceLocale, source, found })
 
@@ -69,23 +75,19 @@ export async function nameRegion(args: {
 }
 
 /**
- * Carry a rename to every other locale still holding the old name: a copy, or a name that read
- * the same. A locale with a name of its own keeps it.
+ * Carry a rename to every locale still holding the old name: a copy, or a name that read the
+ * same. A locale with a name of its own keeps it.
  */
 export async function renameRegion(args: {
   req: PayloadRequest
   id: number
-  /** The locale the rename was written in, which already holds `to`. */
-  locale: LocaleCode
   from: string
   to: string
 }): Promise<void> {
-  const { req, id, locale, from, to } = args
-  const schema = quotedDbSchema(req.payload)
+  const { req, id, from, to } = args
   const executor = await session(req.payload, req)
   await executor.execute(sql`
-    UPDATE ${sql.raw(`${schema}."regions_locales"`)} SET "name" = ${to}
+    UPDATE ${sql.raw(`${quotedDbSchema(req.payload)}."regions_locales"`)} SET "name" = ${to}
     WHERE "_parent_id" = ${id} AND "name" = ${from}
-      AND "_locale" <> ${locale}::${sql.raw(`${schema}."_locales"`)}
   `)
 }

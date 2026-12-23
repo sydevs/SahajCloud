@@ -72,6 +72,7 @@ function locationFor(city: string, address: string): GeocodedLocation {
     countryId: town?.countryId ?? 'country.de',
     matchCode: null,
     fullAddress: null,
+    names: { en: address },
   }
 }
 

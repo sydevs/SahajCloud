@@ -65,11 +65,10 @@ document and its latest version before you write.
   every locale, as `localizeEventAddress` does after a save. ⚠ **A dry run until `--apply`**, and
   the dry run asks Mapbox nothing: it prints the request count. Run against production only on the
   owner's go-ahead — each write is a permanent geocode (#893).
-- **`localize-region-names.ts`** — names every region not yet named per locale, as a save giving
-  a region its place does (`nameRegion`), keeping each region's English name. ⚠ **A dry run until
-  `--apply`**, and the dry run asks Mapbox nothing: it prints the request count, one per region
-  but venues and manual places. Run against production only on the owner's go-ahead — each write
-  is a permanent geocode (#893). It writes below the hooks, so it purges no edge cache.
+- **`localize-region-names.ts`** — names every region in every locale, as a save giving a region
+  its place does. ⚠ **A dry run until `--apply`**, and the dry run asks Mapbox nothing. Run against
+  production only on the owner's go-ahead — each write is a permanent geocode (#893). It writes
+  below the hooks, so it purges no edge cache.
 - **`clean-event-auto-titles.ts`** — re-saves every published class after its copy moved into
   translation rows: drops a stored auto-title, restamps `label` and the quality count, and lists
   every class offered in more than one language with the language its copy was filed under. ⚠ **A

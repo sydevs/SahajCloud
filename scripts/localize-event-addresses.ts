@@ -15,11 +15,10 @@ import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
 
-import { localeLanguages } from '@/lib/locales'
+import { localeLanguages, type LocalizedText } from '@/lib/locales'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { localizeEventAddress } from '../src/jobs/LocalizeEventAddress/LocalizeEventAddress'
-import { townNamesNear } from '../src/jobs/LocalizeEventAddress/townNames'
 import { lookupAddressNames } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { namedPerLocale } from './lib/namedPerLocale'
@@ -83,8 +82,9 @@ async function main(): Promise<void> {
     }
     languagesByAddress.set(mapboxId, languages)
   }
-  // A typed town costs up to four lookups by name in its state and one for its names, once per
-  // town; a Mapbox address that misses costs the same on top of its own.
+  // A typed town costs up to five lookups, four by name and one for its state's extent, once per
+  // town (`townNamesNear` memoizes them on the run's request); a Mapbox address that misses costs
+  // the same on top of its own.
   const towns = new Set(docs.map(townKey).filter((key) => key !== null))
   const requests = [...languagesByAddress.values()].reduce((sum, set) => sum + 1 + set.size, 0)
   console.log(
@@ -113,17 +113,6 @@ async function main(): Promise<void> {
     return answer
   }
 
-  const townMemo = new Map<string, ReturnType<typeof townNamesNear>>()
-  const townLookup: typeof townNamesNear = (args) => {
-    const key = [args.city, args.state, args.countryCode].join('|')
-    let answer = townMemo.get(key)
-    if (!answer) {
-      answer = townNamesNear(args)
-      townMemo.set(key, answer)
-    }
-    return answer
-  }
-
   const req = await createLocalReq({}, payload)
   const failures: string[] = []
   const tally: Record<string, number> = {}
@@ -135,7 +124,6 @@ async function main(): Promise<void> {
         sourceLocale: 'en',
         copySource: isManualMapboxId(event.address?.mapboxId),
         lookup,
-        townLookup,
       })
       tally[outcome] = (tally[outcome] ?? 0) + 1
       console.log(`${event.id}: ${outcome}`)
@@ -150,11 +138,11 @@ async function main(): Promise<void> {
   exitAfterFlush(failures.length > 0 ? 1 : 0)
 }
 
-/** One typed town, as the town lookup is memoized on it. */
+/** One typed town, as `townNamesNear` memoizes its lookup. */
 function townKey(event: {
   address?: { city?: unknown; region?: unknown; country?: unknown } | null
 }) {
-  const city = event.address?.city as Record<string, string | null> | undefined
+  const city = event.address?.city as LocalizedText | undefined
   const english = city?.en
   if (!english) return null
   return [english, event.address?.region, event.address?.country].join('|')

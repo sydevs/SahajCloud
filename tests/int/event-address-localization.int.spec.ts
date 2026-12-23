@@ -185,7 +185,7 @@ describe('event address localization', () => {
   describe('a typed town is named where Mapbox knows it near the pin', () => {
     const KARWAR = 'mbx-place-karwar'
 
-    /** Karwar, in Karnataka, for a lookup by name and for one by its own id. */
+    /** Karwar, in Karnataka, as a lookup by name answers it. */
     const karwar = {
       features: [
         {

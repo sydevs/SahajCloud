@@ -53,6 +53,7 @@ const geocode: Geocode = async (args) => {
     countryId: 'country.in',
     matchCode: null,
     fullAddress: null,
+    names: { en: name },
   }
   return { status: 'found', location }
 }

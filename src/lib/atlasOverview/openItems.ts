@@ -7,7 +7,12 @@ import { submissionRoutingRegionId } from '@/collections/UserSubmissions/lifecyc
 import { labelForPath } from '@/collections/UserSubmissions/lifecycle/proposedChanges'
 import { OPEN_REVIEW_STATUSES, VERDICT_LABELS } from '@/collections/UserSubmissions/statuses'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
-import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
+import {
+  getNamedRegionTree,
+  getRegionManagers,
+  type NamedRegionTree,
+  type RegionTree,
+} from '@/lib/atlas/regionTree'
 import { mapSite } from '@/lib/clients/mapSite'
 import {
   hasSearchListings,
@@ -146,7 +151,7 @@ function eventSubtitle(schedule: Event['schedule'], place: null | string): strin
 /** The city an event sits in: its region's, or the city above a venue, else its address's. */
 function placeOf(
   doc: { address?: { city?: null | string } | null; region?: unknown },
-  tree: RegionTree,
+  tree: NamedRegionTree,
 ): null | string {
   const regionId = relationId(doc.region)
   if (regionId !== null) {
@@ -500,7 +505,7 @@ export async function loadOpenItems(args: OverviewArgs): Promise<OpenItemsResult
     return { items: sortOpenItems(rows.map((row) => openItem(row, now))), progress: null }
   }
 
-  const tree = await getRegionTree(req)
+  const tree = await getNamedRegionTree(req)
   const regionIds = await scopeRegionIds(req, scope, tree)
   const unmanaged =
     scope.role === 'admin'

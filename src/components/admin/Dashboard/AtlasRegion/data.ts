@@ -1,6 +1,6 @@
 import type { PaginatedDocs, PayloadRequest } from 'payload'
 
-import { getRegionManagers, getRegionTree, type RegionTree } from '@/lib/atlas/regionTree'
+import { getNamedRegionTree, getRegionManagers, type NamedRegionTree } from '@/lib/atlas/regionTree'
 import { loadRegionOverview, type RegionOverviewRow } from '@/lib/atlasOverview/regions'
 import type { OverviewScope } from '@/lib/atlasOverview/scope'
 import type { OverviewStatistics } from '@/lib/atlasOverview/statistics'
@@ -56,7 +56,7 @@ export async function getAtlasRegionData(
   const admin = isAdminManager(req.user)
   const managerId = admin ? null : Number(req.user!.id)
   const regionId = query.region || undefined
-  const tree = await getRegionTree(req)
+  const tree = await getNamedRegionTree(req)
 
   // `null` for an admin, who may open any region.
   const owned =
@@ -111,7 +111,7 @@ export async function getAtlasRegionData(
   }
 }
 
-const nameOf = (tree: RegionTree, id: number) => tree.nameById.get(id)?.trim() || `#${id}`
+const nameOf = (tree: NamedRegionTree, id: number) => tree.nameById.get(id)?.trim() || `#${id}`
 
 /**
  * "Sahaj Atlas › Germany" for an admin, "Your regions › Upper Bavaria" for a
@@ -120,7 +120,7 @@ const nameOf = (tree: RegionTree, id: number) => tree.nameById.get(id)?.trim() |
  */
 function breadcrumbsFor(
   regionId: number | undefined,
-  tree: RegionTree,
+  tree: NamedRegionTree,
   admin: boolean,
   owned: null | Set<number>,
 ): AtlasRegionHome['breadcrumbs'] {

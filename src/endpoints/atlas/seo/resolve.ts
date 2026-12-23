@@ -14,6 +14,7 @@ import type { LocaleCode } from '@/lib/locales'
 import { EVENT_IMAGE_LIMIT, readEventImages } from '@/lib/utilities/eventImages'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event, Region } from '@/payload-types'
+import { asTrustedReq } from '@/plugins/usage/hooks'
 
 import { currentClassesIn, languagesOf } from '../currentClasses'
 import { getAtlasLocales } from './atlasLocales'
@@ -95,8 +96,20 @@ async function regionBreadcrumbs(
   locale: LocaleCode,
   requesting: RequestingPage | undefined,
 ): Promise<AtlasSeoBreadcrumb[]> {
-  const { chainById, pathById, nameById } = await getRegionTree(req)
+  const { chainById, pathById } = await getRegionTree(req)
   const chain = chainById.get(regionId) ?? [regionId]
+  // The trail's own names, not every region's: `name` is localized, so its read joins each
+  // region's row in every locale.
+  const { docs } = await req.payload.find({
+    collection: 'regions',
+    where: { id: { in: chain } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+    select: { name: true },
+    req: asTrustedReq(req),
+  })
+  const nameById = new Map(docs.map(({ id, name }) => [id, name]))
   return Promise.all(
     chain.map(async (ancestorId) => {
       // `null`, not `''`, when the chain has a blank slug and no path can be

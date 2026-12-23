@@ -52,7 +52,6 @@ export const REGION_NESTED_DOCS_CONFIG = {
 interface RegionRow {
   id: number
   slug?: string | null
-  name?: string | null
   breadcrumbs?: Array<{ doc?: unknown }> | null
   level?: Region['level'] | null
 }
@@ -63,23 +62,20 @@ export interface RegionTree {
   pathById: Map<number, string>
   /** Ordered ancestor ids, root → self. Always terminal-inclusive. */
   chainById: Map<number, number[]>
-  /**
-   * Display name, for labelling an ancestor a caller resolved by id.
-   *
-   * Read from the same query as the chain, not from the nested-docs
-   * `breadcrumbs[].label`, which only refreshes on re-save: a renamed ancestor would keep
-   * its old label in every descendant's trail until the cascade caught up. In the
-   * request's locale: names are localized, and the label is not.
-   */
-  nameById: Map<number, string>
   levelById: Map<number, Region['level']>
 }
 
-/**
- * `req.context` key for the per-request tree memo. Per locale, because `context` travels
- * with a `localeIsolatedReq` copy while the names it holds do not.
- */
-const treeMemoKey = (req: PayloadRequest) => `atlas:regionTree:${req.locale ?? ''}`
+/** The tree with every region's name, in the request's locale. */
+export interface NamedRegionTree extends RegionTree {
+  /**
+   * Display name, for labelling an ancestor a caller resolved by id. Not the nested-docs
+   * `breadcrumbs[].label`, which is not localized and refreshes only on re-save.
+   */
+  nameById: Map<number, string>
+}
+
+/** `req.context` key for the per-request tree memo. */
+const TREE_MEMO_KEY = 'atlas:regionTree'
 
 /**
  * Join an ordered chain of slugs into a canonical path, or `null` when any
@@ -122,8 +118,8 @@ async function loadRegionTree(req: PayloadRequest): Promise<RegionTree> {
     // Excluding every other field also skips its afterRead hooks — this resolver's own
     // `webPath`/`webUrl` among them — so this query cannot recurse back into the resolver
     // (`stripUnselectedFields` returns an unselected field before its hook runs). Anything
-    // added here must be checked against that; `name` and `level` are hook-less columns.
-    select: { slug: true, name: true, breadcrumbs: true, level: true },
+    // added here must be checked against that; `level` is a hook-less column.
+    select: { slug: true, breadcrumbs: true, level: true },
     // ⚠ Trusted: the client asked for one document's `webPath`, and this
     // table scan is ours, so the unbounded-read refusal is not theirs to
     // meet (#889).
@@ -134,11 +130,9 @@ async function loadRegionTree(req: PayloadRequest): Promise<RegionTree> {
   // Two passes: collect every slug first — a region's chain references ancestor
   // ids that may sort after it in `rows` — then resolve each chain to a path.
   const slugById = new Map<number, string>()
-  const nameById = new Map<number, string>()
   const levelById = new Map<number, Region['level']>()
   for (const row of rows) {
     if (typeof row.slug === 'string' && row.slug) slugById.set(row.id, row.slug)
-    if (typeof row.name === 'string' && row.name) nameById.set(row.id, row.name)
     if (row.level) levelById.set(row.id, row.level)
   }
 
@@ -150,7 +144,7 @@ async function loadRegionTree(req: PayloadRequest): Promise<RegionTree> {
     const path = buildRegionPath(chain.map((crumbId) => slugById.get(crumbId)))
     if (path !== null) pathById.set(row.id, path)
   }
-  return { pathById, chainById, nameById, levelById }
+  return { pathById, chainById, levelById }
 }
 
 /**
@@ -189,7 +183,33 @@ export function getRegionManagers(req: PayloadRequest): Promise<Map<number, numb
  * in the same request can retry.
  */
 export function getRegionTree(req: PayloadRequest): Promise<RegionTree> {
-  return memoizeOnRequest(req, treeMemoKey(req), () => loadRegionTree(req))
+  return memoizeOnRequest(req, TREE_MEMO_KEY, () => loadRegionTree(req))
+}
+
+/**
+ * {@link getRegionTree} with every region's name in the request's locale. ⚠ Its own query, as
+ * the managers are: `name` is localized, so reading it joins every locale's row, which no
+ * `webPath` read should pay for. Memoized per locale, because `context` travels with a
+ * `localeIsolatedReq` copy while the names do not.
+ */
+export async function getNamedRegionTree(req: PayloadRequest): Promise<NamedRegionTree> {
+  const [tree, nameById] = await Promise.all([
+    getRegionTree(req),
+    memoizeOnRequest(req, `atlas:regionNames:${req.locale ?? ''}`, async () => {
+      const { docs } = await req.payload.find({
+        collection: 'regions',
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+        select: { name: true },
+        req: asTrustedReq(req),
+      })
+      const names = new Map<number, string>()
+      for (const { id, name } of docs) if (typeof name === 'string' && name) names.set(id, name)
+      return names
+    }),
+  ])
+  return { ...tree, nameById }
 }
 
 /**

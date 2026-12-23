@@ -676,15 +676,15 @@ describe('atlasSeo endpoint', () => {
       return counts
     }
 
-    it('costs one regions read and one clients read for an event route', async () => {
+    it('costs two regions reads and one clients read for an event route', async () => {
       const doc = await readEvent(event.venue)
       // A venue's trail is three rungs deep, so an unmemoized ownership walk
       // would be three `clients` reads rather than one — and a `depth: 1` event
-      // read would add a second `regions` read to populate a relationship this
-      // handler reduces to an id.
+      // read would add a `regions` read to populate a relationship this handler
+      // reduces to an id. The two are the tree and the trail's localized names.
       expect(doc.webPath!.split('/').filter(Boolean)).toHaveLength(4)
       const counts = await countFinds(() => callSeo({ route: doc.webPath! }))
-      expect(counts).toEqual({ regions: 1, clients: 1 })
+      expect(counts).toEqual({ regions: 2, clients: 1 })
     })
 
     // The common case: most classes have no photos, so they should pay nothing
@@ -709,7 +709,7 @@ describe('atlasSeo endpoint', () => {
     // One read answers the listing, its count and the languages (#1417).
     it('adds exactly one events read for a region route', async () => {
       const counts = await countFinds(() => callSeo({ route: '/united-kingdom' }))
-      expect(counts).toEqual({ regions: 2, clients: 1, events: 1 })
+      expect(counts).toEqual({ regions: 3, clients: 1, events: 1 })
     })
   })
 

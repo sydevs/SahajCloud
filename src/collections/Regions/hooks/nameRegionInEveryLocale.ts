@@ -25,7 +25,7 @@ export const nameRegionInEveryLocale: CollectionAfterChangeHook<Region> = async 
   if (operation === 'create' || placeChanged) {
     await nameRegion({ req, region: doc, sourceLocale: locale, source: doc.name })
   } else if (previousDoc?.name && previousDoc.name !== doc.name) {
-    await renameRegion({ req, id: doc.id, locale, from: previousDoc.name, to: doc.name })
+    await renameRegion({ req, id: doc.id, from: previousDoc.name, to: doc.name })
   }
   return doc
 }

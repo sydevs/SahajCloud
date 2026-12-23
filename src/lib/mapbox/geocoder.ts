@@ -186,7 +186,8 @@ function languageList(languages: readonly string[]): string[] {
 }
 
 /** Every locale's language, which a town lookup asks its answer named in. */
-const TOWN_LANGUAGES = languageList(localeLanguages()).join(',')
+const TOWN_LANGUAGE_LIST = languageList(localeLanguages())
+const TOWN_LANGUAGES = TOWN_LANGUAGE_LIST.join(',')
 
 /**
  * One geocoded address or city: the point, the matched feature, and the town
@@ -222,6 +223,11 @@ export interface GeocodedLocation {
   matchCode: MapboxMatchCode | null
   /** What Mapbox matched, in one line — shown to a volunteer whose row it is refused for. */
   fullAddress: string | null
+  /**
+   * The matched feature's own name in each language asked, keyed by ISO 639-1: every locale's
+   * for a `place` lookup, English alone for the rest.
+   */
+  names: Record<string, string>
 }
 
 /** Whichever key this Mapbox response spelled a context layer's id with. */
@@ -451,6 +457,7 @@ function locationOf(feature: MapboxFeature | null): GeocodeOutcome {
       countryId: contextLayerId(context?.country),
       matchCode: (featureType === 'address' && properties?.match_code) || null,
       fullAddress: properties?.full_address ?? null,
+      names: ownNames(feature),
     },
   }
 }
@@ -500,9 +507,8 @@ export type PlaceOutcome =
   | LookupFailure
 
 /**
- * The point and names of the place a stored Geocoding v6 `mapbox_id` names, from one request
- * in every locale's language — a region's own point, which the atlas places an online class
- * at, and its name in each locale.
+ * The point of the place a stored Geocoding v6 `mapbox_id` names, where the atlas places an
+ * online class, and its name in every locale's language, from one request.
  *
  * ⚠ **`/forward` with the id as `q` returns that feature, but nothing promises
  * it.** A free-text search over a string that is no known id answers with
@@ -517,7 +523,7 @@ export async function lookupMapboxPlace(mapboxId: string): Promise<PlaceOutcome>
   if (!mapboxId.trim()) return { status: 'missed' }
 
   // A refused language list is asked again in English alone, so the place is at least found.
-  let answer = await fetchNamedFeature(mapboxId, TOWN_LANGUAGES.split(','), token)
+  let answer = await fetchNamedFeature(mapboxId, TOWN_LANGUAGE_LIST, token)
   if (answer.status === 'refused') answer = await fetchNamedFeature(mapboxId, ['en'], token)
   if (answer.status !== 'found') return answer
 
@@ -542,8 +548,8 @@ type ContextLayerName = keyof NonNullable<NonNullable<MapboxFeature['properties'
  * A place's own name in each language asked. v6 lists a feature in its own context, so its
  * `translations` sit on the layer of its own `feature_type`.
  */
-function ownNames(feature: MapboxFeature): Record<string, string> {
-  const properties = feature.properties
+function ownNames(feature: MapboxFeature | null): Record<string, string> {
+  const properties = feature?.properties
   const type = properties?.feature_type as ContextLayerName | undefined
   const own = type ? properties?.context?.[type] : undefined
   const names: Record<string, string> = {}

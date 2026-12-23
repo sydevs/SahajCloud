@@ -98,6 +98,7 @@ describe('geocodeLocation', () => {
       countryId: 'mbx-de',
       matchCode: graded,
       fullAddress: null,
+      names: {},
     })
   })
 
@@ -472,6 +473,7 @@ describe('geocodeLocation', () => {
       expect(await located({ kind: 'place', city: 'Padova', countryCode: 'IT' })).toMatchObject({
         placeName: 'Padua',
         placeId: 'mbx-padua',
+        names: { en: 'Padua', it: 'Padova' },
       })
       expect(asked).toHaveLength(1)
       expect(asked[0].url.searchParams.get('language')?.split(',')).toEqual(
