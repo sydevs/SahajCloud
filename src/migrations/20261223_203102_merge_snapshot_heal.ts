@@ -2,7 +2,7 @@ import { MigrateUpArgs, MigrateDownArgs } from '@payloadcms/db-postgres'
 
 /**
  * No DDL: the snapshot alone. `20261218_005009_sitemap_content_changed_at` already adds the three
- * `content_changed_at` columns, but `main`'s `20261223_002108_events_sync_fields` merged with a
+ * `content_changed_at` columns, but `main`'s `20261223_195114_merge_snapshot_heal` merged with a
  * later timestamp and was generated without them, so the next generated migration would re-emit
  * DDL already applied (src/migrations/AGENTS.md, "The out-of-order snapshot trap").
  */
