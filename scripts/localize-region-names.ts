@@ -6,10 +6,9 @@
  *
  * Lists the regions it would touch and the Mapbox requests that costs. **A dry run unless
  * `--apply` is passed**, and the dry run asks Mapbox nothing. A venue, a manual place and a
- * region already named per locale are left alone, so a re-run retries only the rest; `--from`
- * resumes at an id.
+ * region already named per locale are left alone, so a re-run retries only the rest.
  *
- * Usage: `pnpm tsx scripts/localize-region-names.ts [--apply] [--from 1234]`.
+ * Usage: `pnpm tsx scripts/localize-region-names.ts [--apply]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
 import { parseArgs } from 'node:util'
@@ -25,17 +24,7 @@ import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBo
 
 async function main(): Promise<void> {
   loadEnvFiles()
-  const flags = parseArgs({
-    options: {
-      apply: { type: 'boolean' },
-      // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script
-      // that changes state.
-      force: { type: 'boolean' },
-      from: { type: 'string' },
-    },
-  }).values
-  const apply = Boolean(flags.apply || flags.force)
-  const from = Number(flags.from ?? 0)
+  const apply = Boolean(parseArgs({ options: { apply: { type: 'boolean' } } }).values.apply)
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
     exitAfterFlush(1)
@@ -50,7 +39,6 @@ async function main(): Promise<void> {
     overrideAccess: true,
     sort: 'id',
     locale: 'all',
-    where: { id: { greater_than_equal: from } },
     select: { name: true, level: true, mapboxId: true },
   })
   // A venue or a manual place already holds its name in every locale, which is all a run would
