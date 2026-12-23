@@ -25,12 +25,16 @@ export async function townNamesNear(
 ): Promise<Record<string, string> | null> {
   const { city, state, countryCode } = args
   if (!countryCode) return null
-  const town = await memoizeOnRequest(req, `town:${city}|${state ?? ''}|${countryCode}`, async () => {
-    const answer = await geocodeLocation({ kind: 'place', city, region: state, countryCode })
-    // Thrown inside the memo, which evicts a failed load, so the next class asks again.
-    if (answer.status === 'unavailable') throw new Error(`Mapbox did not answer for ${city}.`)
-    return answer
-  })
+  const town = await memoizeOnRequest(
+    req,
+    `town:${city}|${state ?? ''}|${countryCode}`,
+    async () => {
+      const answer = await geocodeLocation({ kind: 'place', city, region: state, countryCode })
+      // Thrown inside the memo, which evicts a failed load, so the next class asks again.
+      if (answer.status === 'unavailable') throw new Error(`Mapbox did not answer for ${city}.`)
+      return answer
+    },
+  )
   if (town.status !== 'found' || distanceKm(args.point, town.location) > MAX_TOWN_KM) return null
   return town.location.names
 }
