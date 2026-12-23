@@ -1,10 +1,11 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
+import { DEFAULT_LOCALE } from '@/lib/locales'
 
 /**
- * Queue `refreshEventLabels` when a region is renamed: a class auto-titled
- * from it is listed in the admin under a stored label naming the old name.
+ * Queue `refreshEventLabels` when a region is renamed in English: a class auto-titled
+ * from it is listed in the admin under a stored label naming the old name, in English.
  */
 export const queueEventLabelRefresh: CollectionAfterChangeHook = async ({
   doc,
@@ -12,7 +13,8 @@ export const queueEventLabelRefresh: CollectionAfterChangeHook = async ({
   operation,
   req,
 }) => {
-  if (operation !== 'update' || req.context?.fixture || previousDoc?.name === doc.name) return doc
+  if (operation !== 'update' || req.context?.fixture || req.locale !== DEFAULT_LOCALE) return doc
+  if (previousDoc?.name === doc.name) return doc
 
   await req.payload.jobs.queue({
     task: 'refreshEventLabels',

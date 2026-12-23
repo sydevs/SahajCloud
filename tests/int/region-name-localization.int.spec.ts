@@ -112,8 +112,18 @@ describe('region name localization', () => {
     const before = named('Karwar Town')
     const region = await testData.createRegion(payload, { name: before, mapboxId: karwarId() })
 
+    const refreshes = async () =>
+      (
+        await payload.count({
+          collection: 'payload-jobs',
+          where: { taskSlug: { equals: 'refreshEventLabels' } },
+        })
+      ).totalDocs
+    const queuedAtStart = await refreshes()
+
     const after = named('Karwar City')
     await payload.update({ collection: 'regions', id: region.id, data: { name: after } })
+    expect(await refreshes()).toBe(queuedAtStart + 1)
     expect(await nameIn(region.id, 'fr')).toBe(after)
     expect(await nameIn(region.id, 'en-AU')).toBe(after)
     expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
@@ -128,6 +138,8 @@ describe('region name localization', () => {
     expect(await nameIn(region.id, 'fr')).toBe('Karwar Ville')
     expect(await nameIn(region.id, 'en')).toBe(after)
     expect(await nameIn(region.id, 'en-AU')).toBe(after)
+    // A class's admin label is English, so it still names the region rightly.
+    expect(await refreshes()).toBe(queuedAtStart + 1)
   })
 
   it("composes an online class's auto-title with the region's name in the reader's locale", async () => {
