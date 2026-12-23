@@ -68,7 +68,7 @@ type LookupFailure =
   | { status: 'unconfigured'; httpStatus: number | null }
 
 /**
- * What one `/forward` lookup came to, after its retries: the first feature, or
+ * What one lookup came to, after its retries: the first feature, or
  * a failure every caller passes straight on. `missed` is not among them — it
  * is the caller reading an answer, never the request.
  */
@@ -79,13 +79,13 @@ type ForwardAnswer =
 /** The one rejection `fetchForwardFeature` retries: Mapbox may answer differently. */
 class ForwardUnavailable extends Error {}
 
+/** GET the first feature of one `/forward` query. */
+async function fetchForwardFeature(query: ForwardQuery, token: string): Promise<ForwardAnswer> {
+  return fetchFeature(forwardUrl(query, token))
+}
+
 /** GET the first feature, retrying what may answer differently next time. */
-async function fetchForwardFeature(
-  query: ForwardQuery,
-  token: string,
-  endpoint = GEOCODE_URL,
-): Promise<ForwardAnswer> {
-  const url = lookupUrl(query, token, endpoint)
+async function fetchFeature(url: string): Promise<ForwardAnswer> {
   try {
     return await pRetry(
       async () => {
@@ -147,13 +147,13 @@ function accessToken(): string | null {
 type ForwardQuery = Record<string, null | string | undefined>
 
 /**
- * The URL for one query, on what every lookup sends.
+ * What every lookup sends, whichever endpoint it goes to.
  *
- * ⚠ **`permanent` belongs here and nowhere else.** Every lookup URL, forward or
- * reverse, is assembled here, so no lookup can reach Mapbox without the flag —
+ * ⚠ **`permanent` belongs here and nowhere else.** Every lookup URL is
+ * assembled past this one, so no lookup can reach Mapbox without the flag —
  * and every answer here is stored (#893).
  */
-function lookupUrl(query: ForwardQuery, token: string, endpoint: string): string {
+function lookupParams(query: ForwardQuery, token: string): URLSearchParams {
   const params = new URLSearchParams({
     limit: '1',
     language: 'en',
@@ -163,7 +163,12 @@ function lookupUrl(query: ForwardQuery, token: string, endpoint: string): string
   for (const [key, value] of Object.entries(query)) {
     if (value?.trim()) params.set(key, value.trim())
   }
-  return `${endpoint}?${params.toString()}`
+  return params
+}
+
+/** The `/forward` URL for one query. */
+function forwardUrl(query: ForwardQuery, token: string): string {
+  return `${GEOCODE_URL}?${lookupParams(query, token).toString()}`
 }
 
 /** A lookup for `types` in one country, so same-named places elsewhere don't win. */
@@ -207,10 +212,10 @@ export interface GeocodedLocation {
   postcode: string | null
   /** The `region` layer's id — the state or province, which a region's `mapboxId` holds. */
   stateId: string | null
-  /** The `country` layer's id, which a country region's `mapboxId` holds. */
-  countryId: string | null
   /** The `region` layer's English name and ISO 3166-2 code, for filing a new state region. */
   state?: { name: string | null; isoCode: string | null }
+  /** The `country` layer's id, which a country region's `mapboxId` holds. */
+  countryId: string | null
   /**
    * v6's grade of an `address` answer, field by field. Null for every coarser
    * feature, so whether a coarser answer is the row's own place is the caller's
@@ -258,7 +263,7 @@ const LOOKUP_TYPES: Record<GeocodeLocationArgs['kind'], string> = {
   address: ['address', 'street', 'postcode', ...TOWN_LAYERS].join(','),
   place: TOWN_LAYERS.join(','),
   postcode: 'postcode',
-  point: TOWN_LAYERS.join(','),
+  point: 'place,locality',
 }
 
 /** The v6 structured query for one lookup. */
@@ -272,12 +277,21 @@ function structuredQuery(args: GeocodeLocationArgs): ForwardQuery {
   }
 }
 
+/** The `/reverse` URL for a point, which is answered with the town around it. */
+function reverseUrl(args: Extract<GeocodeLocationArgs, { kind: 'point' }>, token: string): string {
+  const params = lookupParams(inCountry(LOOKUP_TYPES.point, args.countryCode), token)
+  params.set('longitude', String(args.longitude))
+  params.set('latitude', String(args.latitude))
+  return `${REVERSE_URL}?${params.toString()}`
+}
+
 /** One geocode lookup's answer: the place it found, or why it found none. */
 export type GeocodeOutcome = { status: 'found'; location: GeocodedLocation } | LookupFailure
 
 /**
- * Geocode one query to a point and its context, or a point to the town around it. A town lookup keeps only
- * an answer that names the town and lies in the row's state.
+ * Geocode one query to a point and its context, or a point to the town around
+ * it. A town lookup keeps only an answer that names the town and lies in the
+ * row's state.
  *
  * ⚠ **v6 answers a town it has no match for with another town, not an empty
  * result**, and ungraded: `place=Vikaspuri&region=Delhi` answered Indore, 800 km
@@ -288,17 +302,9 @@ export async function geocodeLocation(args: GeocodeLocationArgs): Promise<Geocod
   const token = accessToken()
   if (!token) return { status: 'unconfigured', httpStatus: null }
   if (args.kind === 'point') {
-    const { latitude, longitude } = args
-    const answer = await fetchForwardFeature(
-      {
-        ...inCountry(LOOKUP_TYPES.point, args.countryCode),
-        latitude: String(latitude),
-        longitude: String(longitude),
-      },
-      token,
-      REVERSE_URL,
-    )
-    return answer.status === 'answered' ? locationOf(answer.feature) : answer
+    const reverse = await fetchFeature(reverseUrl(args, token))
+    if (reverse.status !== 'answered') return reverse
+    return locationOf(reverse.feature)
   }
   // An address lookup needs a street or a town; a postcode alone is the postcode lookup's.
   const asked =
@@ -444,11 +450,11 @@ function locationOf(feature: MapboxFeature | null): GeocodeOutcome {
       placeId: contextLayerId(place),
       postcode: (featureType === 'postcode' ? properties?.name : context?.postcode?.name) ?? null,
       stateId: contextLayerId(context?.region),
-      countryId: contextLayerId(context?.country),
       state: {
         name: context?.region?.name ?? null,
         isoCode: context?.region?.region_code_full ?? null,
       },
+      countryId: contextLayerId(context?.country),
       matchCode: (featureType === 'address' && properties?.match_code) || null,
       fullAddress: properties?.full_address ?? null,
     },
