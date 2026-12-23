@@ -75,8 +75,8 @@ export async function nameRegion(args: {
 }
 
 /**
- * Carry a rename to every locale still holding the old name: a copy, or a name that read the
- * same. A locale with a name of its own keeps it.
+ * Carry an English rename to every locale still holding the old name: a copy, or a name that
+ * read the same. A locale with a name of its own keeps it.
  */
 export async function renameRegion(args: {
   req: PayloadRequest

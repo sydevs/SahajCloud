@@ -108,7 +108,7 @@ describe('region name localization', () => {
     expect(await nameIn(region.id, 'en')).toBe('Hand Placed')
   })
 
-  it('carries a rename to the locales that held the old name, and no other', async () => {
+  it('carries an English rename to the locales that held the old name, and no other', async () => {
     const before = named('Karwar Town')
     const region = await testData.createRegion(payload, { name: before, mapboxId: karwarId() })
 
@@ -118,14 +118,16 @@ describe('region name localization', () => {
     expect(await nameIn(region.id, 'en-AU')).toBe(after)
     expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
 
+    // A rename in another locale is that locale's own, though English held the same name.
     await payload.update({
       collection: 'regions',
       id: region.id,
-      locale: 'kn',
-      data: { name: 'ಕಾರವಾರ ನಗರ' },
+      locale: 'fr',
+      data: { name: 'Karwar Ville' },
     })
-    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ ನಗರ')
+    expect(await nameIn(region.id, 'fr')).toBe('Karwar Ville')
     expect(await nameIn(region.id, 'en')).toBe(after)
+    expect(await nameIn(region.id, 'en-AU')).toBe(after)
   })
 
   it("composes an online class's auto-title with the region's name in the reader's locale", async () => {
