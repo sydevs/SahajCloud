@@ -734,6 +734,10 @@ export type ClientLanguagePageChoices = {
    */
   [k: string]: string;
 } | null;
+export type ClientEmbedOptions = {
+  height?: '640px' | '80vh' | '100vh';
+  theme?: 'auto' | 'light' | 'dark';
+} | null;
 export type ClientNominatedPages = {
   [k: string]: {
     /**
@@ -2648,7 +2652,7 @@ export interface Client {
           | 'other-app'
         )
       | null;
-    embedHeight?: ('fixed' | 'screen' | 'window') | null;
+    embed?: ClientEmbedOptions;
   };
   language?:
     | (
@@ -5170,7 +5174,7 @@ export interface ClientsSelect<T extends boolean = true> {
         page?: T;
         languagePages?: T;
         track?: T;
-        embedHeight?: T;
+        embed?: T;
       };
   language?: T;
   allowedDomains?: T;

@@ -67,7 +67,6 @@ export default fixture('clients', [
         domain: 'classes.fixture-vasanta.example.invalid',
         page: '/classes',
         track: 'custom',
-        embedHeight: 'fixed',
       },
       mailingList: {
         provider: 'mailchimp',
@@ -317,7 +316,6 @@ export default fixture('clients', [
         domain: 'harbourton-centre.example.invalid',
         page: '/?p=42',
         track: 'wp-selfhosted',
-        embedHeight: 'screen',
       },
       mailingList: {
         provider: 'brevo',
@@ -368,7 +366,6 @@ export default fixture('clients', [
         domain: 'saltmere-meditation.example.invalid',
         page: '/map',
         track: 'wix',
-        embedHeight: 'window',
       },
       mailingList: {
         provider: 'klaviyo',
@@ -455,7 +452,6 @@ export default fixture('clients', [
         domain: 'orchard-yoga.example.invalid',
         page: '/classes',
         track: 'squarespace',
-        embedHeight: 'fixed',
       },
       mailingList: {
         provider: 'cleverreach',
@@ -484,7 +480,7 @@ export default fixture('clients', [
         domain: 'dormant-iframe.example.invalid',
         page: '/atlas',
         track: 'iframe',
-        embedHeight: 'screen',
+        embed: { height: '640px', theme: 'dark' },
       },
       canonical: { owned: false },
     },
@@ -504,7 +500,6 @@ export default fixture('clients', [
         domain: 'fixture-blog.example.invalid',
         page: '/atlas',
         track: 'wp-com',
-        embedHeight: 'fixed',
       },
       canonical: { owned: false },
     },
@@ -529,7 +524,6 @@ export default fixture('clients', [
         domain: 'narrowfield-classes.example.invalid',
         page: '/meditation-classes',
         track: 'wp-selfhosted',
-        embedHeight: 'fixed',
       },
       canonical: {
         owned: true,
@@ -590,7 +584,6 @@ export default fixture('clients', [
         domain: 'wellspring-circle.example.invalid',
         page: '/classes',
         track: 'custom',
-        embedHeight: 'fixed',
       },
       canonical: { owned: false },
     },
@@ -614,7 +607,6 @@ export default fixture('clients', [
         domain: 'new.fixture-vasanta.example.invalid',
         page: '/classes',
         track: 'custom',
-        embedHeight: 'screen',
       },
       canonical: {
         owned: false,

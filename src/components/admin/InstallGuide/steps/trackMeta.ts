@@ -6,6 +6,7 @@ import {
   type TrackFacts,
   TRACKS,
 } from '@/lib/clients/site'
+import type { EmbedOptions } from '@/lib/clients/site'
 import type { SeoCheckId } from '@/lib/clients/verification'
 
 /**
@@ -80,7 +81,7 @@ export type Action =
       /** Alternatives, shown as bullets under the sentence — one per editor, say. */
       items?: string[]
       /** A choice the volunteer makes here, which changes the snippet below it. */
-      choice?: 'embed-height'
+      choice?: keyof EmbedOptions
       table?: ReferenceTable
     }
 

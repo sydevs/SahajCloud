@@ -19,7 +19,7 @@ import type {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
 import { addDays } from '@/lib/eventVerification/periods'
-import type { ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
+import type { ClientEmbedOptions, ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /** What every part of the CMS knows of a track. The Install tab adds its wording (`TRACK_META`). */
@@ -109,18 +109,32 @@ export const MIN_EMBED_BOX = formatEmbedBox({
 })
 
 /**
- * How tall a pasted `<sahaj-atlas>` is, as `site.embedHeight` stores it: a
- * definite height, or none at all.
+ * How tall a pasted `<iframe>` is, as the CSS height `site.embed.height` stores.
  *
- * Those are the embed contract's only two shapes (sydevs/SahajAtlasWeb
- * `docs/embedding.md`, "Sizing the element"): with a height the map lives in the
- * page between header and footer, and with none it fills the browser window. A
- * free number is not offered because an element under the floors above shows
- * its heading and an Expand map button in place of the atlas.
+ * Only a frame takes one: a script embed sizes itself, overriding any height its host gives it
+ * (sydevs/SahajAtlasWeb `docs/embedding.md`, "Sizing the element"). A free value is not offered
+ * because a frame under the floors above shows its heading and an Expand map button in place of
+ * the atlas.
  */
-export const EMBED_HEIGHTS = ['fixed', 'screen', 'window'] as const
+export const EMBED_HEIGHTS = ['640px', '80vh', '100vh'] as const
 
 export type EmbedHeight = (typeof EMBED_HEIGHTS)[number]
+
+/**
+ * The height a framed atlas drops the map at, sending `map=false`.
+ *
+ * ⚠ sydevs/SahajAtlasWeb `docs/embedding.md` ("Embedding in an iframe") asks for `map=false` in a
+ * frame unless the frame is large, and the two viewport heights are the large ones. A framed map
+ * opens in a new tab rather than over the page, so in a short box the list is what a visitor can
+ * use — and `map=false` leaves no map to open at all.
+ */
+export const LIST_ONLY_EMBED_HEIGHT: EmbedHeight = '640px'
+
+/** What the Install tab builds the iframe snippet from, as `site.embed` stores it. */
+export type EmbedOptions = NonNullable<ClientEmbedOptions>
+
+/** The iframe snippet's choices before a volunteer makes any. */
+export const DEFAULT_EMBED: Required<EmbedOptions> = { height: '80vh', theme: 'auto' }
 
 /** What a service's `site` group holds, as far as these helpers read it. */
 export interface SiteFields {
