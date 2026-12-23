@@ -10,10 +10,10 @@ import type { Centre } from './api'
 import type { IndiaState } from './india'
 import type { Temporal } from '@js-temporal/polyfill'
 
+import { toPlainText } from 'react-email'
 import { z } from 'zod'
 
 import { WEEKDAY_OPTIONS } from '@/fields/scheduleFields'
-import { decodeEntities } from '@/lib/embedVerification/readinessMarker'
 import { hasContactRoute } from '@/lib/events/contactRoute'
 import { getLanguageOptions } from '@/lib/locales'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
@@ -211,23 +211,28 @@ export function httpUrl(text: null | string | undefined): null | string {
 }
 
 /**
+ * What a reader keeps of a heading, a list or a link, which `toPlainText`
+ * otherwise shouts, bullets with `*` and follows with its bare URL.
+ */
+const TEXT_SELECTORS = [
+  { selector: 'a', options: { ignoreHref: true } },
+  { selector: 'ul', options: { itemPrefix: '• ' } },
+  ...[1, 2, 3, 4, 5, 6].map((level) => ({ selector: `h${level}`, format: 'block' })),
+]
+
+/**
  * SYCenters' description HTML as paragraphs of plain text.
  *
- * shortcut: bold, italics and links are dropped, which its short directions
- * rarely use. Convert to Lexical with formatting (`convertHTMLToLexical` needs
- * a DOM, and jsdom is a dev dependency) if a description ever needs them.
+ * shortcut: bold, italics and a link's address are dropped, which its short
+ * directions rarely use. Convert to Lexical with formatting
+ * (`convertHTMLToLexical` needs a DOM, and jsdom is a dev dependency) if a
+ * description ever needs them.
  */
 export function htmlToText(html: string): string {
-  const text = html
-    .replace(/<\s*br\s*\/?>/gi, '\n')
-    .replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n')
-    .replace(/<\s*li[^>]*>/gi, '• ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
   return (
-    decodeEntities(text)
+    toPlainText(html, { selectors: TEXT_SELECTORS })
       .replace(/\u00a0/g, ' ')
-      // ⚠ A control character (`&#0;` decodes to NUL) fails the write, and the run with it.
+      // ⚠ A control character fails the write, and the run with it.
       .replace(/[^\P{Cc}\n]/gu, ' ')
   )
 }

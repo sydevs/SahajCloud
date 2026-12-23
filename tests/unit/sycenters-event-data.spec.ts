@@ -172,16 +172,24 @@ describe('meetsAsCentre', () => {
 
 describe('htmlToText', () => {
   it('keeps paragraphs and decodes entities', () => {
+    // `plainTextToLexical` drops the blank line between paragraphs.
     expect(htmlToText('<p><b>A</b> &amp; B</p><p>C&nbsp;&#2346;<br>D</p>').split('\n')).toEqual([
       'A & B',
+      '',
       'C प',
       'D',
-      '',
     ])
   })
 
-  it('leaves a reference to no character as written, and drops a control character', () => {
-    expect(htmlToText('a&#1114112;b&#x110000;c&#0;d&amp;lt;')).toBe('a&#1114112;b&#x110000;c d&lt;')
+  it('keeps a heading, a bullet and the words of a link, but not its address', () => {
+    expect(htmlToText('<h2>When</h2><ul><li>Sun 6pm</li></ul>')).toBe('When\n\n• Sun 6pm')
+    expect(htmlToText('see <a href="https://a.test/b">our page</a>')).toBe('see our page')
+  })
+
+  it('stands in for a reference to no character, and drops a control character', () => {
+    expect(htmlToText('a&#1114112;b&#x110000;c&#0;d&amp;lt;')).toBe('a\ufffdb\ufffdc\ufffdd&lt;')
+    // ⚠ A control character fails the write, and the run with it.
+    expect(htmlToText('<p>Hall\u0001 3</p>')).toBe('Hall  3')
   })
 })
 
