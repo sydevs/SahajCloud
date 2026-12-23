@@ -1044,7 +1044,6 @@ export interface Config {
       deliverSubmission: TaskDeliverSubmission;
       expireEvents: TaskExpireEvents;
       localizeEventAddress: TaskLocalizeEventAddress;
-      localizeRegionName: TaskLocalizeRegionName;
       pruneTranslations: TaskPruneTranslations;
       recoverLostJobs: TaskRecoverLostJobs;
       refreshEventLabels: TaskRefreshEventLabels;
@@ -3489,7 +3488,6 @@ export interface PayloadJob {
           | 'deliverSubmission'
           | 'expireEvents'
           | 'localizeEventAddress'
-          | 'localizeRegionName'
           | 'pruneTranslations'
           | 'recoverLostJobs'
           | 'refreshEventLabels'
@@ -3547,7 +3545,6 @@ export interface PayloadJob {
         | 'deliverSubmission'
         | 'expireEvents'
         | 'localizeEventAddress'
-        | 'localizeRegionName'
         | 'pruneTranslations'
         | 'recoverLostJobs'
         | 'refreshEventLabels'
@@ -11611,19 +11608,6 @@ export interface TaskLocalizeEventAddress {
     eventId: number;
     sourceLocale: string;
     copySource?: boolean | null;
-  };
-  output: {
-    outcome: string;
-  };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TaskLocalizeRegionName".
- */
-export interface TaskLocalizeRegionName {
-  input: {
-    regionId: number;
-    sourceLocale: string;
   };
   output: {
     outcome: string;
