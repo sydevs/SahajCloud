@@ -5,8 +5,9 @@
  * named elsewhere.
  *
  * Lists the regions it would touch and the Mapbox requests that costs. **A dry run unless
- * `--apply` is passed**, and the dry run asks Mapbox nothing. A region already named per locale
- * is left alone, so a re-run retries only the rest; `--from` resumes at an id.
+ * `--apply` is passed**, and the dry run asks Mapbox nothing. A venue, a manual place and a
+ * region already named per locale are left alone, so a re-run retries only the rest; `--from`
+ * resumes at an id.
  *
  * Usage: `pnpm tsx scripts/localize-region-names.ts [--apply] [--from 1234]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
@@ -52,11 +53,11 @@ async function main(): Promise<void> {
     where: { id: { greater_than_equal: from } },
     select: { name: true, level: true, mapboxId: true },
   })
-  const pending = docs.filter((region) => !namedPerLocale(region.name))
-
-  const looked = pending.filter(namedFromMapbox).length
+  // A venue or a manual place already holds its name in every locale, which is all a run would
+  // give it, so a re-run asks again only for a place Mapbox has not named.
+  const pending = docs.filter((region) => namedFromMapbox(region) && !namedPerLocale(region.name))
   console.log(
-    `${pending.length} regions to name (${docs.length - pending.length} already named per locale); ${looked} from Mapbox, one request each; ${pending.length - looked} copied.`,
+    `${pending.length} regions to name from Mapbox, one request each; ${docs.length - pending.length} left as they are.`,
   )
   if (!apply) {
     console.log('Dry run: nothing written. Pass --apply to write.')
