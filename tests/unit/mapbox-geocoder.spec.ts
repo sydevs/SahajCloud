@@ -21,7 +21,12 @@ function stubFetch(handler: (url: string) => { status?: number; body: unknown })
 function stubStatuses(...statuses: number[]) {
   let call = 0
   const hit = {
-    features: [{ properties: { mapbox_id: 'mbx-late' }, geometry: { coordinates: [13.4, 52.5] } }],
+    features: [
+      {
+        properties: { mapbox_id: 'mbx-late', name: 'Berlin' },
+        geometry: { coordinates: [13.4, 52.5] },
+      },
+    ],
   }
   return stubFetch(() => {
     const status = statuses[call++]
@@ -141,6 +146,21 @@ describe('geocodeLocation', () => {
     expect(url.searchParams.has('address_line1')).toBe(false)
   })
 
+  it('asks a point lookup for the town at the point, from the reverse endpoint', async () => {
+    let seenUrl = ''
+    stubFetch((url) => {
+      seenUrl = url
+      return { body: placed(berlinContext) }
+    })
+    await geocodeLocation({ kind: 'point', latitude: 52.5, longitude: 13.4, countryCode: 'DE' })
+    const url = new URL(seenUrl)
+    expect(url.pathname).toBe('/search/geocode/v6/reverse')
+    expect(url.searchParams.get('latitude')).toBe('52.5')
+    expect(url.searchParams.get('longitude')).toBe('13.4')
+    expect(url.searchParams.get('types')).toBe('place,locality')
+    expect(url.searchParams.get('permanent')).toBe('true')
+  })
+
   it('asks a postcode lookup for the postcode alone, wherever it lies', async () => {
     let seenUrl = ''
     stubFetch((url) => {
@@ -201,7 +221,11 @@ describe('geocodeLocation', () => {
 
   it('prefers the place above a locality to the locality itself', async () => {
     stubFetch(() => ({
-      body: placed(berlinContext, { mapbox_id: 'mbx-kreuzberg', feature_type: 'locality' }),
+      body: placed(berlinContext, {
+        mapbox_id: 'mbx-kreuzberg',
+        name: 'Kreuzberg',
+        feature_type: 'locality',
+      }),
     }))
     expect((await located({ kind: 'place', city: 'Kreuzberg', countryCode: 'DE' })).placeId).toBe(
       'mbx-berlin',
@@ -240,6 +264,275 @@ describe('geocodeLocation', () => {
     expect(await located({ kind: 'place', city: 'Harlem', countryCode: 'DE' })).toMatchObject({
       placeName: 'Harlem',
       placeId: 'mbx-loc',
+    })
+  })
+
+  describe('a town lookup keeps only the town asked for', () => {
+    // v6's structured `place` answers a town it has no match for with another:
+    // `place=Vikaspuri&region=Delhi` answered Indore, 800 km off.
+    const town = (
+      name: string,
+      featureType: string,
+      context: Record<string, unknown>,
+      [longitude, latitude]: number[] = [77.07, 28.64],
+    ) => ({
+      features: [
+        {
+          properties: {
+            mapbox_id: `mbx-${name.toLowerCase()}`,
+            name,
+            feature_type: featureType,
+            context,
+          },
+          geometry: { coordinates: [longitude, latitude] },
+        },
+      ],
+    })
+    const state = (name: string, code: string) => ({
+      mapbox_id: `mbx-${code}`,
+      name,
+      region_code: code,
+      region_code_full: `XX-${code}`,
+    })
+    /** Mapbox's own state of the name the row wrote, by its extent. */
+    const extent = (bbox: number[]) => ({
+      features: [
+        { properties: { feature_type: 'region', bbox }, geometry: { coordinates: [0, 0] } },
+      ],
+    })
+    const indore = town('Indore', 'place', { region: state('Madhya Pradesh', 'MP') })
+    // `Taguatinga, Distrito Federal` answered the Taguatinga in Tocantins, 700 km off.
+    const tocantins = town(
+      'Taguatinga',
+      'place',
+      { region: state('Tocantins', 'TO') },
+      [-46.43, -12.4],
+    )
+    const taguatinga: GeocodeLocationArgs = {
+      kind: 'place',
+      city: 'Taguatinga',
+      region: 'Distrito Federal',
+      countryCode: 'BR',
+    }
+
+    type Ask = 'structured' | 'freeText' | 'state' | 'stateless' | 'statelessFreeText'
+
+    /** The state's extent, or the town asked structured or as free text, with the state or without. */
+    function askOf(url: URL): Ask {
+      if (url.searchParams.get('types') === 'region') return 'state'
+      const q = url.searchParams.get('q')
+      if (q === null) return url.searchParams.has('region') ? 'structured' : 'stateless'
+      return q.includes(',') ? 'freeText' : 'statelessFreeText'
+    }
+
+    /** Answer each ask with its own body, or a bare status; an unlisted ask finds nothing. */
+    function stubAsks(answers: Partial<Record<Ask, unknown>>) {
+      const asked: { ask: Ask; url: URL }[] = []
+      stubFetch((raw) => {
+        const url = new URL(raw)
+        asked.push({ ask: askOf(url), url })
+        const answer = answers[askOf(url)] ?? { features: [] }
+        return typeof answer === 'number' ? { status: answer, body: {} } : { body: answer }
+      })
+      return asked
+    }
+
+    it('finds a suburb by free text when the structured answer is another town', async () => {
+      const vikaspuri = town('Vikaspuri', 'locality', {
+        region: state('Delhi', 'DL'),
+        place: { mapbox_id: 'mbx-new-delhi', name: 'New Delhi' },
+      })
+      const asked = stubAsks({ structured: indore, freeText: vikaspuri })
+      expect(
+        await located({ kind: 'place', city: 'Vikaspuri', region: 'Delhi', countryCode: 'IN' }),
+      ).toMatchObject({ placeName: 'New Delhi', placeId: 'mbx-new-delhi' })
+      expect(asked.map(({ ask }) => ask)).toEqual(['structured', 'freeText'])
+      expect(Object.fromEntries(asked[1].url.searchParams)).toMatchObject({
+        q: 'Vikaspuri, Delhi',
+        types: 'place,locality',
+        country: 'in',
+        permanent: 'true',
+      })
+    })
+
+    it('reports a town no answer names as a miss, though every ask agrees on one', async () => {
+      // `Halton Region, Ontario` was answered Alton by every ask.
+      const asked = stubAsks({
+        structured: indore,
+        freeText: indore,
+        stateless: indore,
+        statelessFreeText: indore,
+      })
+      expect(
+        await geocodeLocation({
+          kind: 'place',
+          city: 'Xyzzyville',
+          region: 'Karnataka',
+          countryCode: 'IN',
+        }),
+      ).toEqual({ status: 'missed' })
+      expect(asked.map(({ ask }) => ask)).toEqual([
+        'structured',
+        'freeText',
+        'stateless',
+        'statelessFreeText',
+      ])
+    })
+
+    it.each([
+      ['New York', 'New York City', 'found'],
+      ['Wentworth Falls', 'Wentworth', 'missed'],
+    ])('takes %s answered %s only when the answer adds words', async (city, name, status) => {
+      stubFetch(() => ({ body: town(name, 'place', {}) }))
+      expect((await geocodeLocation({ kind: 'place', city, countryCode: 'US' })).status).toBe(
+        status,
+      )
+    })
+
+    it.each(['Maharashtra', 'MH', 'XX-MH', 'महाराष्ट्र'])(
+      'takes a town in the state the row wrote, by name, code or translation (%s)',
+      async (region) => {
+        const inMaharashtra = town('Andheri', 'locality', {
+          region: { ...state('Maharashtra', 'MH'), translations: { hi: { name: 'महाराष्ट्र' } } },
+          place: { mapbox_id: 'mbx-mumbai', name: 'Mumbai' },
+        })
+        const asked = stubAsks({ structured: indore, freeText: inMaharashtra })
+        expect(
+          (await located({ kind: 'place', city: 'Andheri', region, countryCode: 'IN' })).placeName,
+        ).toBe('Mumbai')
+        expect(asked.map(({ ask }) => ask)).not.toContain('state')
+      },
+    )
+
+    it('refuses a namesake outside the state the row wrote, asking its extent once', async () => {
+      const brasilia = town('Brasília', 'place', { region: state('Federal District', 'DF') })
+      const asked = stubAsks({
+        structured: brasilia,
+        freeText: tocantins,
+        state: extent([-48.29, -16.05, -47.31, -15.5]),
+        stateless: tocantins,
+        statelessFreeText: tocantins,
+      })
+      expect(await geocodeLocation(taguatinga)).toEqual({ status: 'missed' })
+      expect(asked.filter(({ ask }) => ask === 'state')).toHaveLength(1)
+    })
+
+    const lazio = [11.45, 40.78, 14.03, 42.84]
+    // Fiji's box crosses the antimeridian, so its west exceeds its east.
+    const fiji = [177, -21, -178, -12]
+
+    it.each([
+      ['inside its box', lazio, [12.48, 41.89], 'found'],
+      ['north of its box', lazio, [12.48, 43.5], 'missed'],
+      ['inside a box across the antimeridian', fiji, [-179.5, -16.5], 'found'],
+      ['west of a box across the antimeridian', fiji, [170, -16.5], 'missed'],
+    ])(
+      'places a town filed under another state by the row’s state, %s',
+      async (_, bbox, point, status) => {
+        // Italy files a town under its province: Rome's state is `Rome`, not `Lazio`.
+        const rome = town('Rome', 'place', { region: state('Rome', 'RM') }, point)
+        const asked = stubAsks({ structured: rome, state: extent(bbox) })
+        expect(
+          (
+            await geocodeLocation({
+              kind: 'place',
+              city: 'Rome',
+              region: 'Lazio',
+              countryCode: 'IT',
+            })
+          ).status,
+        ).toBe(status)
+        const states = asked.filter(({ ask }) => ask === 'state')
+        expect(states.map(({ url }) => url.searchParams.get('q'))).toEqual(['Lazio'])
+      },
+    )
+
+    it('takes the town by name alone where Mapbox knows no state of that name', async () => {
+      const street = town('Street', 'place', { region: state('England', 'ENG') })
+      const hailsham = town('Hailsham', 'place', { region: state('England', 'ENG') }, [0.26, 50.86])
+      stubAsks({ structured: street, freeText: hailsham })
+      expect(
+        (
+          await located({
+            kind: 'place',
+            city: 'Hailsham',
+            region: 'South East',
+            countryCode: 'GB',
+          })
+        ).placeName,
+      ).toBe('Hailsham')
+    })
+
+    it('takes an exonym by the name Mapbox gives the town in a locale’s language', async () => {
+      // Asked in Italian, named in English: `Padova` is Padua's `it` name.
+      const padua = town('Padua', 'place', {
+        place: { mapbox_id: 'mbx-padua', name: 'Padua', translations: { it: { name: 'Padova' } } },
+      })
+      const asked = stubAsks({ stateless: padua })
+      expect(await located({ kind: 'place', city: 'Padova', countryCode: 'IT' })).toMatchObject({
+        placeName: 'Padua',
+        placeId: 'mbx-padua',
+      })
+      expect(asked).toHaveLength(1)
+      expect(asked[0].url.searchParams.get('language')?.split(',')).toEqual(
+        expect.arrayContaining(['en', 'it']),
+      )
+    })
+
+    it('asks again in English when Mapbox refuses the list of languages', async () => {
+      const asked: URL[] = []
+      stubFetch((raw) => {
+        const url = new URL(raw)
+        asked.push(url)
+        return url.searchParams.get('language') === 'en'
+          ? { body: town('Berlin', 'place', {}) }
+          : { status: 422, body: { message: 'language is not supported' } }
+      })
+      expect((await located({ kind: 'place', city: 'Berlin', countryCode: 'DE' })).placeName).toBe(
+        'Berlin',
+      )
+      expect(asked.map((url) => url.searchParams.get('language'))).toEqual([
+        expect.stringContaining(','),
+        'en',
+      ])
+    })
+
+    it('pays that refusal once, not on each of a lookup’s asks', async () => {
+      const asked: (null | string)[] = []
+      stubFetch((raw) => {
+        const language = new URL(raw).searchParams.get('language')
+        asked.push(language)
+        return language === 'en'
+          ? { body: { features: [] } }
+          : { status: 422, body: { message: 'language is not supported' } }
+      })
+      expect(await geocodeLocation(taguatinga)).toEqual({ status: 'missed' })
+      expect(asked).toEqual([expect.stringContaining(','), 'en', 'en', 'en', 'en'])
+    })
+
+    it('matches a town by its name without accents, case or punctuation', async () => {
+      const fetchSpy = stubFetch(() => ({ body: town('Saint-Étienne', 'place', {}) }))
+      expect(
+        (await located({ kind: 'place', city: 'saint etienne', countryCode: 'FR' })).placeName,
+      ).toBe('Saint-Étienne')
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it.each<Ask>(['freeText', 'state'])(
+      'passes an outage on the %s ask straight on',
+      async (ask) => {
+        stubAsks({ structured: indore, freeText: tocantins, [ask]: 503 })
+        expect(await settled(geocodeLocation(taguatinga))).toEqual({ status: 'unavailable' })
+      },
+    )
+
+    it('leaves an address lookup to its caller, which compares towns itself', async () => {
+      const asked = stubAsks({ stateless: indore })
+      expect(
+        (await located({ kind: 'address', address: 'C-1', city: 'Vikaspuri', countryCode: 'IN' }))
+          .placeName,
+      ).toBe('Indore')
+      expect(asked.map(({ url }) => url.searchParams.get('language'))).toEqual(['en'])
     })
   })
 

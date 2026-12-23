@@ -32,16 +32,18 @@ each cannot use the owner — a list that may shrink and never grows without one
 
 ## Held by this table only
 
-| Job                                | Use                                                                                    | Not                                               | Example                                 |
-| ---------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------- |
-| A field's validation               | The type's own validator from `payload/shared`, composed (`src/collections/AGENTS.md`) | A `validate` that replaces it                     | `src/collections/Pages/parentField.ts`  |
-| A type for stored data             | `src/payload-types.ts` (`src/types/AGENTS.md`)                                         | A hand-written copy                               | `src/types/schedule.ts`                 |
-| Reading or writing CSV             | `csv-parse/sync`, `csv-stringify/sync`                                                 | A split or join on commas                         | `src/plugins/eventImport/csv/upload.ts` |
-| A translated string in server code | `createTranslator` (`docs/rules/email.md`)                                             | A literal per locale                              | `src/lib/translations/translator.ts`    |
-| A call to another service          | `fetch` with `AbortSignal.timeout`, retried by `p-retry` where a retry can help        | A call with no timeout, a hand-written retry loop | `src/lib/mapbox/geocoder.ts`            |
-| The same work over many records    | `p-map` with a `concurrency`                                                           | An unbounded `Promise.all` over a collection      | `src/plugins/eventImport/rows.ts`       |
-| Geocoding an address or a place    | `geocodeLocation`, `lookupMapboxPoint`                                                 | A second Mapbox call                              | `src/lib/mapbox/geocoder.ts`            |
-| A language's name or code          | `iso-639-1`, and `@/lib/locales` for the locales we publish                            | A hand-kept list                                  | `src/lib/locales/languageOptions.ts`    |
+| Job                                       | Use                                                                                    | Not                                                                 | Example                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------- |
+| A field's validation                      | The type's own validator from `payload/shared`, composed (`src/collections/AGENTS.md`) | A `validate` that replaces it                                       | `src/collections/Pages/parentField.ts`  |
+| A type for stored data                    | `src/payload-types.ts` (`src/types/AGENTS.md`)                                         | A hand-written copy                                                 | `src/types/schedule.ts`                 |
+| Reading or writing CSV                    | `csv-parse/sync`, `csv-stringify/sync`                                                 | A split or join on commas                                           | `src/plugins/eventImport/csv/upload.ts` |
+| A translated string in server code        | `createTranslator` (`docs/rules/email.md`)                                             | A literal per locale                                                | `src/lib/translations/translator.ts`    |
+| A call to another service                 | `fetch` with `AbortSignal.timeout`, retried by `p-retry` where a retry can help        | A call with no timeout, a hand-written retry loop                   | `src/lib/mapbox/geocoder.ts`            |
+| The same work over many records           | `p-map` with a `concurrency`                                                           | An unbounded `Promise.all` over a collection                        | `src/plugins/eventImport/rows.ts`       |
+| Geocoding an address or a place           | `geocodeLocation`, `lookupMapboxPoint`                                                 | A second Mapbox call                                                | `src/lib/mapbox/geocoder.ts`            |
+| A bounding box: build, grow, test a point | `@/lib/geography/bbox`                                                                 | `LngLatBounds` from mapbox-gl, a second antimeridian check          | `src/lib/geography/bbox.ts`             |
+| Comparing two spellings of a name         | `comparableText`                                                                       | A `toLowerCase().normalize()` chain; `slugify`, which keeps accents | `src/lib/utilities/comparableText.ts`   |
+| A language's name or code                 | `iso-639-1`, and `@/lib/locales` for the locales we publish                            | A hand-kept list                                                    | `src/lib/locales/languageOptions.ts`    |
 
 ## Owned by a guide
 

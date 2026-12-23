@@ -64,6 +64,7 @@ import { registrationsCsv } from './endpoints/registrationsCsv'
 import { verifyEventAction } from './endpoints/verifyEventAction'
 import {
   EVENT_REGISTRATION_MODE_OPTIONS,
+  EVENT_SYNC_SOURCE_OPTIONS,
   EVENT_TYPE_OPTIONS,
   VERIFICATION_STAGE_LABELS,
 } from './eventOptions'
@@ -216,6 +217,8 @@ export const Events: CollectionConfig = {
     afterDelete: [revalidateAtlasSidebarHook],
   },
   endpoints: [verifyEventAction, eventsGeoJson, registrationsCsv, eventCalendarFeed],
+  // One class per listing in each source directory, trashed ones included.
+  indexes: [{ fields: ['syncSource', 'syncId'], unique: true }],
   fields: [
     {
       // The bulk import this class came from (`src/plugins/eventImport`). The
@@ -909,9 +912,57 @@ export const Events: CollectionConfig = {
           type: 'number',
           admin: { readOnly: true, description: 'Check-set version the count was stamped from.' },
         },
+        {
+          type: 'row',
+          fields: [
+            {
+              // The directory this class is synced from, and `syncId` its id there.
+              // A partner reading our classes back skips any that carry one, so
+              // neither side re-imports its own: an API client reads and filters
+              // on both, and only an admin sees them here.
+              name: 'syncSource',
+              type: 'select',
+              options: [...EVENT_SYNC_SOURCE_OPTIONS],
+              access: { update: () => false },
+              admin: {
+                readOnly: true,
+                condition: adminOnlyCondition,
+                description: 'The directory this class is synced from.',
+              },
+            },
+            {
+              name: 'syncId',
+              type: 'text',
+              access: { update: () => false },
+              admin: {
+                readOnly: true,
+                condition: adminOnlyCondition,
+                description: "This class's id in that directory.",
+              },
+            },
+          ],
+        },
         systemMetaField({
           schemaTitle: 'EventSystemMeta',
-          namespaces: { communityFeedback: communityFeedbackJsonSchema },
+          namespaces: {
+            communityFeedback: communityFeedbackJsonSchema,
+            sync: {
+              type: 'object',
+              description: 'What the last sync read from the source directory.',
+              properties: {
+                sourceUpdatedAt: {
+                  type: 'string',
+                  description:
+                    "The source's own last-change time, so an unchanged class is neither fetched nor written.",
+                },
+                trashedAt: {
+                  type: 'string',
+                  description:
+                    'The `deletedAt` the sync wrote when it trashed the class. A class in the trash with any other `deletedAt` was put there by a person, and the sync leaves it there.',
+                },
+              },
+            },
+          },
           admin: {
             // Raw internal state. Useful when debugging why an event was
             // ranked or denied. Noise for a region manager grooming a listing.

@@ -47,7 +47,10 @@ export async function locateRow(
   const scope = { region: values.state, countryCode: values.country ?? '' }
   const city = values.city ?? ''
   const townOf = () => geocode({ kind: 'place', city, ...scope })
-  const noTown = `the city "${city}" could not be found — check the city and country`
+  const state = values.state?.trim()
+  const noTown = state
+    ? `the city "${city}" could not be found in ${state} — check the city, state and country`
+    : `the city "${city}" could not be found — check the city and country`
 
   // An online class is placed by its town alone, which is the answer itself. It
   // carries no address, so a missed town is a missed city.
@@ -121,10 +124,10 @@ export async function locateRow(
 type Point = { latitude: number; longitude: number }
 
 /**
- * Great-circle distance by the haversine formula. shortcut: hand-rolled for its
- * one caller; reach for `@turf/distance` if a second geodesic need appears.
+ * Great-circle distance by the haversine formula. shortcut: hand-rolled for this
+ * plugin's two town checks; reach for `@turf/distance` if a need outside it appears.
  */
-function distanceKm(a: Point, b: Point): number {
+export function distanceKm(a: Point, b: Point): number {
   const rad = (deg: number) => (deg * Math.PI) / 180
   const h =
     Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +

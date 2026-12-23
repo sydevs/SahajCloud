@@ -13170,6 +13170,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sync_source": {
+          "name": "sync_source",
+          "type": "enum_events_sync_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sync_id": {
+          "name": "sync_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "system_meta": {
           "name": "system_meta",
           "type": "jsonb",
@@ -13439,6 +13452,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "syncSource_syncId_idx": {
+          "name": "syncSource_syncId_idx",
+          "columns": [
+            {
+              "expression": "sync_source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sync_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -14893,6 +14927,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "version_sync_source": {
+          "name": "version_sync_source",
+          "type": "enum__events_v_version_sync_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_sync_id": {
+          "name": "version_sync_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_system_meta": {
           "name": "version_system_meta",
           "type": "jsonb",
@@ -15277,6 +15324,27 @@
           "columns": [
             {
               "expression": "latest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "version_syncSource_version_syncId_idx": {
+          "name": "version_syncSource_version_syncId_idx",
+          "columns": [
+            {
+              "expression": "version_sync_source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version_sync_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -28974,6 +29042,13 @@
         "trashed"
       ]
     },
+    "public.enum_events_sync_source": {
+      "name": "enum_events_sync_source",
+      "schema": "public",
+      "values": [
+        "sycenters"
+      ]
+    },
     "public.enum_events_status": {
       "name": "enum_events_status",
       "schema": "public",
@@ -29834,6 +29909,13 @@
       "values": [
         "sahaj-atlas",
         "external"
+      ]
+    },
+    "public.enum__events_v_version_sync_source": {
+      "name": "enum__events_v_version_sync_source",
+      "schema": "public",
+      "values": [
+        "sycenters"
       ]
     },
     "public.enum__events_v_version_status": {
@@ -30726,6 +30808,7 @@
         "transcribeMeditation",
         "verifyEmbeds",
         "importEvents",
+        "syncSyCenters",
         "resetUsage",
         "sendInvitations",
         "schedulePublish"
@@ -30762,6 +30845,7 @@
         "transcribeMeditation",
         "verifyEmbeds",
         "importEvents",
+        "syncSyCenters",
         "resetUsage",
         "sendInvitations",
         "schedulePublish"
@@ -31281,6 +31365,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "184ec4b0-0109-4d24-a633-b9862d769ae6",
+  "id": "7704b44b-ed00-47dd-a01f-6371bdc7e6c3",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

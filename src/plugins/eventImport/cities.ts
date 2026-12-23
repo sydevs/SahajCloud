@@ -14,13 +14,11 @@ import type { PayloadRequest } from 'payload'
 
 import { APIError } from 'payload'
 
-import { slugify } from '@/fields/slugify'
-import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 
-import { regionsWhere } from './regions'
+import { createRegion, regionsWhere } from './regions'
 
 /** A region a created city is filed under. */
 type Parent = { id: number; name: string }
@@ -62,26 +60,16 @@ export async function createCity(
     }
   }
   try {
-    // ⚠ **Created as the uploader**, so the region subtree they may write decides, as it
-    // does for the classes. The name is Mapbox's own, as the admin's location picker fills
-    // it in, and the import page lists every region it created.
-    const region = await req.payload.create({
-      collection: 'regions',
-      data: {
-        level: 'city',
-        parent: parent.id,
-        mapboxId: placeId,
-        name: placeName,
-        slug: await freeSlug(req, placeName, parent.name),
-      },
-      depth: 0,
-      select: { name: true },
-      user: run.uploader,
-      overrideAccess: false,
-      locale: run.locale as never,
-      req,
+    // The name is Mapbox's own, as the admin's location picker fills it in, and the import
+    // page lists every region it created.
+    const regionId = await createRegion(req, {
+      level: 'city',
+      parent,
+      mapboxId: placeId,
+      name: placeName,
+      actor: { user: run.uploader, locale: run.locale },
     })
-    return { regionId: region.id, name: placeName, parentName: parent.name }
+    return { regionId, name: placeName, parentName: parent.name }
   } catch (error) {
     return {
       reasons: [
@@ -102,25 +90,6 @@ function cityParent({ states, target }: ImportRun, location: GeocodedLocation): 
   if (target.level !== 'country' || location.countryId !== target.mapboxId) return null
   // Under its own state where the Atlas holds one, else under the country.
   return (location.stateId && states.get(location.stateId)) || target
-}
-
-/**
- * The city's own slug, or one qualified by its parent where another region has
- * it — `georgia-united-states` is how the Atlas migration told namesakes apart —
- * or where it is a route word, which a region may not take.
- */
-async function freeSlug(req: PayloadRequest, name: string, parentName: string): Promise<string> {
-  const base = slugify(name) || 'city'
-  const candidates = [base, `${base}-${slugify(parentName) || 'city'}`]
-  const taken = new Set(
-    (await regionsWhere(req, { slug: { in: candidates } })).map(({ slug }) => slug),
-  )
-  // shortcut: a town whose slug and qualified slug are both taken has its
-  // create refused as "create it first". Ladder it if that ever happens.
-  return (
-    candidates.find((candidate) => !taken.has(candidate) && !RESERVED_SEGMENTS.has(candidate)) ??
-    candidates[1]
-  )
 }
 
 function refusalOf(error: unknown, parentName: string): string {
