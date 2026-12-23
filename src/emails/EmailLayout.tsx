@@ -23,7 +23,7 @@ import { contrastRatio } from '@/lib/branding/themeColors'
 import type { RegistrationEmailDetails } from '@/lib/notifications/registrationDetails'
 import type { EmailStrings } from '@/lib/translations/emailStrings'
 import { mailtoHref } from '@/lib/utilities/mailto'
-import type { EmailBrand, EmailIcon } from '@/plugins/email'
+import type { EmailBrand, EmailIcon, EmailIconColour } from '@/plugins/email'
 import { CARD_BACKGROUND, emailIconUrl } from '@/plugins/email'
 
 /**
@@ -110,15 +110,47 @@ const valueColumn: CSSProperties = {
   borderBottom: '1px solid #eef0f2',
 }
 
+// Fixed width so every label starts on one line, whichever icon leads it.
+const iconColumn: CSSProperties = { width: '30px', padding: '8px 0', verticalAlign: 'top' }
+const rowIcon: CSSProperties = { display: 'block', marginTop: '3px' }
+
 /**
- * A label/value line for the fact tables both the verification and registration
- * emails render. Built from ReactEmail's Row + Column primitives.
+ * A label/value line for the fact tables the verification, registration and
+ * report emails render. Built from ReactEmail's Row + Column primitives.
+ *
+ * An `icon` leads the label, decorative: the label is what names the row.
+ * `divider: false` is for a table's last line, where the rule has nothing
+ * below it to separate.
  */
-export function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+export function DetailRow({
+  children,
+  divider = true,
+  icon,
+  label,
+  tone,
+}: {
+  children: ReactNode
+  divider?: boolean
+  icon?: EmailIcon
+  label: ReactNode
+  tone?: EmailIconColour
+}) {
+  const edge: CSSProperties = divider ? {} : { borderBottom: 'none' }
   return (
     <Row>
-      <Column style={labelColumn}>{label}</Column>
-      <Column style={valueColumn}>{children}</Column>
+      {icon ? (
+        <Column style={{ ...iconColumn, ...edge }}>
+          <Img
+            src={emailIconUrl(icon, tone ?? 'muted')}
+            width="20"
+            height="20"
+            alt=""
+            style={rowIcon}
+          />
+        </Column>
+      ) : null}
+      <Column style={{ ...labelColumn, ...edge }}>{label}</Column>
+      <Column style={{ ...valueColumn, ...edge }}>{children}</Column>
     </Row>
   )
 }

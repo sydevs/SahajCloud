@@ -5,7 +5,7 @@ import { Column, Img, Link, Row, Section, Text } from 'react-email'
 
 import { emailIconUrl, type EmailBrand, type EmailIcon, EMAIL_ICON_TONES } from '@/plugins/email'
 
-import { BrandButtonRow, EmailLayout, styles } from './EmailLayout'
+import { BrandButtonRow, DetailRow, EmailLayout, styles } from './EmailLayout'
 
 /** One centre the report names, by its SYCenters id. */
 interface CentreLine {
@@ -147,25 +147,27 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
       ) : null}
 
       <Section style={card}>
-        {outcomes.length ? (
-          outcomes.map((outcome, index) => (
-            <OutcomeRow
-              key={outcome.label}
-              {...outcome}
-              last={index === outcomes.length - 1}
-              linkColor={brand.linkColor}
-            />
-          ))
-        ) : (
-          <OutcomeRow
-            icon="circle-check"
-            tone="muted"
-            label="Nothing to sync"
-            lines={['No centre changed']}
-            last
-            linkColor={brand.linkColor}
-          />
-        )}
+        {(outcomes.length
+          ? outcomes
+          : [
+              {
+                icon: 'circle-check',
+                tone: 'muted',
+                label: 'Nothing to sync',
+                lines: ['No centre changed'],
+              } satisfies Outcome,
+            ]
+        ).map((outcome, index, shown) => (
+          <DetailRow
+            key={outcome.label}
+            icon={outcome.icon}
+            tone={outcome.tone}
+            label={outcome.label}
+            divider={index < shown.length - 1}
+          >
+            <OutcomeLines lines={outcome.lines} linkColor={brand.linkColor} />
+          </DetailRow>
+        ))}
       </Section>
 
       {stuck ? (
@@ -209,38 +211,20 @@ interface Outcome {
 /** A count, linked to the admin list of its classes when the run can name them. */
 type OutcomeLine = string | { text: string; href: string }
 
-/** The icon is decorative: the label names the outcome. */
-function OutcomeRow({
-  icon,
-  label,
-  last,
-  linkColor,
-  lines: values,
-  tone,
-}: Outcome & { last?: boolean; linkColor: string }) {
-  const cell = last ? { ...rowCell, borderBottom: 'none' } : rowCell
-  return (
-    <Row>
-      <Column style={{ ...iconCell, ...cell }}>
-        <Img src={emailIconUrl(icon, tone)} width="20" height="20" alt="" style={iconImage} />
-      </Column>
-      <Column style={{ ...labelCell, ...cell }}>{label}</Column>
-      <Column style={{ ...valueCell, ...cell }}>
-        {values.map((line, index) => (
-          <Fragment key={index}>
-            {index > 0 ? <br /> : null}
-            {typeof line === 'string' ? (
-              line
-            ) : (
-              <Link href={line.href} style={{ ...styles.link, color: linkColor }}>
-                {line.text}
-              </Link>
-            )}
-          </Fragment>
-        ))}
-      </Column>
-    </Row>
-  )
+/** One outcome's counts, each on its own line, linked where the run can name its classes. */
+function OutcomeLines({ lines, linkColor }: { lines: OutcomeLine[]; linkColor: string }) {
+  return lines.map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? <br /> : null}
+      {typeof line === 'string' ? (
+        line
+      ) : (
+        <Link href={line.href} style={{ ...styles.link, color: linkColor }}>
+          {line.text}
+        </Link>
+      )}
+    </Fragment>
+  ))
 }
 
 function CentreGroup({ centres: group, title }: { centres: CentreLine[]; title: string }) {
@@ -269,22 +253,8 @@ const card: CSSProperties = {
   padding: '4px 14px',
   margin: '0 0 20px',
 }
-const rowCell: CSSProperties = {
-  padding: '9px 0',
-  verticalAlign: 'top',
-  borderBottom: '1px solid #eef0f2',
-}
-// Fixed width so every label starts on one line, whichever icon leads it.
 const iconCell: CSSProperties = { width: '30px', verticalAlign: 'top' }
 const iconImage: CSSProperties = { display: 'block', marginTop: '1px' }
-const labelCell: CSSProperties = {
-  width: '38%',
-  paddingRight: '12px',
-  color: '#1f2937',
-  fontSize: '14px',
-  fontWeight: 700,
-}
-const valueCell: CSSProperties = { color: '#1f2937', fontSize: '14px' }
 
 const callout: CSSProperties = {
   backgroundColor: '#fff8e6',
