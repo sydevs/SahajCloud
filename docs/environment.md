@@ -83,6 +83,10 @@ This replaces putting `SAHAJCLOUD_PREVIEW_SECRET` on the URL. A long-lived symme
 
 ⚠ **Rotating invalidates every outstanding token at once.** They live 45 minutes, so the blast radius is one editing session, but roll the consumers' public key in the same window or every panel shows the unavailable page until they catch up.
 
+### SYCenters sync
+
+- `SYCENTERS_APP_ID`, `SYCENTERS_ACCESS_TOKEN` — optional, read by the monthly `syncSyCenters` job (`src/lib/env/server.ts`). Set them on production only: a PR preview runs no schedule.
+
 ## Secret scanning
 
 Two guards stand between a credential and this public repository, and neither covers the other.

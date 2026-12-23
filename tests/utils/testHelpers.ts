@@ -17,6 +17,7 @@ import { buildConfig } from 'payload'
 
 import { REGION_NESTED_DOCS_CONFIG } from '@/lib/atlas/regionTree'
 import { buildPayloadLocales, DEFAULT_LOCALE } from '@/lib/locales'
+import { SUPPORTED_TIMEZONES } from '@/lib/timezones'
 import { accessPlugin, bypassPermissions, restrictPayloadSystemEntities } from '@/plugins/access'
 import { databaseErrorPlugin } from '@/plugins/databaseErrors'
 import { eventImportPlugin } from '@/plugins/eventImport'
@@ -95,6 +96,9 @@ function createBaseTestConfig(emailConfig: any, schemaName: string, debug = fals
     admin: {
       user: Managers.slug,
       disable: true, // Disable admin UI in tests
+      // Mirrors `payload.config.ts`: without it every `*_tz` enum holds only Payload's 47 default
+      // zones, and a class in India (`Asia/Kolkata`) cannot be stored.
+      timezones: { supportedTimezones: SUPPORTED_TIMEZONES },
     },
     // Mirrors `payload.config.ts`'s `debug: !isProduction`. Defaults to FALSE,
     // production's value: the flag decides whether an error body is redacted, and

@@ -29,12 +29,17 @@ const ISO_3166_2 = '/^[A-Z]{2}-[A-Z0-9]{1,3}$/'
 /**
  * Codes Mapbox gives a place (`region_code_full`, which fills `isoCode`) that Natural Earth spells
  * otherwise, each filed again under Mapbox's spelling. France's overseas regions come back under
- * their own country code, and Corsica under its pre-2018 code. A two-letter source is a country.
+ * their own country code, Corsica under its pre-2018 code, and four Indian states under the codes
+ * ISO gave them in 2023. A two-letter source is a country.
  */
 const MAPBOX_SPELLINGS: Record<string, string> = {
   'FR-20R': 'FR-COR',
   'GF-GF': 'FR-GUF',
   'GP-GP': 'FR-GUA',
+  'IN-CG': 'IN-CT',
+  'IN-OD': 'IN-OR',
+  'IN-TS': 'IN-TG',
+  'IN-UK': 'IN-UT',
   'MQ-MQ': 'FR-MTQ',
   'PF-PF': 'PF',
   'RE-RE': 'FR-LRE',

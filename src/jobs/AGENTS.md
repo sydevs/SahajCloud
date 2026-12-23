@@ -68,6 +68,13 @@ monthly` only drains a row already past its `waitUntil`.
   upload and kicked at once by `runQueueSoon`; the five-minute cron on the `default` queue is the
   safety net for a kick lost to a restart. Each row becomes one draft class, created as the
   uploader in its own transaction.
+- **SYCenters sync** — `syncSyCenters` (`src/plugins/eventImport/sycenters/`), monthly. Which
+  centres become classes, and when one is updated, trashed or brought back, is the header of
+  `sync.ts`. Every run emails its report to `CONTACT_EMAIL`; queue one from the Jobs page with
+  `dryRun` to see what a run would change. ⚠ **It reads each changed centre one call at a time**
+  (SYCenters allows 60 a minute), about a second each: a run reading 401 centres took seven
+  minutes, so all of India's 2,375 would still fit inside `STALE_JOB_MS`, and about 3,000 would
+  not. `/cache`'s `updated_at` keeps a later run to the centres that changed.
 - **`TranscribeRecording`** — its slug stays `transcribeMeditation` because it is a Postgres enum
   value. **Every request is this queued job**, including the re-request endpoints (#984, #1016),
   which replace the transcript row for the task to fill. `retries: 0`, so a failure throws and the
