@@ -178,10 +178,7 @@ describe('SYCenters sync', () => {
     expect(report).toMatchObject({ india: 5, eligible: 3, managedState: { Kerala: 1 } })
     expect(report.created.map(({ id }) => id)).toEqual([1])
     expect(report.noLocation.map(({ id }) => id)).toEqual([5])
-    expect(report.createdRegions).toEqual([
-      { name: 'Maharashtra', level: 'region', parent: 'India' },
-      { name: 'Pune', level: 'city', parent: 'Maharashtra' },
-    ])
+    expect(report).toMatchObject({ newStates: ['Maharashtra'], newCities: ['Pune'] })
     expect(await synced()).toEqual([])
     expect((await payload.count({ collection: 'regions' })).totalDocs).toBe(regionsBefore)
   })
@@ -232,9 +229,7 @@ describe('SYCenters sync', () => {
     )
     expect(report.updated.map(({ id }) => id)).toEqual([1])
     expect(report.created.map(({ id }) => id)).toEqual([7])
-    expect(report.createdRegions).toEqual([
-      { name: 'Nashik', level: 'city', parent: 'Maharashtra' },
-    ])
+    expect(report).toMatchObject({ newStates: [], newCities: ['Nashik'] })
     expect((await syncedById(1)).schedule?.weekdays).toEqual(['SU'])
   })
 
@@ -314,7 +309,7 @@ describe('SYCenters sync', () => {
     )
     expect(report.created.map(({ id }) => id)).toEqual([9, 11])
     expect(report.failed.map(({ id }) => id)).toEqual([10])
-    expect(report.createdRegions).toEqual([])
+    expect(report).toMatchObject({ newStates: [], newCities: [] })
     expect(relationId((await syncedById(9)).region)).toBe(relationId((await syncedById(1)).region))
   })
 

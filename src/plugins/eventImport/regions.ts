@@ -93,15 +93,47 @@ export async function stateIndex(
 }
 
 /**
+ * Create a region under `parent`: as `creator` where given, so the region subtree
+ * they may write decides, else past access as a system job.
+ */
+export async function createRegion(
+  req: PayloadRequest,
+  region: {
+    level: 'city' | 'region'
+    parent: { id: number; name: string }
+    mapboxId: string
+    name: string
+    isoCode?: null | string
+  },
+  creator?: { user: NonNullable<PayloadRequest['user']>; locale?: string },
+): Promise<number> {
+  const { level, parent, mapboxId, name, isoCode } = region
+  const created = await req.payload.create({
+    collection: 'regions',
+    data: {
+      level,
+      parent: parent.id,
+      mapboxId,
+      name,
+      slug: await freeSlug(req, name, parent.name),
+      ...(isoCode ? { isoCode } : {}),
+    },
+    depth: 0,
+    select: { name: true },
+    ...(creator
+      ? { user: creator.user, overrideAccess: false, locale: creator.locale as never }
+      : { overrideAccess: true, locale: 'en' }),
+    req,
+  })
+  return created.id
+}
+
+/**
  * A new region's own slug, or one qualified by its parent where another region
  * has it — `georgia-united-states` is how the Atlas migration told namesakes
  * apart — or where it is a route word, which a region may not take.
  */
-export async function freeSlug(
-  req: PayloadRequest,
-  name: string,
-  parentName: string,
-): Promise<string> {
+async function freeSlug(req: PayloadRequest, name: string, parentName: string): Promise<string> {
   const base = slugify(name) || 'city'
   const candidates = [base, `${base}-${slugify(parentName) || 'city'}`]
   const taken = new Set(

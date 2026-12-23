@@ -270,8 +270,8 @@ const detailCardTitle: CSSProperties = {
 }
 const detailCardTable: CSSProperties = { margin: '0 0 12px' }
 
-/** Each string on its own line, for a detail row's value. */
-export const lines = (values: string[]): ReactNode =>
+/** Each value on its own line, for a detail row's value. */
+export const lines = (values: ReactNode[]): ReactNode =>
   values.map((line, index) => (
     <Fragment key={index}>
       {index > 0 ? <br /> : null}

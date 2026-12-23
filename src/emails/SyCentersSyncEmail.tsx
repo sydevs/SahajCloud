@@ -1,11 +1,10 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
-import { Fragment } from 'react'
 import { Column, Img, Link, Row, Section, Text } from 'react-email'
 
 import { emailIconUrl, type EmailBrand, type EmailIcon, EMAIL_ICON_TONES } from '@/plugins/email'
 
-import { BrandButtonRow, EmailLayout, styles } from './EmailLayout'
+import { BrandButtonRow, EmailLayout, lines, styles } from './EmailLayout'
 
 /** One centre the report names, by its SYCenters id. */
 interface CentreLine {
@@ -65,7 +64,14 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
   const label = (done: string, todo: string) => (dryRun ? todo : done)
   const removed = props.removed.reduce((sum, { count }) => sum + count, 0)
   const urls = props.listUrls ?? {}
-  const linked = (text: string, href?: string): OutcomeLine => (href ? { text, href } : text)
+  const linked = (text: string, href?: string) =>
+    href ? (
+      <Link href={href} style={{ ...styles.link, color: brand.linkColor }}>
+        {text}
+      </Link>
+    ) : (
+      text
+    )
   const regions = [
     ...named(props.newStates, 'state', 'states'),
     ...named(props.newCities, 'city', 'cities'),
@@ -74,7 +80,7 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
     ([a, x], [b, y]) => y - x || a.localeCompare(b),
   )
   // An outcome with nothing to count is left out, so every row shown says something.
-  const outcomes = (
+  const listed = (
     [
       props.added > 0 && {
         icon: 'circle-plus',
@@ -124,6 +130,16 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
       },
     ] satisfies (false | Outcome)[]
   ).filter((row) => row !== false)
+  const outcomes: Outcome[] = listed.length
+    ? listed
+    : [
+        {
+          icon: 'circle-check',
+          tone: 'muted',
+          label: 'Nothing to sync',
+          lines: ['No centre changed'],
+        },
+      ]
   const stuck = failed.length + noLocation.length
   const stuckTitle = `${centres(stuck)} ${label('could not be synced', 'would not be synced')}`
 
@@ -147,25 +163,9 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
       ) : null}
 
       <Section style={card}>
-        {outcomes.length ? (
-          outcomes.map((outcome, index) => (
-            <OutcomeRow
-              key={outcome.label}
-              {...outcome}
-              last={index === outcomes.length - 1}
-              linkColor={brand.linkColor}
-            />
-          ))
-        ) : (
-          <OutcomeRow
-            icon="circle-check"
-            tone="muted"
-            label="Nothing to sync"
-            lines={['No centre changed']}
-            last
-            linkColor={brand.linkColor}
-          />
-        )}
+        {outcomes.map((outcome, index) => (
+          <OutcomeRow key={outcome.label} {...outcome} last={index === outcomes.length - 1} />
+        ))}
       </Section>
 
       {stuck ? (
@@ -203,21 +203,11 @@ interface Outcome {
   icon: EmailIcon
   tone: keyof typeof EMAIL_ICON_TONES
   label: string
-  lines: OutcomeLine[]
+  lines: ReactNode[]
 }
 
-/** A count, linked to the admin list of its classes when the run can name them. */
-type OutcomeLine = string | { text: string; href: string }
-
 /** The icon is decorative: the label names the outcome. */
-function OutcomeRow({
-  icon,
-  label,
-  last,
-  linkColor,
-  lines: values,
-  tone,
-}: Outcome & { last?: boolean; linkColor: string }) {
+function OutcomeRow({ icon, label, last, lines: values, tone }: Outcome & { last: boolean }) {
   const cell = last ? { ...rowCell, borderBottom: 'none' } : rowCell
   return (
     <Row>
@@ -225,20 +215,7 @@ function OutcomeRow({
         <Img src={emailIconUrl(icon, tone)} width="20" height="20" alt="" style={iconImage} />
       </Column>
       <Column style={{ ...labelCell, ...cell }}>{label}</Column>
-      <Column style={{ ...valueCell, ...cell }}>
-        {values.map((line, index) => (
-          <Fragment key={index}>
-            {index > 0 ? <br /> : null}
-            {typeof line === 'string' ? (
-              line
-            ) : (
-              <Link href={line.href} style={{ ...styles.link, color: linkColor }}>
-                {line.text}
-              </Link>
-            )}
-          </Fragment>
-        ))}
-      </Column>
+      <Column style={{ ...valueCell, ...cell }}>{lines(values)}</Column>
     </Row>
   )
 }

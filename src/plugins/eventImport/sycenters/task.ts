@@ -77,12 +77,8 @@ async function sendReport(req: PayloadRequest, report: SyncReport, ran: RunWindo
           adopted: report.adopted,
           deletedByHand: report.deletedByHand,
           managedState: report.managedState,
-          newStates: report.createdRegions
-            .filter(({ level }) => level === 'region')
-            .map(({ name }) => name),
-          newCities: report.createdRegions
-            .filter(({ level }) => level === 'city')
-            .map(({ name }) => name),
+          newStates: report.newStates,
+          newCities: report.newCities,
           failed: report.failed,
           noLocation: report.noLocation,
           classesUrl: syncedClassesUrl({}),
