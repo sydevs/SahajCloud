@@ -146,6 +146,21 @@ describe('geocodeLocation', () => {
     expect(url.searchParams.has('address_line1')).toBe(false)
   })
 
+  it('asks a point lookup for the town at the point, from the reverse endpoint', async () => {
+    let seenUrl = ''
+    stubFetch((url) => {
+      seenUrl = url
+      return { body: placed(berlinContext) }
+    })
+    await geocodeLocation({ kind: 'point', latitude: 52.5, longitude: 13.4, countryCode: 'DE' })
+    const url = new URL(seenUrl)
+    expect(url.pathname).toBe('/search/geocode/v6/reverse')
+    expect(url.searchParams.get('latitude')).toBe('52.5')
+    expect(url.searchParams.get('longitude')).toBe('13.4')
+    expect(url.searchParams.get('types')).toBe('place,locality')
+    expect(url.searchParams.get('permanent')).toBe('true')
+  })
+
   it('asks a postcode lookup for the postcode alone, wherever it lies', async () => {
     let seenUrl = ''
     stubFetch((url) => {

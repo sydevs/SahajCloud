@@ -521,6 +521,34 @@ export default fixture('events', [
     },
   },
 
+  // Synced from SYCenters: unverified with no manager, until someone adopts it.
+  {
+    id: 1_025_017,
+    data: {
+      _status: 'published',
+      syncSource: 'sycenters',
+      syncId: '1025017',
+      title: 'Fixture Dockside Collective Meditation',
+      languages: ['en', 'hi'],
+      region: ID.regions.city,
+      eventType: 'offline',
+      address: address(null, '14 Dockside Walk', 'Fixture Harbourton', 51.504, -0.12, 'FX1 5GH'),
+      schedule: {
+        firstDate: at({ days: 4, hour: 18, minute: 30 }),
+        firstDate_tz: TZ,
+        recurrenceType: 'WEEKLY',
+        interval: 1,
+        weekdays: ['SU'],
+      },
+      allowContact: true,
+      contactName: 'Fixture Coordinator',
+      contactPhone: '+44 20 7946 0017',
+      registrationMode: 'sahaj-atlas',
+      verificationStage: 'unverified',
+      systemMeta: { sync: { sourceUpdatedAt: '2026-11-30T09:00:00.000000Z' } },
+    },
+  },
+
   // Monthly by weekday, one class per week-of-month and weekday the field offers.
   ...(
     [

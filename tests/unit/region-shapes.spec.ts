@@ -15,7 +15,10 @@ describe('shapeOf', () => {
     const corsica = await shapeOf({ level: 'region', isoCode: 'FR-20R' })
     expect(corsica).toEqual(await shapeOf({ level: 'region', isoCode: 'FR-COR' }))
     expect(corsica).not.toBeNull()
-    for (const isoCode of ['GF-GF', 'GP-GP', 'MQ-MQ', 'PF-PF', 'RE-RE', 'YT-YT']) {
+    for (const isoCode of [
+      ...['GF-GF', 'GP-GP', 'MQ-MQ', 'PF-PF', 'RE-RE', 'YT-YT'],
+      ...['IN-CG', 'IN-OD', 'IN-TS', 'IN-UK'],
+    ]) {
       expect((await shapeOf({ level: 'region', isoCode }))?.type, isoCode).toMatch(/Polygon$/)
     }
   })

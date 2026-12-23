@@ -12,6 +12,7 @@ import {
 import { JOB_AUTO_RUN, jobAutoRun, UNSCHEDULED_QUEUES } from '@/jobs/queues'
 import { REQUEST_TIMEOUT_MS } from '@/jobs/TranscribeRecording/lemonfoxClient'
 import { TRANSCRIPTION_STALL_MS } from '@/lib/transcripts/bounds'
+import { syncSyCentersTask } from '@/plugins/eventImport/sycenters/task'
 import {
   INVITATIONS_CRON,
   INVITATIONS_QUEUE,
@@ -42,6 +43,7 @@ const SCHEDULED_TASKS: { schedule?: { queue?: string }[]; slug: string }[] = [
   resetUsageTask,
   // The factory reads nothing off its argument to build `schedule`.
   sendInvitationsTask({} as LoginCollectionConfig),
+  syncSyCentersTask,
 ]
 
 /** Queues driven by a plugin's own `autoRun` append rather than `JOB_AUTO_RUN`. */
@@ -366,6 +368,7 @@ describe('Job schedules', () => {
       'jobs/RegistrationNotifications/SendSessionReminders.ts',
       'jobs/SyncLectureMetadata/SyncLectureMetadata.ts',
       'jobs/VerifyEmbeds/VerifyEmbeds.ts',
+      'plugins/eventImport/sycenters/task.ts',
       'plugins/login/invitations.ts',
       'plugins/usage/tasks.ts',
     ])
