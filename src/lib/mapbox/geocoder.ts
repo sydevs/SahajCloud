@@ -542,16 +542,14 @@ export async function lookupMapboxPlace(mapboxId: string): Promise<PlaceOutcome>
   }
 }
 
-type ContextLayerName = keyof NonNullable<NonNullable<MapboxFeature['properties']>['context']>
-
 /**
  * A place's own name in each language asked. v6 lists a feature in its own context, so its
  * `translations` sit on the layer of its own `feature_type`.
  */
 function ownNames(feature: MapboxFeature | null): Record<string, string> {
   const properties = feature?.properties
-  const type = properties?.feature_type as ContextLayerName | undefined
-  const own = type ? properties?.context?.[type] : undefined
+  const context = properties?.context as Record<string, MapboxContextLayer> | undefined
+  const own = properties?.feature_type ? context?.[properties.feature_type] : undefined
   const names: Record<string, string> = {}
   for (const [language, translation] of Object.entries(own?.translations ?? {})) {
     if (translation?.name?.trim()) names[language] = translation.name.trim()
