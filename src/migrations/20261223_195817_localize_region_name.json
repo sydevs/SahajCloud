@@ -24637,12 +24637,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "filters_place": {
-          "name": "filters_place",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "filters_format": {
           "name": "filters_format",
           "type": "jsonb",
@@ -25185,12 +25179,6 @@
         },
         "version_filters_when": {
           "name": "version_filters_when",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version_filters_place": {
-          "name": "version_filters_place",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

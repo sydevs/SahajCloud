@@ -9170,7 +9170,6 @@ export interface SyAtlasTranslation {
   filters?: {
     chrome?: SyAtlasTranslationsFiltersChromeStrings;
     when?: SyAtlasTranslationsFiltersWhenStrings;
-    place?: SyAtlasTranslationsFiltersPlaceStrings;
     format?: SyAtlasTranslationsFiltersFormatStrings;
     days?: SyAtlasTranslationsFiltersDaysStrings;
     time?: SyAtlasTranslationsFiltersTimeStrings;
@@ -9549,13 +9548,6 @@ export interface SyAtlasTranslationsFiltersWhenStrings {
    * The When button once several answers are picked. %{number} = how many.
    */
   count?: string;
-  [k: string]: unknown;
-}
-export interface SyAtlasTranslationsFiltersPlaceStrings {
-  /**
-   * Heading of the place question in the filters. It is also the screen-reader prefix before the place name on the filter button that shows the place — the button itself reads as the place's own name.
-   */
-  label?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersFormatStrings {
@@ -11441,7 +11433,6 @@ export interface SyAtlasTranslationsSelect<T extends boolean = true> {
     | {
         chrome?: T;
         when?: T;
-        place?: T;
         format?: T;
         days?: T;
         time?: T;
