@@ -1,3 +1,10 @@
+/**
+ * Boxes `[west, south, east, north]`, as Mapbox answers them and a region's `bbox` stores them.
+ * ⚠ A box over the antimeridian has its west east of its east; this is the one module that
+ * reads that convention. Hand-rolled: mapbox-gl's `LngLatBounds.contains` is browser-only and
+ * reads such a box inside out (3.24).
+ */
+
 import type { RegionBbox } from '@/payload-types'
 
 const METRES_PER_DEGREE = 111_320
@@ -29,6 +36,17 @@ export function withMinimumSide(bbox: RegionBbox): RegionBbox {
     Math.max(0, MIN_SIDE_METRES / metresPerLngDegree((south + north) / 2) - (east - west)) / 2
   if (!growLat && !growLng) return bbox
   return box(west - growLng, south - growLat, east + growLng, north + growLat)
+}
+
+/** Whether a point lies in a box, one that crosses the antimeridian included. */
+export function withinBox(
+  { latitude, longitude }: { latitude: number; longitude: number },
+  [west, south, east, north]: NonNullable<RegionBbox>,
+): boolean {
+  if (latitude < south || latitude > north) return false
+  return west <= east
+    ? longitude >= west && longitude <= east
+    : longitude >= west || longitude <= east
 }
 
 /**

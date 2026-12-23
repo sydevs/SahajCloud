@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { circleBbox, withMinimumSide } from '../src/collections/Regions/regionBbox'
+import { circleBbox, withMinimumSide } from '../src/lib/geography/bbox'
 import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'

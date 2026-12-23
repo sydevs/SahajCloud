@@ -47,7 +47,10 @@ export async function locateRow(
   const scope = { region: values.state, countryCode: values.country ?? '' }
   const city = values.city ?? ''
   const townOf = () => geocode({ kind: 'place', city, ...scope })
-  const noTown = `the city "${city}" could not be found — check the city and country`
+  const state = values.state?.trim()
+  const noTown = state
+    ? `the city "${city}" could not be found in ${state} — check the city, state and country`
+    : `the city "${city}" could not be found — check the city and country`
 
   // An online class is placed by its town alone, which is the answer itself. It
   // carries no address, so a missed town is a missed city.

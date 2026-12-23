@@ -152,6 +152,21 @@ export default fixture('imports', [
           reasons: ['startTime: enter a time as HH:MM, 24-hour.'],
           values: { title: 'Fixture Bad Time', startTime: '25:00', endTime: '26:00' },
         },
+        {
+          row: 8,
+          outcome: 'error',
+          title: 'Fixture Online Lantern',
+          city: 'Fixture Hollowmere',
+          reasons: [
+            'the city "Fixture Hollowmere" could not be found in Fixture Vasanta — check the city, state and country',
+          ],
+          values: {
+            title: 'Fixture Online Lantern',
+            eventType: 'online',
+            city: 'Fixture Hollowmere',
+            state: 'Fixture Vasanta',
+          },
+        },
       ],
     },
     locales: { en: AFTER_RUN },
