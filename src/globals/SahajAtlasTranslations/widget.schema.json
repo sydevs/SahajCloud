@@ -437,18 +437,6 @@
           },
           "additionalProperties": false
         },
-        "place": {
-          "type": "object",
-          "description": "The place search results are narrowed to, shown so it can be removed.",
-          "properties": {
-            "label": {
-              "type": "string",
-              "default": "Place",
-              "description": "Heading of the place question in the filters. It is also the screen-reader prefix before the place name on the filter button that shows the place — the button itself reads as the place's own name."
-            }
-          },
-          "additionalProperties": false
-        },
         "format": {
           "type": "object",
           "description": "Online or in person. The two option words are under Common › Format.",
