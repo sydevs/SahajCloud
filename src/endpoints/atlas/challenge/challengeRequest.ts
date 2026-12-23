@@ -1,3 +1,4 @@
+import { ATLAS_THEMES, type AtlasTheme } from '@/lib/atlas/theme'
 import { siteHosts } from '@/lib/clients/site'
 import { originOf } from '@/lib/utilities/url'
 import { isHostAllowed, normalizeHost } from '@/plugins/usage/originEnforcement'
@@ -5,7 +6,7 @@ import { isHostAllowed, normalizeHost } from '@/plugins/usage/originEnforcement'
 /** What the frame URL asks for. `parent` is `null` when it is missing or not an http(s) origin. */
 export type ChallengeRequest = {
   parent: string | null
-  theme: 'light' | 'dark' | 'auto'
+  theme: AtlasTheme
   /** Turnstile's own `language` option — `auto`, or a two-letter code with an optional region. */
   language: string
   /** Hand back the handshake and render nothing: the widget's eager availability check. */
@@ -36,7 +37,7 @@ export function readChallengeRequest(query: Record<string, unknown>): ChallengeR
 
   return {
     parent: parentOrigin(first(query.parent)),
-    theme: theme === 'light' || theme === 'dark' || theme === 'auto' ? theme : 'auto',
+    theme: ATLAS_THEMES.find((known) => known === theme) ?? 'auto',
     language: /^[a-z]{2}(-[a-z]{2})?$/i.test(language) ? language : 'auto',
     probe: first(query.probe) === '1',
   }

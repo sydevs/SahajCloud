@@ -7,6 +7,7 @@ import { colorField, legacyMigrationFields, secretField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { secretFieldEndpoints } from '@/fields/secretField/endpoints'
+import { ATLAS_THEMES } from '@/lib/atlas/theme'
 import { ATLAS_DEFAULT_COLORS, BRAND_COLOR_LABELS } from '@/lib/clients/appearance'
 import {
   CANONICAL_DOMAIN_PATTERN,
@@ -816,12 +817,15 @@ export const Clients: CollectionConfig = {
           options: SITE_TRACKS.map((value) => ({ label: value, value })),
           enumName: 'enum_clients_site_track',
         },
-        {
-          name: 'embedHeight',
-          type: 'select',
-          options: EMBED_HEIGHTS.map((value) => ({ label: value, value })),
-          enumName: 'enum_clients_site_embed_height',
-        },
+        jsonField({
+          // Read only to rebuild the Install tab's iframe snippet, never queried: one column.
+          name: 'embed',
+          schemaTitle: 'ClientEmbedOptions',
+          schema: z
+            .strictObject({ height: z.enum(EMBED_HEIGHTS), theme: z.enum(ATLAS_THEMES) })
+            .partial()
+            .nullable(),
+        }),
       ],
     },
     {
