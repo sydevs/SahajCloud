@@ -18,7 +18,7 @@ import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { describeValidationErrors, validationFieldErrors } from '@/lib/utilities/validationFailure'
 
-import { freeSlug, regionsWhere } from './regions'
+import { createRegion, regionsWhere } from './regions'
 
 /** A region a created city is filed under. */
 type Parent = { id: number; name: string }
@@ -60,26 +60,16 @@ export async function createCity(
     }
   }
   try {
-    // ⚠ **Created as the uploader**, so the region subtree they may write decides, as it
-    // does for the classes. The name is Mapbox's own, as the admin's location picker fills
-    // it in, and the import page lists every region it created.
-    const region = await req.payload.create({
-      collection: 'regions',
-      data: {
-        level: 'city',
-        parent: parent.id,
-        mapboxId: placeId,
-        name: placeName,
-        slug: await freeSlug(req, placeName, parent.name),
-      },
-      depth: 0,
-      select: { name: true },
-      user: run.uploader,
-      overrideAccess: false,
-      locale: run.locale as never,
-      req,
+    // The name is Mapbox's own, as the admin's location picker fills it in, and the import
+    // page lists every region it created.
+    const regionId = await createRegion(req, {
+      level: 'city',
+      parent,
+      mapboxId: placeId,
+      name: placeName,
+      actor: { user: run.uploader, locale: run.locale },
     })
-    return { regionId: region.id, name: placeName, parentName: parent.name }
+    return { regionId, name: placeName, parentName: parent.name }
   } catch (error) {
     return {
       reasons: [

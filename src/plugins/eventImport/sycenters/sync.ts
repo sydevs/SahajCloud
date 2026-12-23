@@ -19,10 +19,10 @@ import { findDuplicateClass } from '@/collections/Events/hooks/refuseDuplicateCl
 import { newEventDefaults } from '@/collections/UserSubmissions/lifecycle/mergeProposal'
 import { addDays } from '@/lib/eventVerification/periods'
 import type { GeocodedLocation } from '@/lib/mapbox/geocoder'
-import type { Event, Region, SupportedTimezones } from '@/payload-types'
+import type { Event, SupportedTimezones } from '@/payload-types'
 
 import { distanceKm, memoiseGeocode, type Geocode } from '../locate'
-import { freeSlug, regionsWhere } from '../regions'
+import { cityFor, countryRegion, createRegion, stateRegions, type StateRegion } from '../regions'
 import { importWriteContext, type Skip } from '../run'
 import { timezoneAt } from '../timezone'
 import { inTransaction } from '../transaction'
@@ -67,14 +67,6 @@ export type SyncReport = {
 type Current = Pick<Event, 'id' | 'manager' | 'deletedAt' | 'systemMeta'>
 type Synced = Current & Pick<Event, 'schedule'>
 
-interface StateRegion {
-  id: number
-  name: string
-  isoCode: null | string
-  mapboxId: string
-  managed: boolean
-}
-
 interface Run {
   req: PayloadRequest
   api: SyCentersApi
@@ -103,7 +95,7 @@ export async function syncSyCenters(args: {
   const now = args.now ?? new Date()
   const cutoff = addDays(now, -FRESH_DAYS)
 
-  const india = await loadIndia(req)
+  const india = await countryRegion(req, 'IN')
   const listed = new Map((await api.cache()).map((centre) => [String(centre.id), centre]))
   const centres = [...listed.values()].filter(({ country }) => country === 'India')
   // SYCenters failing, never every centre closing at once: trashing on it would empty India.
@@ -114,7 +106,7 @@ export async function syncSyCenters(args: {
     api,
     geocode: args.geocode ?? memoiseGeocode(req),
     india,
-    states: await loadStates(req, india.id),
+    states: await stateRegions(req, india.id),
     cities: new Map(),
     report: {
       dryRun,
@@ -406,7 +398,7 @@ async function place(run: Run, centre: Centre, state: IndiaState): Promise<Place
   const zone = timezoneAt(location.latitude, location.longitude)
   if (!zone.ok) return { reasons: [zone.error] }
 
-  const cityId = location.placeId ? await cityOf(run, location.placeId) : null
+  const cityId = location.placeId ? await cityFor(run.req, run.cities, location.placeId) : null
   const stateRegion = stateRegionOf(run, {
     mapboxId: location.stateId,
     isoCode: location.state?.isoCode,
@@ -473,7 +465,7 @@ async function ensureRegions(
     if (!stateId || !mapboxState?.name)
       return { reasons: [`Mapbox named no state for ${placeName}`] }
     const { name, isoCode } = mapboxState
-    const id = await createRegion(run, req, {
+    const id = await createSyncedRegion(run, req, {
       level: 'region',
       parent: run.india,
       mapboxId: stateId,
@@ -482,7 +474,7 @@ async function ensureRegions(
     })
     state = created.state = { id, name, isoCode, mapboxId: stateId, managed: false }
   }
-  const cityId = await createRegion(run, req, {
+  const cityId = await createSyncedRegion(run, req, {
     level: 'city',
     parent: state,
     mapboxId: placeId,
@@ -492,44 +484,13 @@ async function ensureRegions(
   return { cityId, created }
 }
 
-async function createRegion(
+/** A region the sync creates, or a dry run's stand-in, which no stored region has. */
+async function createSyncedRegion(
   run: Run,
   req: PayloadRequest,
-  args: {
-    level: 'city' | 'region'
-    parent: { id: number; name: string }
-    mapboxId: string
-    name: string
-    isoCode?: null | string
-  },
+  args: Parameters<typeof createRegion>[1],
 ): Promise<number> {
-  // A dry run's stand-in, which no stored region has.
-  if (run.report.dryRun) return -1
-  const region = await req.payload.create({
-    collection: 'regions',
-    data: {
-      level: args.level,
-      parent: args.parent.id,
-      mapboxId: args.mapboxId,
-      name: args.name,
-      slug: await freeSlug(req, args.name, args.parent.name),
-      ...(args.isoCode ? { isoCode: args.isoCode } : {}),
-    },
-    overrideAccess: true,
-    locale: 'en',
-    depth: 0,
-    select: { name: true },
-    req,
-  })
-  return region.id
-}
-
-async function cityOf(run: Run, placeId: string): Promise<null | number> {
-  const known = run.cities.get(placeId)
-  if (known !== undefined) return known
-  const [held] = await regionsWhere(run.req, { mapboxId: { equals: placeId } })
-  if (held) run.cities.set(placeId, held.id)
-  return held?.id ?? null
+  return run.report.dryRun ? -1 : createRegion(req, args)
 }
 
 /** The state region matching any one of these, read from India's own. */
@@ -546,34 +507,6 @@ function stateRegionOf(
         (name && state.name.toLowerCase() === name),
     ) ?? null
   )
-}
-
-async function loadIndia(req: PayloadRequest): Promise<{ id: number; name: string }> {
-  const [india] = await regionsWhere(req, {
-    and: [{ level: { equals: 'country' } }, { isoCode: { equals: 'IN' } }],
-  })
-  // An outage-grade failure: the tree every class is filed under is missing.
-  if (!india) throw new Error('No country region with ISO code IN, so no class can be filed')
-  return { id: india.id, name: india.name?.trim() || india.slug }
-}
-
-async function loadStates(req: PayloadRequest, indiaId: number): Promise<StateRegion[]> {
-  const { docs } = await req.payload.find({
-    collection: 'regions',
-    where: { and: [{ level: { equals: 'region' } }, { parent: { equals: indiaId } }] },
-    depth: 0,
-    pagination: false,
-    overrideAccess: true,
-    select: { name: true, slug: true, isoCode: true, mapboxId: true, managers: true },
-    req,
-  })
-  return (docs as Region[]).map((region) => ({
-    id: region.id,
-    name: region.name?.trim() || region.slug,
-    isoCode: region.isoCode ?? null,
-    mapboxId: region.mapboxId,
-    managed: (region.managers?.length ?? 0) > 0,
-  }))
 }
 
 /** A synced class as it stands now, trashed or not, for a write decided on an older read. */
