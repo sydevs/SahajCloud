@@ -130,6 +130,7 @@ export async function buildAtlasSidebarData(
       },
       depth: 0,
       pagination: false,
+      locale,
       select: { name: true, level: true, parent: true, breadcrumbs: true },
     })
     const regionInputs = subtree.docs.map(toRegionInput)
