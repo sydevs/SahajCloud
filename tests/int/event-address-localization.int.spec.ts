@@ -181,4 +181,84 @@ describe('event address localization', () => {
     await payload.update({ collection: 'events', id: event.id, data: { contactName: 'Someone' } })
     expect(await queuedFor(event.id)).toHaveLength(before)
   })
+
+  describe('a typed town is named where Mapbox knows it near the pin', () => {
+    const KARWAR = 'mbx-place-karwar'
+
+    /** Karwar, in Karnataka, for a lookup by name and for one by its own id. */
+    const karwar = {
+      features: [
+        {
+          properties: {
+            mapbox_id: KARWAR,
+            feature_type: 'place',
+            name: 'Karwar',
+            context: {
+              place: {
+                mapbox_id: KARWAR,
+                name: 'Karwar',
+                translations: { kn: { language: 'kn', name: 'ಕಾರವಾರ' } },
+              },
+              region: { name: 'Karnataka', region_code: 'KA' },
+              country: { name: 'India', country_code: 'IN' },
+            },
+          },
+          geometry: { coordinates: [74.12, 14.81] },
+        },
+      ],
+    }
+
+    const typedEvent = (latitude: number) =>
+      offlineEvent({
+        languages: ['kn', 'en'],
+        address: {
+          mapboxId: `manual-typed-${Date.now()}-${latitude}`,
+          street: 'M. G. Road, Karwar',
+          city: 'Karwar',
+          region: 'Karnataka',
+          country: 'IN',
+          latitude,
+          longitude: 74.12,
+        },
+      })
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({ ok: true, status: 200, json: async () => karwar })),
+      )
+    })
+
+    it('names the town in every locale, and keeps the typed street', async () => {
+      const event = await typedEvent(14.815)
+      const { outcome } = await runTaskHandler(LocalizeEventAddress, {
+        payload,
+        input: { eventId: event.id, sourceLocale: 'en', copySource: true },
+      })
+      expect(outcome).toBe('town')
+      const kn = (await payload.findByID({
+        collection: 'events',
+        id: event.id,
+        locale: 'kn',
+      })) as Event
+      expect(kn.address?.city).toBe('ಕಾರವಾರ')
+      expect(kn.address?.street).toBe('M. G. Road, Karwar')
+      expect((await readIn(event.id, 'en')).address?.city).toBe('Karwar')
+    })
+
+    it('copies a town Mapbox places too far from the pin to be the same one', async () => {
+      const event = await typedEvent(16.5)
+      const { outcome } = await runTaskHandler(LocalizeEventAddress, {
+        payload,
+        input: { eventId: event.id, sourceLocale: 'en', copySource: true },
+      })
+      expect(outcome).toBe('copied')
+      const kn = (await payload.findByID({
+        collection: 'events',
+        id: event.id,
+        locale: 'kn',
+      })) as Event
+      expect(kn.address?.city).toBe('Karwar')
+    })
+  })
 })

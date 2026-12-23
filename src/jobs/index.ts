@@ -6,6 +6,7 @@ import { DeliverSubmissions } from './DeliverSubmissions/DeliverSubmissions'
 import { SendDigests } from './Digests/SendDigests'
 import { ExpireEvents } from './ExpireEvents/ExpireEvents'
 import { LocalizeEventAddress } from './LocalizeEventAddress/LocalizeEventAddress'
+import { LocalizeRegionName } from './LocalizeRegionName/LocalizeRegionName'
 import { PruneTranslations } from './PruneTranslations/PruneTranslations'
 import { RecoverLostJobs } from './RecoverLostJobs/RecoverLostJobs'
 import { RefreshEventLabels } from './RefreshEventLabels/RefreshEventLabels'
@@ -25,6 +26,7 @@ export const tasks = [
   DeliverSubmissions,
   ExpireEvents,
   LocalizeEventAddress,
+  LocalizeRegionName,
   PruneTranslations,
   RecoverLostJobs,
   RefreshEventLabels,

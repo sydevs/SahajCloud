@@ -573,6 +573,40 @@ export async function lookupAddressNames(args: {
   return { status: 'found', names }
 }
 
+type ContextLayerName = keyof NonNullable<NonNullable<MapboxFeature['properties']>['context']>
+
+/** A place's own name in each language Mapbox has one for, keyed by ISO 639-1. */
+export type PlaceNamesOutcome = { status: 'found'; names: Record<string, string> } | LookupFailure
+
+/**
+ * The own name of the town, state or country a stored Geocoding v6 `mapbox_id` names, in every
+ * locale's language, from one request. v6 lists a feature in its own context, so its
+ * `translations` sit on the layer of its own `feature_type`.
+ *
+ * An answer counts only when its feature is the id asked for, as in `lookupMapboxPoint`. A
+ * refused language list is asked again in English alone, so the place is at least named.
+ */
+export async function lookupPlaceNames(mapboxId: string): Promise<PlaceNamesOutcome> {
+  const token = accessToken()
+  if (!token) return { status: 'unconfigured', httpStatus: null }
+  if (!mapboxId.trim()) return { status: 'missed' }
+
+  let answer = await fetchNamedFeature(mapboxId.trim(), TOWN_LANGUAGES.split(','), token)
+  if (answer.status === 'refused') answer = await fetchNamedFeature(mapboxId.trim(), ['en'], token)
+  if (answer.status !== 'found') return answer
+
+  const properties = answer.feature.properties
+  const type = properties?.feature_type as ContextLayerName | undefined
+  const own = type ? properties?.context?.[type] : undefined
+  const names: Record<string, string> = {}
+  for (const [language, translation] of Object.entries(own?.translations ?? {})) {
+    if (translation?.name?.trim()) names[language] = translation.name.trim()
+  }
+  const english = properties?.name?.trim()
+  if (english) names.en = english
+  return { status: 'found', names }
+}
+
 /** The street and town one answer names, read as the admin picker reads them. */
 function placeNamesOf(feature: MapboxFeature): PlaceNames {
   const properties = feature.properties

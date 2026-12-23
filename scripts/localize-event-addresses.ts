@@ -5,9 +5,10 @@
  *
  * Lists the classes it would touch and the Mapbox requests that costs. **A dry run unless
  * `--apply` is passed**, and the dry run asks Mapbox nothing. A class that fails is listed and
- * skipped; re-running is safe, and `--from` resumes at an id.
+ * skipped; re-running is safe, and `--from` resumes at an id. `--unnamed` takes only the classes
+ * whose town reads the same in every locale: hand-typed addresses, and ids Mapbox missed.
  *
- * Usage: `pnpm tsx scripts/localize-event-addresses.ts [--apply] [--from 1234]`.
+ * Usage: `pnpm tsx scripts/localize-event-addresses.ts [--apply] [--unnamed] [--from 1234]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
 import { parseArgs } from 'node:util'
@@ -18,6 +19,7 @@ import { localeLanguages } from '@/lib/locales'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { localizeEventAddress } from '../src/jobs/LocalizeEventAddress/LocalizeEventAddress'
+import { townNamesNear } from '../src/jobs/LocalizeEventAddress/townNames'
 import { lookupAddressNames } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
@@ -31,6 +33,7 @@ async function main(): Promise<void> {
       // that changes state.
       force: { type: 'boolean' },
       from: { type: 'string' },
+      unnamed: { type: 'boolean' },
     },
   }).values
   const apply = Boolean(flags.apply || flags.force)
@@ -42,7 +45,7 @@ async function main(): Promise<void> {
   }
 
   const payload = await loadPayloadWithoutSchemaChanges()
-  const { docs } = await payload.find({
+  const { docs: all } = await payload.find({
     collection: 'events',
     depth: 0,
     pagination: false,
@@ -56,8 +59,13 @@ async function main(): Promise<void> {
         { id: { greater_than_equal: from } },
       ],
     },
-    select: { languages: true, address: { mapboxId: true } },
+    locale: 'all',
+    select: {
+      languages: true,
+      address: { mapboxId: true, city: true, region: true, country: true },
+    },
   })
+  const docs = flags.unnamed ? all.filter((event) => !namedPerLocale(event.address?.city)) : all
 
   // The union of every class's street languages at one address, which is what `lookup` below
   // asks for once — so this count is what `--apply` spends: one request naming the town in every
@@ -74,9 +82,12 @@ async function main(): Promise<void> {
     }
     languagesByAddress.set(mapboxId, languages)
   }
+  // A typed town costs up to four lookups by name in its state and one for its names, once per
+  // town; a Mapbox address that misses costs the same on top of its own.
+  const towns = new Set(docs.map(townKey).filter((key) => key !== null))
   const requests = [...languagesByAddress.values()].reduce((sum, set) => sum + 1 + set.size, 0)
   console.log(
-    `${docs.length} published offline classes; ${languagesByAddress.size} distinct Mapbox addresses; about ${requests} Mapbox requests.`,
+    `${docs.length} published offline classes; ${languagesByAddress.size} distinct Mapbox addresses and ${towns.size} distinct towns; about ${requests} Mapbox requests, plus up to ${towns.size * 5} for towns.`,
   )
   if (!apply) {
     console.log('Dry run: nothing written. Pass --apply to write.')
@@ -101,6 +112,17 @@ async function main(): Promise<void> {
     return answer
   }
 
+  const townMemo = new Map<string, ReturnType<typeof townNamesNear>>()
+  const townLookup: typeof townNamesNear = (args) => {
+    const key = [args.city, args.state, args.countryCode].join('|')
+    let answer = townMemo.get(key)
+    if (!answer) {
+      answer = townNamesNear(args)
+      townMemo.set(key, answer)
+    }
+    return answer
+  }
+
   const req = await createLocalReq({}, payload)
   const failures: string[] = []
   const tally: Record<string, number> = {}
@@ -112,6 +134,7 @@ async function main(): Promise<void> {
         sourceLocale: 'en',
         copySource: isManualMapboxId(event.address?.mapboxId),
         lookup,
+        townLookup,
       })
       tally[outcome] = (tally[outcome] ?? 0) + 1
       console.log(`${event.id}: ${outcome}`)
@@ -124,6 +147,22 @@ async function main(): Promise<void> {
   console.log(JSON.stringify(tally))
   if (failures.length > 0) console.error(`Failed, re-run to retry:\n${failures.join('\n')}`)
   exitAfterFlush(failures.length > 0 ? 1 : 0)
+}
+
+/** Whether a locale-keyed town reads differently somewhere: a town the job has named. */
+function namedPerLocale(city: unknown): boolean {
+  if (!city || typeof city !== 'object') return false
+  return new Set(Object.values(city).filter(Boolean)).size > 1
+}
+
+/** One typed town, as the town lookup is memoized on it. */
+function townKey(event: {
+  address?: { city?: unknown; region?: unknown; country?: unknown } | null
+}) {
+  const city = event.address?.city as Record<string, string | null> | undefined
+  const english = city?.en
+  if (!english) return null
+  return [english, event.address?.region, event.address?.country].join('|')
 }
 
 main().catch((error) => {

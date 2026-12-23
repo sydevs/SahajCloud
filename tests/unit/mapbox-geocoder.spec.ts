@@ -4,6 +4,7 @@ import {
   geocodeLocation,
   lookupAddressNames,
   lookupMapboxPoint,
+  lookupPlaceNames,
   type GeocodeLocationArgs,
 } from '@/lib/mapbox/geocoder'
 
@@ -873,5 +874,62 @@ describe('lookupAddressNames', () => {
     expect(
       await settled(lookupAddressNames({ mapboxId: ID, cityLanguages: [], streetLanguages: [] })),
     ).toEqual({ status: 'unavailable' })
+  })
+})
+
+describe('lookupPlaceNames', () => {
+  const ID = 'mbx-karnataka'
+
+  /** A state answered for its own id: its name, and its translations on its own layer. */
+  const state = (translations: Record<string, string>) => ({
+    features: [
+      {
+        properties: {
+          mapbox_id: ID,
+          feature_type: 'region',
+          name: 'Karnataka',
+          context: {
+            country: { name: 'India', translations: { kn: { language: 'kn', name: 'ಭಾರತ' } } },
+            region: {
+              name: 'Karnataka',
+              translations: Object.fromEntries(
+                Object.entries(translations).map(([language, name]) => [
+                  language,
+                  { language, name },
+                ]),
+              ),
+            },
+          },
+        },
+        geometry: { coordinates: [75.7, 15.0] },
+      },
+    ],
+  })
+
+  it('names the place itself in every locale language from one request', async () => {
+    const fetchSpy = stubFetch(() => ({ body: state({ en: 'Karnataka', kn: 'ಕರ್ನಾಟಕ' }) }))
+    expect(await settled(lookupPlaceNames(ID))).toEqual({
+      status: 'found',
+      names: { en: 'Karnataka', kn: 'ಕರ್ನಾಟಕ' },
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const url = new URL(String(fetchSpy.mock.calls[0][0]))
+    expect(url.searchParams.get('language')?.split(',')).toContain('kn')
+    expect(url.searchParams.get('q')).toBe(ID)
+  })
+
+  it('names it in English alone when Mapbox refuses the list, and misses another feature', async () => {
+    stubFetch((url) =>
+      new URL(url).searchParams.get('language') === 'en'
+        ? { body: state({}) }
+        : { status: 422, body: { message: 'language not supported' } },
+    )
+    expect(await settled(lookupPlaceNames(ID))).toEqual({
+      status: 'found',
+      names: { en: 'Karnataka' },
+    })
+
+    stubFetch(() => ({ body: { features: [{ properties: { mapbox_id: 'other' } }] } }))
+    expect(await settled(lookupPlaceNames(ID))).toEqual({ status: 'missed' })
   })
 })

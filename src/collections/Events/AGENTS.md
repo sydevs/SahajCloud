@@ -104,5 +104,7 @@ empties it.
 `address.street` and `address.city` are localized (`localizedPlaceNames` in
 `addressFields`). `queueAddressLocalization` queues `localizeEventAddress`,
 which names every locale from Mapbox; both carry the rule and its ⚠ lines.
+A hand-typed address keeps its street, and its town is named from the Mapbox
+town it matches near the pin (`townNamesNear`).
 `scripts/localize-event-addresses.ts` runs the same work over the classes that
-predate the job.
+predate the job; `--unnamed` takes only those whose town no run has named.

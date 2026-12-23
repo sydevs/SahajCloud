@@ -1,5 +1,5 @@
 import type { EventTitleSlot } from './compose'
-import type { PayloadRequest } from 'payload'
+import type { PayloadRequest, TypedLocale } from 'payload'
 
 import { DEFAULT_LOCALE } from '@/lib/locales'
 import { readTranslations } from '@/lib/translations/read'
@@ -81,12 +81,14 @@ async function resolveTitlePlace(
   const id = relationId(region)
   if (id === null) return ''
 
-  return memoizeOnRequest(req, `${REGION_NAME_KEY}:${id}`, async () => {
+  return memoizeOnRequest(req, `${REGION_NAME_KEY}:${id}:${locale}`, async () => {
     try {
       const doc = await req.payload.findByID({
         collection: 'regions',
         id,
         depth: 0,
+        // A region's name is per locale, so the English `label` names it in English.
+        locale: locale as TypedLocale,
         select: { name: true },
         overrideAccess: true,
       })

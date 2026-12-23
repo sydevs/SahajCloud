@@ -26,6 +26,7 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
 import { queueEventLabelRefresh } from './hooks/queueEventLabelRefresh'
+import { queueRegionNameLocalization } from './hooks/queueRegionNameLocalization'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
@@ -119,7 +120,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh],
+    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh, queueRegionNameLocalization],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [
@@ -262,6 +263,9 @@ export const Regions: CollectionConfig = {
                   name: 'name',
                   type: 'text',
                   required: true,
+                  // Named in every locale by `queueRegionNameLocalization`, from Mapbox's names
+                  // for the place; a name typed in one locale stays that locale's own.
+                  localized: true,
                   // Only meaningful once a location is chosen: AddressSearchField populates
                   // it from the picked place. Hidden until `mapboxId` has any value, manual
                   // or a real Mapbox id, which keeps the column nullable too.

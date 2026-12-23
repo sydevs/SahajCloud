@@ -68,14 +68,18 @@ export interface RegionTree {
    *
    * Read from the same query as the chain, not from the nested-docs
    * `breadcrumbs[].label`, which only refreshes on re-save: a renamed ancestor would keep
-   * its old label in every descendant's trail until the cascade caught up.
+   * its old label in every descendant's trail until the cascade caught up. In the
+   * request's locale: names are localized, and the label is not.
    */
   nameById: Map<number, string>
   levelById: Map<number, Region['level']>
 }
 
-/** `req.context` key for the per-request tree memo. */
-const TREE_MEMO_KEY = 'atlas:regionTree'
+/**
+ * `req.context` key for the per-request tree memo. Per locale, because `context` travels
+ * with a `localeIsolatedReq` copy while the names it holds do not.
+ */
+const treeMemoKey = (req: PayloadRequest) => `atlas:regionTree:${req.locale ?? ''}`
 
 /**
  * Join an ordered chain of slugs into a canonical path, or `null` when any
@@ -185,7 +189,7 @@ export function getRegionManagers(req: PayloadRequest): Promise<Map<number, numb
  * in the same request can retry.
  */
 export function getRegionTree(req: PayloadRequest): Promise<RegionTree> {
-  return memoizeOnRequest(req, TREE_MEMO_KEY, () => loadRegionTree(req))
+  return memoizeOnRequest(req, treeMemoKey(req), () => loadRegionTree(req))
 }
 
 /**

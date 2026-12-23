@@ -2,20 +2,29 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 
 import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
-import { isValidLocale, localeLanguages, type LocaleCode, type LocalizedText } from '@/lib/locales'
+import {
+  baseLanguage,
+  isValidLocale,
+  localeLanguages,
+  type LocaleCode,
+  type LocalizedText,
+} from '@/lib/locales'
 import { lookupAddressNames, type PlaceNames } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import type { Event } from '@/payload-types'
 
 import { localizedNames } from './localizedNames'
+import { townNamesNear } from './townNames'
 
 /**
  * Name an offline class's street and town in every locale (`localizedNames`).
  *
  * Queued by `queueAddressLocalization` when a published class gets a new address or new
  * languages, or is first published, and by the backfill script. The stored `mapboxId` is what
- * is looked up; a hand-typed street is copied into every locale from `sourceLocale`.
+ * is looked up; a hand-typed street is copied into every locale from `sourceLocale`, and a
+ * hand-typed town is named from the Mapbox town it matches near the pin (`townNamesNear`) — as
+ * is an address whose id Mapbox no longer answers for, such as an interpolated one.
  *
  * ⚠ **A draft is left alone.** The write lands on the main row, so localizing a draft's
  * address would publish it; publishing queues this again.
@@ -53,8 +62,17 @@ export async function localizeEventAddress(args: {
   copySource?: boolean
   /** The backfill memoizes this, since classes share addresses. */
   lookup?: typeof lookupAddressNames
-}): Promise<'localized' | 'copied' | 'skipped' | 'moved'> {
-  const { req, eventId, sourceLocale, copySource = false, lookup = lookupAddressNames } = args
+  /** The backfill memoizes this too, since classes share towns. */
+  townLookup?: typeof townNamesNear
+}): Promise<'localized' | 'town' | 'copied' | 'skipped' | 'moved'> {
+  const {
+    req,
+    eventId,
+    sourceLocale,
+    copySource = false,
+    lookup = lookupAddressNames,
+    townLookup = townNamesNear,
+  } = args
   const payload = req.payload
 
   const event = (await payload.findByID({
@@ -100,6 +118,23 @@ export async function localizeEventAddress(args: {
     // A miss or a refusal is final: the typed address stands in every locale.
   }
 
+  // With no Mapbox address to name it, a typed town is still named in every locale where
+  // Mapbox knows it; the street stays as typed.
+  let townNamed = false
+  const { latitude, longitude } = address
+  if (!found && source.city && typeof latitude === 'number' && typeof longitude === 'number') {
+    const town = await townLookup({
+      city: source.city,
+      state: address.region,
+      countryCode: address.country,
+      point: { latitude, longitude },
+    })
+    if (town) {
+      townNamed = true
+      found = townAsNames(town, sourceLocale, source.city)
+    }
+  }
+
   const names = localizedNames({ offered, source, found })
   const landed = await updateEventBookkeeping({
     payload,
@@ -110,5 +145,21 @@ export async function localizeEventAddress(args: {
     expect: { 'address.mapboxId': { equals: mapboxId } },
   })
   if (!landed) return 'moved'
+  if (townNamed) return 'town'
   return found ? 'localized' : 'copied'
+}
+
+/**
+ * A town's names as `localizedNames` reads Mapbox's, with the typed town kept in the language
+ * it was typed in: a manager's spelling there is the one the class shows.
+ */
+function townAsNames(
+  town: Record<string, string>,
+  sourceLocale: LocaleCode,
+  typed: string,
+): Record<string, PlaceNames> {
+  const names: Record<string, PlaceNames> = {}
+  for (const [language, city] of Object.entries(town)) names[language] = { street: null, city }
+  names[baseLanguage(sourceLocale)] = { street: null, city: typed }
+  return names
 }
