@@ -58,8 +58,8 @@ export type SyncReport = {
   adopted: number
   /** Synced classes a person moved to the trash: kept in step, and left there. */
   deletedByHand: number
-  /** Centres not created because their state has a manager. */
-  managedState: number
+  /** Centres not created because their state has a manager, counted by state. */
+  managedState: Record<string, number>
   createdRegions: { name: string; level: 'city' | 'region'; parent: string }[]
 }
 
@@ -129,7 +129,7 @@ export async function syncSyCenters(args: {
       unchanged: 0,
       adopted: 0,
       deletedByHand: 0,
-      managedState: 0,
+      managedState: {},
       createdRegions: [],
     },
   }
@@ -155,7 +155,7 @@ export async function syncSyCenters(args: {
   return run.report
 }
 
-const GONE = 'no longer on SYCenters'
+const GONE = 'gone from SYCenters'
 
 /**
  * Why a synced class's centre no longer qualifies, or null. ⚠ Null too where
@@ -168,7 +168,7 @@ function staleReason(cached: CacheCentre | undefined, cutoff: Date): null | stri
   if (platform) return `mirrored from ${platform}`
   if (cached.country && cached.country !== 'India') return `moved to ${cached.country}`
   const updated = updatedAt(cached)
-  return updated && updated < cutoff ? 'not updated on SYCenters for a year' : null
+  return updated && updated < cutoff ? 'not updated for a year' : null
 }
 
 function updatedAt({ updated_at }: CacheCentre): Date | null {
@@ -232,6 +232,9 @@ async function syncCentre(
     report.failed.push({ ...entry, reason: reasons.join('; ') })
     return undefined
   }
+  const inManagedState = (name: string) => {
+    report.managedState[name] = (report.managedState[name] ?? 0) + 1
+  }
 
   if (existing?.manager) {
     report.adopted++
@@ -241,7 +244,7 @@ async function syncCentre(
   const state = cached.state ? INDIA_STATES[cached.state] : undefined
   if (!state) return fail(`unknown state "${cached.state ?? ''}"`)
   if (!existing && stateRegionOf(run, { name: state.name })?.managed) {
-    report.managedState++
+    inManagedState(state.name)
     return
   }
   if (!cached.lat || !cached.lng) {
@@ -265,7 +268,7 @@ async function syncCentre(
   const placed = await place(run, centre, state)
   if ('reasons' in placed) return fail(...placed.reasons)
   if (!existing && placed.state?.managed) {
-    report.managedState++
+    inManagedState(placed.state.name)
     return
   }
 

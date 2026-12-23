@@ -175,7 +175,7 @@ describe('SYCenters sync', () => {
     const report = await sync(stubApi([centre(1), KERALA, STALE, MIRRORED, UNPINNED, ABROAD]), true)
 
     expect(report.failed).toEqual([])
-    expect(report).toMatchObject({ india: 5, eligible: 3, managedState: 1 })
+    expect(report).toMatchObject({ india: 5, eligible: 3, managedState: { Kerala: 1 } })
     expect(report.created.map(({ id }) => id)).toEqual([1])
     expect(report.noLocation.map(({ id }) => id)).toEqual([5])
     expect(report.createdRegions).toEqual([
@@ -242,7 +242,7 @@ describe('SYCenters sync', () => {
 
   it('trashes an unadopted class whose centre left SYCenters, and restores it when it returns unchanged', async () => {
     const report = await sync(stubApi([SUNDAY]))
-    expect(report.trashed).toMatchObject([{ id: 7, reason: 'no longer on SYCenters' }])
+    expect(report.trashed).toMatchObject([{ id: 7, reason: 'gone from SYCenters' }])
     expect((await syncedById(7)).deletedAt).toBeTruthy()
 
     const back = await sync(stubApi([SUNDAY, centre(7, NASHIK)]))
@@ -344,7 +344,7 @@ describe('SYCenters sync', () => {
         centre(8),
       ]),
     )
-    expect(report).toMatchObject({ managedState: 1, created: [] })
+    expect(report).toMatchObject({ managedState: { Maharashtra: 1 }, created: [] })
     expect(report.updated.map(({ id }) => id)).toEqual([7])
     expect((await syncedById(7)).schedule?.weekdays).toEqual(['FR'])
   })

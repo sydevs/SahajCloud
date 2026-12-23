@@ -1,13 +1,19 @@
 import * as alarmClock from 'lucide-react/icons/alarm-clock'
+import * as ban from 'lucide-react/icons/ban'
 import * as circleCheck from 'lucide-react/icons/circle-check'
+import * as circlePlus from 'lucide-react/icons/circle-plus'
 import * as globe from 'lucide-react/icons/globe'
 import * as logIn from 'lucide-react/icons/log-in'
 import * as mail from 'lucide-react/icons/mail'
 import * as mapPin from 'lucide-react/icons/map-pin'
 import * as mapPinOff from 'lucide-react/icons/map-pin-off'
+import * as mapPlus from 'lucide-react/icons/map-plus'
+import * as refreshCw from 'lucide-react/icons/refresh-cw'
 import * as reply from 'lucide-react/icons/reply'
 import * as squarePen from 'lucide-react/icons/square-pen'
+import * as trash from 'lucide-react/icons/trash'
 import * as triangleExclamationPoint from 'lucide-react/icons/triangle-exclamation-point'
+import * as undo2 from 'lucide-react/icons/undo-2'
 import * as users from 'lucide-react/icons/users'
 import * as wrench from 'lucide-react/icons/wrench'
 import sharp from 'sharp'
@@ -41,15 +47,21 @@ function shapes(icon: object): IconNode {
 
 const SHAPES: Record<EmailIcon, IconNode> = {
   'alarm-clock': shapes(alarmClock),
+  ban: shapes(ban),
   'circle-check': shapes(circleCheck),
+  'circle-plus': shapes(circlePlus),
   globe: shapes(globe),
   'log-in': shapes(logIn),
   mail: shapes(mail),
   'map-pin': shapes(mapPin),
   'map-pin-off': shapes(mapPinOff),
+  'map-plus': shapes(mapPlus),
+  'refresh-cw': shapes(refreshCw),
   reply: shapes(reply),
   'square-pen': shapes(squarePen),
+  trash: shapes(trash),
   'triangle-exclamation-point': shapes(triangleExclamationPoint),
+  'undo-2': shapes(undo2),
   users: shapes(users),
   wrench: shapes(wrench),
 }

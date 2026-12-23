@@ -39,8 +39,9 @@ export const syncSyCentersTask: TaskConfig<'syncSyCenters'> = {
       // A missing key alerts in production, and is an answer where nothing sets one.
       throw isProductionDeployment() ? new Error(message) : new ExpectedJobFailure(message)
     }
+    const startedAt = new Date().toISOString()
     const report = await syncSyCenters({ req, api, dryRun: input?.dryRun === true })
-    await sendReport(req, report)
+    await sendReport(req, report, { startedAt, finishedAt: new Date().toISOString() })
     req.payload.logger.info(
       {
         dryRun: report.dryRun,
@@ -57,39 +58,94 @@ export const syncSyCentersTask: TaskConfig<'syncSyCenters'> = {
 }
 
 /** One email to the support inbox. A failure is logged, never thrown: the run's writes stand. */
-async function sendReport(req: PayloadRequest, report: SyncReport): Promise<void> {
+async function sendReport(req: PayloadRequest, report: SyncReport, ran: RunWindow): Promise<void> {
   try {
     const brand = getEmailBrand('sahaj-atlas')
-    const subject = report.dryRun
-      ? `SYCenters dry run: ${report.created.length} to add, ${report.updated.length} to update, ${report.trashed.length} to remove`
-      : `SYCenters sync: ${report.created.length} added, ${report.updated.length} updated, ${report.trashed.length} removed`
     await req.payload.sendEmail({
       to: CONTACT_EMAIL,
       from: `${headerDisplayName(brand.productName)} <${MANAGER_EMAIL_FROM}>`,
-      subject,
+      subject: reportSubject(report),
       ...(await renderEmail(
         createElement(SyCentersSyncEmail, {
           brand,
           dryRun: report.dryRun,
-          created: report.created.length,
+          added: report.created.length,
           updated: report.updated.length,
           restored: report.restored.length,
-          trashed: report.trashed.length,
-          unchanged: report.unchanged,
+          removed: countByReason(report.trashed),
+          upToDate: report.unchanged,
           adopted: report.adopted,
           deletedByHand: report.deletedByHand,
           managedState: report.managedState,
           newStates: report.createdRegions
             .filter(({ level }) => level === 'region')
             .map(({ name }) => name),
-          newCities: report.createdRegions.filter(({ level }) => level === 'city').length,
+          newCities: report.createdRegions
+            .filter(({ level }) => level === 'city')
+            .map(({ name }) => name),
           failed: report.failed,
           noLocation: report.noLocation,
-          classesUrl: adminUrl(`/collections/events?where[syncSource][equals]=${SYNC_SOURCE}`),
+          classesUrl: syncedClassesUrl({}),
+          listUrls: listUrls(report, ran),
         }),
       )),
     })
   } catch (error) {
     req.payload.logger.error({ err: error }, 'SYCenters sync report could not be sent')
   }
+}
+
+interface RunWindow {
+  startedAt: string
+  finishedAt: string
+}
+
+/** The admin's events list, narrowed to synced classes and then to `where`. */
+function syncedClassesUrl(where: Record<string, string>): string {
+  const query = new URLSearchParams({ 'where[syncSource][equals]': SYNC_SOURCE, ...where })
+  return adminUrl(`/collections/events?${query}`)
+}
+
+/**
+ * Added classes by when they were created, which nothing changes later. Updated and restored ones
+ * by id: `updatedAt` moves with every later edit, the address job's right after this run included.
+ */
+function listUrls(report: SyncReport, ran: RunWindow) {
+  const byId = (lines: SyncReport['updated']) => {
+    const ids = lines.flatMap(({ eventId }) => eventId ?? [])
+    return ids.length ? syncedClassesUrl({ 'where[id][in]': ids.join(',') }) : undefined
+  }
+  if (report.dryRun) return { updated: byId(report.updated) }
+  return {
+    added: report.created.length
+      ? syncedClassesUrl({
+          'where[createdAt][greater_than_equal]': ran.startedAt,
+          'where[createdAt][less_than_equal]': ran.finishedAt,
+        })
+      : undefined,
+    updated: byId(report.updated),
+    restored: byId(report.restored),
+  }
+}
+
+/** Each outcome that happened, so the inbox line alone says whether to open the email. */
+function reportSubject(report: SyncReport): string {
+  const outcomes: [count: number, done: string, todo: string][] = [
+    [report.created.length, 'added', 'to add'],
+    [report.updated.length, 'updated', 'to update'],
+    [report.restored.length, 'restored', 'to restore'],
+    [report.trashed.length, 'removed', 'to remove'],
+    [report.failed.length + report.noLocation.length, 'not synced', 'not synced'],
+  ]
+  const named = outcomes
+    .filter(([count]) => count > 0)
+    .map(([count, done, todo]) => `${count} ${report.dryRun ? todo : done}`)
+  return `SYCenters ${report.dryRun ? 'dry run' : 'sync'}: ${named.join(', ') || 'no changes'}`
+}
+
+/** Removed classes counted by why, in the order the run first met each reason. */
+function countByReason(removed: SyncReport['trashed']): { reason: string; count: number }[] {
+  const counts = new Map<string, number>()
+  for (const { reason = '' } of removed) counts.set(reason, (counts.get(reason) ?? 0) + 1)
+  return [...counts].map(([reason, count]) => ({ reason, count }))
 }
