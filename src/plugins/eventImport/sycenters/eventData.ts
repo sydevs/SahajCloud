@@ -7,7 +7,6 @@
  */
 
 import type { Centre } from './api'
-import type { IndiaState } from './india'
 import type { Temporal } from '@js-temporal/polyfill'
 
 import { toPlainText } from 'react-email'
@@ -21,7 +20,8 @@ import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { plainTextToLexical } from '@/lib/richEditor/plainTextToLexical'
 import { getLocalTimeHHMM } from '@/lib/schedule/scheduleHooks'
 import { isHHMM, localWallTimeToInstant } from '@/lib/schedule/time'
-import type { SupportedTimezones } from '@/payload-types'
+
+import { INDIA_TIMEZONE, type IndiaState } from './india'
 
 export const SYNC_SOURCE = 'sycenters'
 
@@ -51,8 +51,7 @@ interface CentreDataArgs {
   centre: Centre
   state: IndiaState
   location: GeocodedLocation
-  timezone: SupportedTimezones
-  /** Today in the class's own zone, which the first meeting is counted from. */
+  /** Today in India, which the first meeting is counted from. */
   today: Temporal.PlainDate
   /**
    * The schedule already stored, when it still meets on the same day at the
@@ -102,7 +101,7 @@ export function centreEventData(args: CentreDataArgs): CentreDataResult {
         ),
         street: firstLine(centre.address),
         country: 'IN',
-        region: location.state?.name ?? args.state.name,
+        region: args.state.name,
         city: location.placeName ?? centre.city ?? null,
         latitude: location.latitude,
         longitude: location.longitude,
@@ -118,7 +117,7 @@ export function centreEventData(args: CentreDataArgs): CentreDataResult {
 }
 
 /** The weekly meeting, first held on the next such day from today. */
-function weeklySchedule({ centre, timezone, today }: CentreDataArgs) {
+function weeklySchedule({ centre, today }: CentreDataArgs) {
   const weekday = WEEKDAYS[centre.time_day?.toUpperCase() ?? '']
   if (!weekday) return { ok: false as const, error: `no meeting day ("${centre.time_day ?? ''}")` }
   const time = wallTime(centre.time_hour)
@@ -128,8 +127,8 @@ function weeklySchedule({ centre, timezone, today }: CentreDataArgs) {
   return {
     ok: true as const,
     schedule: {
-      firstDate: localWallTimeToInstant(first.toString(), time, timezone, 'shift'),
-      firstDate_tz: timezone,
+      firstDate: localWallTimeToInstant(first.toString(), time, INDIA_TIMEZONE, 'shift'),
+      firstDate_tz: INDIA_TIMEZONE,
       recurrenceType: 'WEEKLY',
       interval: 1,
       weekdays: [weekday],

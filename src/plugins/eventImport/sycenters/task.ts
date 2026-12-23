@@ -80,7 +80,6 @@ async function sendReport(req: PayloadRequest, report: SyncReport, ran: RunWindo
           newStates: report.newStates,
           newCities: report.newCities,
           failed: report.failed,
-          noLocation: report.noLocation,
           classesUrl: syncedClassesUrl({}),
           listUrls: listUrls(report, ran),
         }),
@@ -131,7 +130,7 @@ function reportSubject(report: SyncReport): string {
     [report.updated.length, 'updated', 'to update'],
     [report.restored.length, 'restored', 'to restore'],
     [report.trashed.length, 'removed', 'to remove'],
-    [report.failed.length + report.noLocation.length, 'not synced', 'not synced'],
+    [report.failed.length, 'not synced', 'not synced'],
   ]
   const named = outcomes
     .filter(([count]) => count > 0)

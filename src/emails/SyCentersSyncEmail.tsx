@@ -11,7 +11,7 @@ import { BrandButtonRow, DetailRow, EmailLayout, styles } from './EmailLayout'
 interface CentreLine {
   id: number
   name: string
-  reason?: string
+  reason: string
 }
 
 interface SyCentersSyncEmailProps {
@@ -33,7 +33,6 @@ interface SyCentersSyncEmailProps {
   newStates: string[]
   newCities: string[]
   failed: CentreLine[]
-  noLocation: CentreLine[]
   classesUrl: string
   /** Each outcome's classes as a filtered admin list, where the run can name them. */
   listUrls?: { added?: string; updated?: string; restored?: string }
@@ -61,7 +60,7 @@ function named(names: string[], one: string, many: string): string[] {
  * look at.
  */
 export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
-  const { brand, dryRun, failed, noLocation } = props
+  const { brand, dryRun, failed } = props
   const label = (done: string, todo: string) => (dryRun ? todo : done)
   const removed = props.removed.reduce((sum, { count }) => sum + count, 0)
   const urls = props.listUrls ?? {}
@@ -124,14 +123,15 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
       },
     ] satisfies (false | Outcome)[]
   ).filter((row) => row !== false)
-  const stuck = failed.length + noLocation.length
-  const stuckTitle = `${centres(stuck)} ${label('could not be synced', 'would not be synced')}`
+  const stuckTitle = `${centres(failed.length)} ${label('could not be synced', 'would not be synced')}`
 
   return (
     <EmailLayout
       brand={brand}
       heading={dryRun ? 'SYCenters dry run' : 'SYCenters sync finished'}
-      previewText={stuck ? stuckTitle : label('Nothing needs a look', 'Nothing was written')}
+      previewText={
+        failed.length ? stuckTitle : label('Nothing needs a look', 'Nothing was written')
+      }
       footer={
         <>
           Synced classes stay unverified, with no manager, until someone adopts them, and a state
@@ -170,7 +170,7 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
         ))}
       </Section>
 
-      {stuck ? (
+      {failed.length ? (
         <Section style={callout}>
           <Row>
             <Column style={iconCell}>
@@ -185,8 +185,13 @@ export function SyCentersSyncEmail(props: SyCentersSyncEmailProps) {
             <Column style={{ verticalAlign: 'top' }}>
               <Text style={calloutTitle}>{stuckTitle}</Text>
               {dryRun ? null : <Text style={calloutNote}>The next run tries each again.</Text>}
-              <CentreGroup title="No pin on SYCenters" centres={noLocation} />
-              <CentreGroup title="Could not be read, placed or saved" centres={failed} />
+              {failed.map(({ id, name, reason }) => (
+                <Text key={id} style={centreLine}>
+                  <strong>#{id}</strong> {name}
+                  <br />
+                  <span style={centreReason}>{reason}</span>
+                </Text>
+              ))}
             </Column>
           </Row>
         </Section>
@@ -227,26 +232,6 @@ function OutcomeLines({ lines, linkColor }: { lines: OutcomeLine[]; linkColor: s
   ))
 }
 
-function CentreGroup({ centres: group, title }: { centres: CentreLine[]; title: string }) {
-  if (!group.length) return null
-  return (
-    <>
-      <Text style={groupTitle}>{title}</Text>
-      {group.map(({ id, name, reason }) => (
-        <Text key={id} style={centreLine}>
-          <strong>#{id}</strong> {name}
-          {reason ? (
-            <>
-              <br />
-              <span style={centreReason}>{reason}</span>
-            </>
-          ) : null}
-        </Text>
-      ))}
-    </>
-  )
-}
-
 const card: CSSProperties = {
   backgroundColor: '#ffffff',
   borderRadius: '6px',
@@ -270,12 +255,6 @@ const calloutTitle: CSSProperties = {
   margin: '0 0 6px',
 }
 const calloutNote: CSSProperties = { color: '#5f6673', fontSize: '14px', margin: '-4px 0 6px' }
-const groupTitle: CSSProperties = {
-  color: '#5f6673',
-  fontSize: '13px',
-  fontWeight: 700,
-  margin: '10px 0 2px',
-}
 const centreLine: CSSProperties = {
   color: '#1f2937',
   fontSize: '14px',

@@ -4,8 +4,8 @@
  * ⚠ **The live API is ahead of its published OpenAPI document.** `/cache` carries
  * `updated_at`, `name_regional`, `sync_platform` and `sync_id`, and a centre carries
  * `translation`, none of which the document names. The schemas below are what the
- * API answered on 2026-12-21, and every key beyond `id` is optional so a field
- * they drop skips a centre rather than failing the run.
+ * API answered on 2026-12-21. Every key beyond `id` is optional, so a field they
+ * drop skips a centre; a value of the wrong type fails the run.
  */
 
 import pRetry from 'p-retry'
@@ -62,17 +62,6 @@ export type CacheCentre = z.infer<typeof cacheCentre>
 /** One centre as `/centers/{id}` answers it. */
 export type Centre = z.infer<typeof centre>
 
-/**
- * One `/cache` entry. ⚠ One that fails to parse still lists its centre, so its id
- * stays: dropping it would read as the centre leaving SYCenters, and trash its class.
- */
-export function cacheEntry(entry: unknown): CacheCentre | null {
-  const parsed = cacheCentre.safeParse(entry)
-  if (parsed.success) return parsed.data
-  const listed = z.object({ id: z.number().int() }).safeParse(entry)
-  return listed.success ? { id: listed.data.id } : null
-}
-
 /** The fetches a sync makes, so a test can stand in for the network. */
 export interface SyCentersApi {
   cache(): Promise<CacheCentre[]>
@@ -120,9 +109,14 @@ export function syCentersApi(): SyCentersApi | null {
 
   return {
     async cache() {
-      const body = z.object({ centers: z.array(z.unknown()) }).safeParse(await get('/cache'))
-      if (!body.success) throw new Error('SYCenters /cache answered without a `centers` list')
-      return body.data.centers.flatMap((entry) => cacheEntry(entry) ?? [])
+      // ⚠ All or nothing: a centre dropped from the list would read as gone, and trash its class.
+      const body = z.object({ centers: z.array(cacheCentre) }).safeParse(await get('/cache'))
+      if (!body.success) {
+        throw new Error(
+          `SYCenters /cache answered an unknown shape: ${z.prettifyError(body.error)}`,
+        )
+      }
+      return body.data.centers
     },
     async centre(id) {
       const body = await get(`/centers/${id}`)

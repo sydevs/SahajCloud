@@ -44,7 +44,6 @@ const location: GeocodedLocation = {
   placeId: 'place.pune',
   postcode: null,
   stateId: 'region.mh',
-  state: { name: 'Maharashtra', isoCode: 'IN-MH' },
   countryId: 'country.in',
   matchCode: null,
   fullAddress: null,
@@ -58,7 +57,6 @@ function build(overrides: Partial<Centre> = {}, keepSchedule = false) {
     centre: centre(overrides),
     state: MAHARASHTRA,
     location,
-    timezone: 'Asia/Kolkata',
     today,
     keepSchedule,
   })
@@ -89,7 +87,6 @@ describe('centreEventData', () => {
         centre: centre(overrides),
         state: MAHARASHTRA,
         location,
-        timezone: 'Asia/Kolkata',
         today,
       })
       expect(result.ok).toBe(false)
@@ -118,9 +115,8 @@ describe('centreEventData', () => {
   it('lists English alone where neither names a language', () => {
     const result = centreEventData({
       centre: centre(),
-      state: { name: 'Nagaland', language: null },
+      state: { name: 'Nagaland', isoCode: 'IN-NL', language: null },
       location,
-      timezone: 'Asia/Kolkata',
       today,
     })
     expect(result.ok && result.data.languages).toEqual(['en'])

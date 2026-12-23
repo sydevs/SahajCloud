@@ -95,7 +95,6 @@ describe('geocodeLocation', () => {
       placeId: 'mbx-berlin',
       postcode: '10999',
       stateId: 'mbx-be',
-      state: { name: 'Berlin', isoCode: 'DE-BE' },
       countryId: 'mbx-de',
       matchCode: graded,
       fullAddress: null,

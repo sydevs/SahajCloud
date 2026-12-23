@@ -22,23 +22,10 @@ import { createTestEnvironment } from '../utils/testHelpers'
 const NOW = new Date('2026-12-21T00:00:00Z')
 
 /** Mapbox's towns: where each lies, its place id, and the state it is in. */
-const TOWNS: Record<
-  string,
-  { at: [number, number]; placeId: string; state: string; stateId: string; iso: string }
-> = {
-  Pune: { at: [18.5, 73.8], placeId: 'place.pune', ...inMaharashtra() },
-  Nashik: { at: [20.0, 73.78], placeId: 'place.nashik', ...inMaharashtra() },
-  Kochi: {
-    at: [9.93, 76.27],
-    placeId: 'place.kochi',
-    state: 'Kerala',
-    stateId: 'region.kl',
-    iso: 'IN-KL',
-  },
-}
-
-function inMaharashtra() {
-  return { state: 'Maharashtra', stateId: 'region.mh', iso: 'IN-MH' }
+const TOWNS: Record<string, { at: [number, number]; placeId: string; stateId: string }> = {
+  Pune: { at: [18.5, 73.8], placeId: 'place.pune', stateId: 'region.mh' },
+  Nashik: { at: [20.0, 73.78], placeId: 'place.nashik', stateId: 'region.mh' },
+  Kochi: { at: [9.93, 76.27], placeId: 'place.kochi', stateId: 'region.kl' },
 }
 
 /** A town by name, or the one within ~20 km of a point. */
@@ -63,7 +50,6 @@ const geocode: Geocode = async (args) => {
     placeId: town.placeId,
     postcode: null,
     stateId: town.stateId,
-    state: { name: town.state, isoCode: town.iso },
     countryId: 'country.in',
     matchCode: null,
     fullAddress: null,
@@ -179,10 +165,12 @@ describe('SYCenters sync', () => {
     )
 
     // A centre nothing dates is named, not folded into the gap between `india` and `eligible`.
-    expect(report.failed).toMatchObject([{ id: 12, reason: 'SYCenters gave no last-change date' }])
+    expect(report.failed).toMatchObject([
+      { id: 5, reason: 'no pin on SYCenters' },
+      { id: 12, reason: 'SYCenters gave no last-change date' },
+    ])
     expect(report).toMatchObject({ india: 6, eligible: 3, managedState: { Kerala: 1 } })
     expect(report.created.map(({ id }) => id)).toEqual([1])
-    expect(report.noLocation.map(({ id }) => id)).toEqual([5])
     expect(report).toMatchObject({ newStates: ['Maharashtra'], newCities: ['Pune'] })
     expect(await synced()).toEqual([])
     expect((await payload.count({ collection: 'regions' })).totalDocs).toBe(regionsBefore)
@@ -190,7 +178,7 @@ describe('SYCenters sync', () => {
 
   it('imports a centre as a published, unverified class with no manager, filed under a new state', async () => {
     const report = await sync(stubApi([centre(1), KERALA, STALE, MIRRORED, UNPINNED]))
-    expect(report.failed).toEqual([])
+    expect(report.failed.map(({ id }) => id)).toEqual([5])
     expect(report.created.map(({ id }) => id)).toEqual([1])
 
     const [event, ...others] = await synced()

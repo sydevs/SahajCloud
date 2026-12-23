@@ -212,8 +212,6 @@ export interface GeocodedLocation {
   postcode: string | null
   /** The `region` layer's id — the state or province, which a region's `mapboxId` holds. */
   stateId: string | null
-  /** The `region` layer's English name and ISO 3166-2 code, for filing a new state region. */
-  state?: { name: string | null; isoCode: string | null }
   /** The `country` layer's id, which a country region's `mapboxId` holds. */
   countryId: string | null
   /**
@@ -450,10 +448,6 @@ function locationOf(feature: MapboxFeature | null): GeocodeOutcome {
       placeId: contextLayerId(place),
       postcode: (featureType === 'postcode' ? properties?.name : context?.postcode?.name) ?? null,
       stateId: contextLayerId(context?.region),
-      state: {
-        name: context?.region?.name ?? null,
-        isoCode: context?.region?.region_code_full ?? null,
-      },
       countryId: contextLayerId(context?.country),
       matchCode: (featureType === 'address' && properties?.match_code) || null,
       fullAddress: properties?.full_address ?? null,

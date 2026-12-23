@@ -192,7 +192,6 @@ function emails(project: ProjectSlug): [string, ReactElement][] {
         newCities: ['Pune', 'Nashik'],
         listUrls: { added: URL, updated: URL },
         failed: [{ id: 10, name: 'Nowhere:Hall', reason: 'no town near its pin' }],
-        noLocation: [{ id: 11, name: 'Somewhere:School' }],
         classesUrl: URL,
       }),
     ],
