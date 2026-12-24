@@ -20,7 +20,6 @@ import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import { localizeEventAddress } from '../src/jobs/LocalizeEventAddress/LocalizeEventAddress'
 import { lookupAddressNames } from '../src/lib/mapbox/geocoder'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
-import { namedPerLocale } from './lib/namedPerLocale'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
@@ -60,7 +59,10 @@ async function main(): Promise<void> {
       address: { mapboxId: true, city: true, region: true, country: true },
     },
   })
-  const docs = all.filter((event) => !namedPerLocale(event.address?.city))
+  // A town already named per locale reads more than one way across them; a copy reads one.
+  const docs = all.filter(
+    ({ address }) => new Set(Object.values(address?.city ?? {}).filter(Boolean)).size < 2,
+  )
 
   // The union of every class's street languages at one address, which is what `lookup` below
   // asks for once — so this count is what `--apply` spends: one request naming the town in every

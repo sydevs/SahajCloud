@@ -51,20 +51,18 @@ async function main(): Promise<void> {
 
   const req = await createLocalReq({}, payload)
   const failures: string[] = []
-  const tally: Record<string, number> = {}
   for (const region of pending) {
     try {
-      const outcome = await nameRegion({ req, region })
-      tally[outcome] = (tally[outcome] ?? 0) + 1
-      console.log(`${region.id}: ${outcome}`)
-      if (outcome !== 'named') failures.push(`${region.id}: Mapbox gave no name (${outcome})`)
+      const named = await nameRegion({ req, region })
+      console.log(`${region.id}: ${named ? 'named' : 'not named'}`)
+      if (!named) failures.push(`${region.id}: Mapbox gave no name`)
     } catch (error) {
       failures.push(`${region.id}: ${error instanceof Error ? error.message : String(error)}`)
       console.error(`${region.id}: failed`)
     }
   }
 
-  console.log(JSON.stringify(tally))
+  console.log(`${pending.length - failures.length} of ${pending.length} named.`)
   if (failures.length > 0) console.error(`Not named, re-run to retry:\n${failures.join('\n')}`)
   exitAfterFlush(failures.length > 0 ? 1 : 0)
 }

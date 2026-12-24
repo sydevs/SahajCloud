@@ -29,8 +29,8 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
 /**
  * Write a region's `placeName` in every locale: Mapbox's name for its place in that locale's
  * language, else null, which a read falls back from to English and then to `name`. A venue, a
- * manual place and a place Mapbox does not answer for are nulled everywhere: `unanswered` where
- * Mapbox did not answer, so the backfill can retry it.
+ * manual place and a place Mapbox does not answer for are nulled everywhere. Answers whether
+ * Mapbox named it, so the backfill can retry one it did not.
  *
  * ⚠ **Written in SQL, beneath the collection's hooks and the adapter's own write.** A localized
  * field sends the adapter down its full write, which rewrites every array the data leaves out as
@@ -39,7 +39,7 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
 export async function nameRegion(args: {
   req: PayloadRequest
   region: Pick<Region, 'id' | 'level' | 'mapboxId'>
-}): Promise<'named' | 'unnamed' | 'unanswered'> {
+}): Promise<boolean> {
   const { req, region } = args
   const answer = namedFromMapbox(region) ? await lookupRegionPlace(req, region.mapboxId) : null
   const found = answer?.status === 'found' ? answer.names : {}
@@ -62,8 +62,5 @@ export async function nameRegion(args: {
     ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "place_name" = excluded."place_name"
   `)
 
-  if (Object.keys(found).length > 0) return 'named'
-  return answer?.status === 'unavailable' || answer?.status === 'unconfigured'
-    ? 'unanswered'
-    : 'unnamed'
+  return Object.keys(found).length > 0
 }
