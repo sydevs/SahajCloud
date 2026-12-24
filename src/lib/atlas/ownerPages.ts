@@ -189,9 +189,7 @@ function localesOf({ owner, pathById, webPath, locales, languages, homeView }: R
 
 /**
  * Every page `webPath` is listed at, one per language. `/api/atlas/sitemap` publishes these and
- * {@link localizedUrlsFor} answers them as `alternates`, so the two agree — bar the one language
- * a `/seo` read moves onto the asking page ({@link withRequestingPage}), which `/sitemap` sends
- * no `locale` to do.
+ * {@link localizedUrlsFor} answers them as `alternates`, so the two cannot disagree.
  */
 export function listedPagesFor(route: RoutePages): ListedPage[] {
   return localesOf(route).listed.flatMap((code) => pageIn(route, code) ?? [])

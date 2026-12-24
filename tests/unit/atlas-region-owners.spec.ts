@@ -18,7 +18,6 @@ import {
 import type { CanonicalOwner } from '@/lib/atlas/regionOwners'
 import { resolveOwnersByRegion } from '@/lib/atlas/regionOwners'
 import { buildRegionPath, descendantRegionIds } from '@/lib/atlas/regionTree'
-import { withRequestingPage } from '@/lib/atlas/requestingPage'
 import type { MapPage } from '@/lib/clients/mapPages'
 
 /**
@@ -320,58 +319,5 @@ describe('descendantRegionIds', () => {
 
   it('still names the region itself when the tree has no entry for it', () => {
     expect(descendantRegionIds(new Map(), 99)).toEqual([99])
-  })
-})
-
-describe('withRequestingPage', () => {
-  // An English page whose host now lists `fr,de`: the next check records it as French.
-  const english = page('sahajayogalondon.co.uk', '/classes', { locale: 'en', setup: true })
-  const owner = { ...LONDON, pages: new Map([['en', english]]) }
-  const asking = (locale: string, at: string | null = '/classes') => ({
-    clientId: LONDON.clientId,
-    page: at === null ? null : { host: 'sahajayogalondon.co.uk', mount: at },
-    home: undefined,
-    locale,
-  })
-  const canonical = (locale: string, at?: string | null) =>
-    localizedUrlsFor({
-      owner: withRequestingPage(owner, asking(locale, at)),
-      pathById: new Map(),
-      webPath: '/gb/london',
-      locale,
-      locales: ['en', 'fr', 'de'],
-    }).canonical
-
-  it('answers the language a page asks in on that page, where the owner has none in it', () => {
-    expect(canonical('fr')).toBe('https://sahajayogalondon.co.uk/classes/gb/london')
-  })
-
-  it("keeps the owner's own page in a language it has one in", () => {
-    const french = page('sahajayogalondon.co.uk', '/fr/cours')
-    const both = { ...owner, pages: new Map([...owner.pages, ['fr', french]]) }
-    expect(withRequestingPage(both, asking('fr')).pages.get('fr')).toBe(french)
-  })
-
-  it('moves the page off its stored language, so no two hreflangs name one URL', () => {
-    const { alternates } = localizedUrlsFor({
-      owner: withRequestingPage(owner, asking('fr')),
-      pathById: new Map(),
-      webPath: '/gb/london',
-      locale: 'fr',
-      locales: ['en', 'fr', 'de'],
-    })
-    // `x-default` repeats a listed row by design; two *languages* at one URL are a conflict.
-    const named = alternates.filter(({ hreflang }) => hreflang !== 'x-default')
-    expect(new Set(named.map(({ href }) => href)).size).toBe(named.length)
-    expect(named).toContainEqual({
-      hreflang: 'en',
-      href: `${weMeditateTarget('en').origin}${weMeditateTarget('en').mount}/gb/london`,
-    })
-  })
-
-  it('adopts nothing for a page it does not know, or a request naming no page', () => {
-    const we = `${weMeditateTarget('fr').origin}${weMeditateTarget('fr').mount}/gb/london`
-    expect(canonical('fr', '/elsewhere')).toBe(we)
-    expect(canonical('fr', null)).toBe(we)
   })
 })

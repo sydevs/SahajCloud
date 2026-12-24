@@ -24,8 +24,6 @@ export interface RequestingPage {
   page: { host: string; mount: string } | null
   /** The route the page shows bare: `null` when it names none, `undefined` when the host did not say. */
   home: string | null | undefined
-  /** The language the page asked in, when it named one. `/seo`'s own `locale`: `/sitemap` has none. */
-  locale?: string
 }
 
 /**
@@ -57,7 +55,7 @@ export const requestingPageQuery = {
 /** The requesting page, or `undefined` for a caller that is not a service (a manager, the local auto-login). */
 export function requestingPageFrom(
   req: PayloadRequest,
-  query: { page?: string; home?: string; locale?: string },
+  query: { page?: string; home?: string },
 ): RequestingPage | undefined {
   if (req.user?.collection !== 'clients' || typeof req.user.id !== 'number') return undefined
   return {
@@ -65,49 +63,25 @@ export function requestingPageFrom(
     page: query.page ? pageOf(query.page) : null,
     // A value that is not a route is read as unsaid, so the stored home view answers.
     home: query.home === '' ? null : isHomeRoute(query.home) ? query.home : undefined,
-    // The raw value, never the handler's `?? DEFAULT_LOCALE`: a host omits `locale` where it has
-    // no language to name, or where we refused the one it had (sydevs/SahajAtlasWordpress's
-    // `sahaj_atlas_seo_fetch` retries down to none), and neither says the page runs in English.
-    ...(query.locale && { locale: query.locale }),
   }
 }
 
-/**
- * `owner` as the page asking describes itself, when it is one of `owner`'s pages: with the home
- * view the host named, and counting for the language it asked in where `owner` has no page in it.
- *
- * ⚠ A page's language is the one a check last saw the map run in, so it lags a host that changed
- * its `locale` list (sydevs/SahajAtlasWeb#739) until the next check. Until then the page still
- * answers for the language it asks in, rather than handing those URLs to We Meditate — and for
- * that language alone, since a page speaks one at a time.
- */
+/** `owner` with the requesting page's home view, when the host named one for a page of `owner`'s. */
 export function withRequestingPage<T extends CanonicalOwner | undefined>(
   owner: T,
   requesting: RequestingPage | undefined,
 ): T {
-  if (!owner || requesting?.clientId !== owner.clientId) return owner
-  const { page, home, locale: asked } = requesting
-  // Only a page that names itself: with none, the setup page would answer every language asked.
-  const adopts = !!page && !!asked && asked !== owner.language && !owner.pages.has(asked)
-  if (home === undefined && !adopts) return owner
+  if (!owner || requesting?.clientId !== owner.clientId || requesting.home === undefined) {
+    return owner
+  }
+  const { page, home } = requesting
   // No `page` is the setup page, which the owner's own language is published on.
-  const found = [...owner.pages].find(([, address]) =>
+  const locale = [...owner.pages].find(([, address]) =>
     page
       ? isPrimaryPage({ domain: address.domain, page: address.mount }, page.host, page.mount)
       : address.setup,
-  )
-  if (!found) return owner
-  const [locale, address] = found
-  const own = home === undefined ? address : { ...address, home }
-  const pages = new Map(owner.pages)
-  // Moved, not added: one page under two languages gives `alternates` two hreflang rows at one
-  // URL, which a search engine reads as a conflict, and the stored language is the stale one.
-  if (adopts) pages.delete(locale)
-  pages.set(adopts ? asked : locale, own)
-  return {
-    ...owner,
-    pages,
-    // Else `ownerPageTarget`'s setup-page rung re-answers the language just moved away.
-    language: adopts && locale === owner.language ? asked : owner.language,
-  }
+  )?.[0]
+  const address = locale === undefined ? undefined : owner.pages.get(locale)
+  if (!address) return owner
+  return { ...owner, pages: new Map(owner.pages).set(locale!, { ...address, home }) }
 }

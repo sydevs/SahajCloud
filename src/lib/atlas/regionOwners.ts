@@ -99,7 +99,14 @@ export async function loadRegionClaims<Owner>(
     // stable across requests, instead of depending on row order.
     sort: 'id',
     where: { and: [...eligible, { region: { exists: true } }] },
-    select: { region: true, canonical: true, enabled: true, site: true, language: true },
+    select: {
+      region: true,
+      canonical: true,
+      embedMetadata: true,
+      enabled: true,
+      site: true,
+      language: true,
+    },
   })
 
   const owners = new Map<number, Owner>()
@@ -210,7 +217,7 @@ export async function canonicalOwnerForClient(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { canonical: true, site: true, region: true, language: true },
+    select: { canonical: true, embedMetadata: true, site: true, region: true, language: true },
     req,
   })
 

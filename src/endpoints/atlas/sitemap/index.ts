@@ -30,9 +30,7 @@ const openapi = {
   description:
     "Use this to add the atlas to a host site's sitemap. Returns every atlas page whose " +
     'canonical is on your site, one row per language, the same as `canonical` from `GET ' +
-    '/api/atlas/seo` read in that language. This takes no `locale`, so a `/seo` read asking in ' +
-    'a language we have not yet recorded your page in answers on that page where this still ' +
-    'names ours. Not paginated. Finished events, and places with no current event, ' +
+    '/api/atlas/seo`. Not paginated. Finished events, and places with no current event, ' +
     'are excluded. Send the same `page` and `home` you send there, so your home view is ' +
     'listed as your page.',
   operationId: 'atlasSitemap',
@@ -52,9 +50,7 @@ const openapi = {
  * `/seo` answers one route at a time and nothing else enumerates them. A consumer must
  * not compose the routes itself — a second implementation of the URL rule, free to
  * disagree with `canonicalUrl.ts`, publishes 404s to a crawler on purpose. Both read
- * `listedPagesFor`, and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree. ⚠ **Only
- * `/seo` takes a `locale`**, so the one language it can move onto the asking page
- * (`withRequestingPage`) is the one row the two differ on, until a check records that page.
+ * `listedPagesFor`, and `tests/int/atlas-sitemap.int.spec.ts` asserts the two agree.
  *
  * Returns `AtlasSitemapResponse` (see ./responseTypes), per-client unlike `/seo`, so
  * `Vary: Authorization` keys a separate cached variant per API key.
