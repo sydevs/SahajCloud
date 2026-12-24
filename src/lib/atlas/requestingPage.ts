@@ -87,14 +87,14 @@ export function withRequestingPage<T extends CanonicalOwner | undefined>(
   const adopts = !!page && !!asked && asked !== owner.language && !owner.pages.has(asked)
   if (home === undefined && !adopts) return owner
   // No `page` is the setup page, which the owner's own language is published on.
-  const locale = [...owner.pages].find(([, address]) =>
+  const found = [...owner.pages].find(([, address]) =>
     page
       ? isPrimaryPage({ domain: address.domain, page: address.mount }, page.host, page.mount)
       : address.setup,
-  )?.[0]
-  const address = locale === undefined ? undefined : owner.pages.get(locale)
-  if (!address) return owner
+  )
+  if (!found) return owner
+  const [locale, address] = found
   const own = home === undefined ? address : { ...address, home }
-  const pages = new Map(owner.pages).set(locale!, own)
+  const pages = new Map(owner.pages).set(locale, own)
   return { ...owner, pages: adopts ? pages.set(asked, own) : pages }
 }
