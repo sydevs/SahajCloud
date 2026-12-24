@@ -24,6 +24,8 @@ export interface RequestingPage {
   page: { host: string; mount: string } | null
   /** The route the page shows bare: `null` when it names none, `undefined` when the host did not say. */
   home: string | null | undefined
+  /** The language the page asked in, when it named one. */
+  locale?: string
 }
 
 /**
@@ -55,7 +57,7 @@ export const requestingPageQuery = {
 /** The requesting page, or `undefined` for a caller that is not a service (a manager, the local auto-login). */
 export function requestingPageFrom(
   req: PayloadRequest,
-  query: { page?: string; home?: string },
+  query: { page?: string; home?: string; locale?: string },
 ): RequestingPage | undefined {
   if (req.user?.collection !== 'clients' || typeof req.user.id !== 'number') return undefined
   return {
@@ -63,18 +65,27 @@ export function requestingPageFrom(
     page: query.page ? pageOf(query.page) : null,
     // A value that is not a route is read as unsaid, so the stored home view answers.
     home: query.home === '' ? null : isHomeRoute(query.home) ? query.home : undefined,
+    ...(query.locale && { locale: query.locale }),
   }
 }
 
-/** `owner` with the requesting page's home view, when the host named one for a page of `owner`'s. */
+/**
+ * `owner` as the page asking describes itself, when it is one of `owner`'s pages: with the home
+ * view the host named, and counting for the language it asked in where `owner` has no page in it.
+ *
+ * ⚠ A page's language is the one a check last saw the map run in, so it lags a host that changed
+ * its `locale` list (sydevs/SahajAtlasWeb#739) until the next check. Until then the page still
+ * answers for the language it asks in, rather than handing those URLs to We Meditate.
+ */
 export function withRequestingPage<T extends CanonicalOwner | undefined>(
   owner: T,
   requesting: RequestingPage | undefined,
 ): T {
-  if (!owner || requesting?.clientId !== owner.clientId || requesting.home === undefined) {
-    return owner
-  }
-  const { page, home } = requesting
+  if (!owner || requesting?.clientId !== owner.clientId) return owner
+  const { page, home, locale: asked } = requesting
+  // Only a page that names itself: with none, the setup page would answer every language asked.
+  const adopts = !!page && !!asked && asked !== owner.language && !owner.pages.has(asked)
+  if (home === undefined && !adopts) return owner
   // No `page` is the setup page, which the owner's own language is published on.
   const locale = [...owner.pages].find(([, address]) =>
     page
@@ -83,5 +94,7 @@ export function withRequestingPage<T extends CanonicalOwner | undefined>(
   )?.[0]
   const address = locale === undefined ? undefined : owner.pages.get(locale)
   if (!address) return owner
-  return { ...owner, pages: new Map(owner.pages).set(locale!, { ...address, home }) }
+  const own = home === undefined ? address : { ...address, home }
+  const pages = new Map(owner.pages).set(locale!, own)
+  return { ...owner, pages: adopts ? pages.set(asked, own) : pages }
 }
