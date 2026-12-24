@@ -11708,6 +11708,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "name": {
+          "name": "name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "subtitle": {
           "name": "subtitle",
           "type": "varchar",
@@ -11916,8 +11922,8 @@
       "name": "regions_locales",
       "schema": "",
       "columns": {
-        "name": {
-          "name": "name",
+        "place_name": {
+          "name": "place_name",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -31418,6 +31424,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "9326556c-9cf0-446c-85f2-3113d6aca538",
+  "id": "61e9374a-3a71-4cc4-80fe-7c478f3117e4",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

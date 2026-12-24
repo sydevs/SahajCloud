@@ -26,10 +26,10 @@ import { getAtlasLocales } from '../seo/atlasLocales'
 
 /**
  * The fields one sitemap row is built from — no URL field, since every `loc` is composed below.
- * `webPath` carries the publish gate, so a draft class still drops out. `name` and `title` are
+ * `webPath` carries the publish gate, so a draft class still drops out. `name`, `placeName` and `title` are
  * Wix's (#1055): one more column, never a second query.
  */
-const REGION_SELECT: SelectType = { webPath: true, updatedAt: true, name: true }
+const REGION_SELECT: SelectType = { webPath: true, updatedAt: true, name: true, placeName: true }
 const EVENT_SELECT: SelectType = {
   webPath: true,
   updatedAt: true,
@@ -132,7 +132,8 @@ export async function resolveAtlasSitemap(args: {
   for (const doc of regions.docs as Region[]) {
     const held = beneathRegion.get(doc.id)
     if (!held || !doc.webPath) continue
-    if (doc.name) titleByRoute.set(doc.webPath, doc.name)
+    const name = doc.placeName || doc.name
+    if (name) titleByRoute.set(doc.webPath, name)
     list({
       webPath: doc.webPath,
       lastmod: doc.updatedAt,

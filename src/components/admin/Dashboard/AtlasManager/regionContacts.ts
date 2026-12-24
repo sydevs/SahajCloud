@@ -1,6 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
-import { getNamedRegionTree } from '@/lib/atlas/regionTree'
+import { getRegionTree } from '@/lib/atlas/regionTree'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 
@@ -45,7 +45,7 @@ export async function loadRegionContacts(
   // `chainById` runs root → self, so reversed it is a region and then every
   // region above it. The tree is this app's one derivation of that hierarchy,
   // and the page has already paid for it (`loadOpenItems`).
-  const tree = await getNamedRegionTree(req)
+  const tree = await getRegionTree(req)
   const distance = new Map<number, number>()
   for (const id of regionIds) {
     const above = [...(tree.chainById.get(id) ?? [id])].reverse()

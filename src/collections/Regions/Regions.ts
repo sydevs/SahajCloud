@@ -25,7 +25,7 @@ import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/a
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
-import { nameRegionInEveryLocale } from './hooks/nameRegionInEveryLocale'
+import { namePlace } from './hooks/namePlace'
 import { queueEventLabelRefresh } from './hooks/queueEventLabelRefresh'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
@@ -120,7 +120,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh, nameRegionInEveryLocale],
+    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh, namePlace],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [
@@ -263,13 +263,30 @@ export const Regions: CollectionConfig = {
                   name: 'name',
                   type: 'text',
                   required: true,
-                  // Named in every locale from Mapbox's names whenever the region gets a place
-                  // (`nameRegionInEveryLocale`); a name typed in one locale is its own till then.
-                  localized: true,
                   // Only meaningful once a location is chosen: AddressSearchField populates
                   // it from the picked place. Hidden until `mapboxId` has any value, manual
                   // or a real Mapbox id, which keeps the column nullable too.
-                  admin: { condition: (data) => !!data?.mapboxId },
+                  admin: {
+                    condition: (data) => !!data?.mapboxId,
+                    description:
+                      'What editors call this place. The atlas shows the name on the atlas instead, where Mapbox has one.',
+                  },
+                },
+                {
+                  name: 'placeName',
+                  type: 'text',
+                  label: 'Name on the atlas',
+                  // Mapbox's name for the place, in each language it has one, written by the save
+                  // that gives the region its place (`nameRegion`). A reader takes it before
+                  // `name`, which stands in for a venue and a manual place.
+                  localized: true,
+                  access: { create: () => false, update: () => false },
+                  admin: {
+                    readOnly: true,
+                    condition: (data) => !!data?.placeName,
+                    description:
+                      'Mapbox’s name for this place in this language. Choose another place to change it.',
+                  },
                 },
                 {
                   name: 'subtitle',

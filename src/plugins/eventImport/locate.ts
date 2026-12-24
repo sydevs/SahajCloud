@@ -15,7 +15,6 @@ import type { PayloadRequest } from 'payload'
 
 import { APIError } from 'payload'
 
-import { distanceKm } from '@/lib/geography/distance'
 import type { GeocodedLocation, GeocodeLocationArgs, GeocodeOutcome } from '@/lib/mapbox/geocoder'
 import { geocodeLocation, isDoubtfulAddress } from '@/lib/mapbox/geocoder'
 import { makeManualMapboxId } from '@/lib/mapbox/manualLocation'
@@ -120,6 +119,22 @@ export async function locateRow(
     ok: false,
     error: `postcode ${postcode} is in ${fallback.location.placeName ?? 'another town'}, not ${city} (${supplied(['address', answer], ['postcode', fallback.location])}) — check the city and postcode`,
   }
+}
+
+type Point = { latitude: number; longitude: number }
+
+/**
+ * Great-circle distance by the haversine formula. shortcut: hand-rolled for this
+ * plugin's two town checks; reach for `@turf/distance` if a need outside it appears.
+ */
+export function distanceKm(a: Point, b: Point): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180
+  const h =
+    Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) *
+      Math.cos(rad(b.latitude)) *
+      Math.sin(rad(b.longitude - a.longitude) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h))
 }
 
 /**

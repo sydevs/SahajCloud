@@ -3,14 +3,12 @@ import type { PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres/drizzle'
 
 import { session } from '@/lib/atomicWrites/session'
-import type { LocaleCode } from '@/lib/locales'
+import { baseLanguage, LOCALES } from '@/lib/locales'
 import { lookupMapboxPlace, type PlaceOutcome } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 import type { Region } from '@/payload-types'
 import { quotedDbSchema } from '@/plugins/usage'
-
-import { regionNames } from './regionNames'
 
 /**
  * The one Mapbox lookup a save makes for a region's place: `fillRegionPoint` reads its point,
@@ -29,26 +27,22 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
 }
 
 /**
- * Name a region in every locale (`regionNames`), from Mapbox's names for its place, or copy
- * its name into every locale where Mapbox has none to give: `unanswered` where it did not answer.
+ * Write a region's `placeName` in every locale: Mapbox's name for its place in that locale's
+ * language, else null, which a read falls back from to English and then to `name`. A venue, a
+ * manual place and a place Mapbox does not answer for are nulled everywhere: `unanswered` where
+ * Mapbox did not answer, so the backfill can retry it.
  *
  * ⚠ **Written in SQL, beneath the collection's hooks and the adapter's own write.** A localized
  * field sends the adapter down its full write, which rewrites every array the data leaves out as
- * empty — the region's breadcrumbs, and with them its path and every descendant list. And not
- * `payload.update`: a `locale: 'all'` write hands nested-docs a locale-keyed name as a breadcrumb
- * label, and re-saves the whole subtree.
+ * empty — the region's breadcrumbs, and with them its path and every descendant list.
  */
 export async function nameRegion(args: {
   req: PayloadRequest
   region: Pick<Region, 'id' | 'level' | 'mapboxId'>
-  /** The locale `source` was written in. */
-  sourceLocale: LocaleCode
-  source: string
-}): Promise<'localized' | 'copied' | 'unanswered'> {
-  const { req, region, sourceLocale, source } = args
+}): Promise<'named' | 'unnamed' | 'unanswered'> {
+  const { req, region } = args
   const answer = namedFromMapbox(region) ? await lookupRegionPlace(req, region.mapboxId) : null
-  const found = answer?.status === 'found' ? answer.names : undefined
-  const names = regionNames({ sourceLocale, source, found })
+  const found = answer?.status === 'found' ? answer.names : {}
 
   const schema = quotedDbSchema(req.payload)
   const executor = await session(req.payload, req)
@@ -59,35 +53,17 @@ export async function nameRegion(args: {
       WHERE "id" = ${region.id}
       RETURNING "id"
     )
-    INSERT INTO ${sql.raw(`${schema}."regions_locales"`)} ("name", "_locale", "_parent_id")
+    INSERT INTO ${sql.raw(`${schema}."regions_locales"`)} ("place_name", "_locale", "_parent_id")
     SELECT v."name", v."locale"::${sql.raw(`${schema}."_locales"`)}, region."id"
     FROM region, (VALUES ${sql.join(
-      Object.entries(names).map(([locale, name]) => sql`(${locale}, ${name})`),
+      LOCALES.map(({ code }) => sql`(${code}, ${found[baseLanguage(code)] ?? null}::varchar)`),
       sql`, `,
     )}) AS v("locale", "name")
-    ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "name" = excluded."name"
+    ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "place_name" = excluded."place_name"
   `)
 
-  if (found) return 'localized'
+  if (Object.keys(found).length > 0) return 'named'
   return answer?.status === 'unavailable' || answer?.status === 'unconfigured'
     ? 'unanswered'
-    : 'copied'
-}
-
-/**
- * Carry an English rename to every locale still holding the old name: a copy, or a name that
- * read the same. A locale with a name of its own keeps it.
- */
-export async function renameRegion(args: {
-  req: PayloadRequest
-  id: number
-  from: string
-  to: string
-}): Promise<void> {
-  const { req, id, from, to } = args
-  const executor = await session(req.payload, req)
-  await executor.execute(sql`
-    UPDATE ${sql.raw(`${quotedDbSchema(req.payload)}."regions_locales"`)} SET "name" = ${to}
-    WHERE "_parent_id" = ${id} AND "name" = ${from}
-  `)
+    : 'unnamed'
 }

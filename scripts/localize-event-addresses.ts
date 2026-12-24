@@ -4,11 +4,10 @@
  * `localizeEventAddress` does after a save, run once over the classes that predate it.
  *
  * Lists the classes it would touch and the Mapbox requests that costs. **A dry run unless
- * `--apply` is passed**, and the dry run asks Mapbox nothing. A class that fails is listed and
- * skipped; re-running is safe, and `--from` resumes at an id. `--unnamed` takes only the classes
- * whose town reads the same in every locale: hand-typed addresses, and ids Mapbox missed.
+ * `--apply` is passed**, and the dry run asks Mapbox nothing. A class whose town is already named
+ * per locale is left alone, so a re-run retries only the classes that failed or found no names.
  *
- * Usage: `pnpm tsx scripts/localize-event-addresses.ts [--apply] [--unnamed] [--from 1234]`.
+ * Usage: `pnpm tsx scripts/localize-event-addresses.ts [--apply]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
 import { parseArgs } from 'node:util'
@@ -32,12 +31,9 @@ async function main(): Promise<void> {
       // `--force` beside `--apply`, as `scripts/AGENTS.md` asks of any script
       // that changes state.
       force: { type: 'boolean' },
-      from: { type: 'string' },
-      unnamed: { type: 'boolean' },
     },
   }).values
   const apply = Boolean(flags.apply || flags.force)
-  const from = Number(flags.from ?? 0)
   if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
     console.error('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN is not set; nothing can be looked up.')
     exitAfterFlush(1)
@@ -56,7 +52,6 @@ async function main(): Promise<void> {
         { _status: { equals: 'published' } },
         { eventType: { equals: 'offline' } },
         { 'address.mapboxId': { exists: true } },
-        { id: { greater_than_equal: from } },
       ],
     },
     locale: 'all',
@@ -65,7 +60,7 @@ async function main(): Promise<void> {
       address: { mapboxId: true, city: true, region: true, country: true },
     },
   })
-  const docs = flags.unnamed ? all.filter((event) => !namedPerLocale(event.address?.city)) : all
+  const docs = all.filter((event) => !namedPerLocale(event.address?.city))
 
   // The union of every class's street languages at one address, which is what `lookup` below
   // asks for once — so this count is what `--apply` spends: one request naming the town in every
@@ -83,7 +78,7 @@ async function main(): Promise<void> {
     languagesByAddress.set(mapboxId, languages)
   }
   // A typed town costs up to five lookups, four by name and one for its state's extent, once per
-  // town (`townNamesNear` memoizes them on the run's request); a Mapbox address that misses costs
+  // town (`townNames` memoizes them on the run's request); a Mapbox address that misses costs
   // the same on top of its own.
   const towns = new Set(
     docs.flatMap(({ address }) => {

@@ -53,6 +53,7 @@ const REGION_EVENT_LIMIT = 50
  */
 const REGION_SELECT: SelectType = {
   name: true,
+  placeName: true,
   slug: true,
   subtitle: true,
   level: true,
@@ -98,7 +99,7 @@ async function regionBreadcrumbs(
 ): Promise<AtlasSeoBreadcrumb[]> {
   const { chainById, pathById } = await getRegionTree(req)
   const chain = chainById.get(regionId) ?? [regionId]
-  // The trail's own names, not every region's: `name` is localized, so its read joins each
+  // The trail's own names, not every region's: `placeName` is localized, so its read joins each
   // region's row in every locale.
   const { docs } = await req.payload.find({
     collection: 'regions',
@@ -106,10 +107,11 @@ async function regionBreadcrumbs(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { name: true },
+    locale,
+    select: { name: true, placeName: true },
     req: asTrustedReq(req),
   })
-  const nameById = new Map(docs.map(({ id, name }) => [id, name]))
+  const nameById = new Map(docs.map(({ id, name, placeName }) => [id, placeName || name]))
   return Promise.all(
     chain.map(async (ancestorId) => {
       // `null`, not `''`, when the chain has a blank slug and no path can be
@@ -237,7 +239,7 @@ async function regionSeo(
   return buildRegionSeo({
     alternates: urls.alternates,
     id: region.id,
-    name: region.name ?? '',
+    name: region.placeName || region.name || '',
     subtitle: region.subtitle ?? null,
     level: region.level,
     route,

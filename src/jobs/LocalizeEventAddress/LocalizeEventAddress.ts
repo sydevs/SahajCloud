@@ -15,14 +15,14 @@ import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import type { Event } from '@/payload-types'
 
 import { localizedNames } from './localizedNames'
-import { townNamesNear } from './townNames'
+import { townNames } from './townNames'
 
 /**
  * Name an offline class's street and town in every locale (`localizedNames`).
  *
  * Queued by `queueAddressLocalization` and run by the backfill script. The stored `mapboxId` is
- * looked up; a hand-typed street is copied from `sourceLocale`, and its town named from the
- * Mapbox town near the pin (`townNamesNear`), as is an address Mapbox no longer answers for.
+ * looked up; a hand-typed street is copied from `sourceLocale`, and its town named from Mapbox's
+ * town of that name (`townNames`), as is an address Mapbox no longer answers for.
  *
  * ⚠ **A draft is left alone.** The write lands on the main row, so localizing a draft's
  * address would publish it; publishing queues this again.
@@ -112,13 +112,11 @@ export async function localizeEventAddress(args: {
   // With no Mapbox address to name it, a typed town is still named in every locale where
   // Mapbox knows it; the street stays as typed.
   let townNamed = false
-  const { latitude, longitude } = address
-  if (!found && source.city && typeof latitude === 'number' && typeof longitude === 'number') {
-    const town = await townNamesNear(req, {
+  if (!found && source.city) {
+    const town = await townNames(req, {
       city: source.city,
       state: address.region,
       countryCode: address.country,
-      point: { latitude, longitude },
     })
     if (town) {
       townNamed = true

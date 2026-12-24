@@ -182,7 +182,7 @@ describe('event address localization', () => {
     expect(await queuedFor(event.id)).toHaveLength(before)
   })
 
-  describe('a typed town is named where Mapbox knows it near the pin', () => {
+  describe('a typed town is named where Mapbox knows it', () => {
     const KARWAR = 'mbx-place-karwar'
 
     /** Karwar, in Karnataka, as a lookup by name answers it. */
@@ -208,16 +208,16 @@ describe('event address localization', () => {
       ],
     }
 
-    const typedEvent = (latitude: number) =>
+    const typedEvent = () =>
       offlineEvent({
         languages: ['kn', 'en'],
         address: {
-          mapboxId: `manual-typed-${Date.now()}-${latitude}`,
+          mapboxId: `manual-typed-${Date.now()}`,
           street: 'M. G. Road, Karwar',
           city: 'Karwar',
           region: 'Karnataka',
           country: 'IN',
-          latitude,
+          latitude: 14.815,
           longitude: 74.12,
         },
       })
@@ -230,7 +230,7 @@ describe('event address localization', () => {
     })
 
     it('names the town in every locale, dropping it from the end of the typed street there', async () => {
-      const event = await typedEvent(14.815)
+      const event = await typedEvent()
       const { outcome } = await runTaskHandler(LocalizeEventAddress, {
         payload,
         input: { eventId: event.id, sourceLocale: 'en', copySource: true },
@@ -245,21 +245,6 @@ describe('event address localization', () => {
       expect(kn.address?.street).toBe('M. G. Road')
       const en = await readIn(event.id, 'en')
       expect(en.address).toMatchObject({ street: 'M. G. Road, Karwar', city: 'Karwar' })
-    })
-
-    it('copies a town Mapbox places too far from the pin to be the same one', async () => {
-      const event = await typedEvent(16.5)
-      const { outcome } = await runTaskHandler(LocalizeEventAddress, {
-        payload,
-        input: { eventId: event.id, sourceLocale: 'en', copySource: true },
-      })
-      expect(outcome).toBe('copied')
-      const kn = (await payload.findByID({
-        collection: 'events',
-        id: event.id,
-        locale: 'kn',
-      })) as Event
-      expect(kn.address?.city).toBe('Karwar')
     })
   })
 })

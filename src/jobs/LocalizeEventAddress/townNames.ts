@@ -1,27 +1,19 @@
 import type { PayloadRequest } from 'payload'
 
-import { distanceKm, type Point } from '@/lib/geography/distance'
 import { geocodeLocation } from '@/lib/mapbox/geocoder'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
 /**
- * How far a town's own point may lie from the class it names. A namesake in the same state is
- * further off than this; the edge of the largest town a class names is not.
- */
-const MAX_TOWN_KM = 50
-
-/**
  * A hand-typed town's name in every language Mapbox has one for, keyed by ISO 639-1, or null
- * where it cannot be named with confidence.
+ * where Mapbox knows no town of that name in its state.
  *
- * The typed town is looked up by name in its state, which keeps only an answer naming it
- * (`geocodeLocation`), and kept only near the class's own pin. The lookup is memoized on the
- * town, since classes share towns, and the pin is judged per class. Throws only where Mapbox
- * did not answer, so the job retries.
+ * `geocodeLocation` keeps only an answer naming the town, and a namesake in the same state is
+ * spelled as the town is in every script, so the class's own pin is not consulted. Memoized on
+ * the town, since classes share towns. Throws only where Mapbox did not answer, so the job retries.
  */
-export async function townNamesNear(
+export async function townNames(
   req: PayloadRequest,
-  args: { city: string; state?: string | null; countryCode?: string | null; point: Point },
+  args: { city: string; state?: string | null; countryCode?: string | null },
 ): Promise<Record<string, string> | null> {
   const { city, state, countryCode } = args
   if (!countryCode) return null
@@ -35,6 +27,5 @@ export async function townNamesNear(
       return answer
     },
   )
-  if (town.status !== 'found' || distanceKm(args.point, town.location) > MAX_TOWN_KM) return null
-  return town.location.names
+  return town.status === 'found' ? town.location.names : null
 }

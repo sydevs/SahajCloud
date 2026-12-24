@@ -65,8 +65,8 @@ document and its latest version before you write.
   every locale, as `localizeEventAddress` does after a save. ⚠ **A dry run until `--apply`**, and
   the dry run asks Mapbox nothing: it prints the request count. Run against production only on the
   owner's go-ahead — each write is a permanent geocode (#893).
-- **`localize-region-names.ts`** — names every region in every locale, as a save giving a region
-  its place does. ⚠ **A dry run until `--apply`**, and the dry run asks Mapbox nothing. Run against
+- **`localize-region-names.ts`** — gives every region its name on the atlas (`placeName`) in
+  every locale, as a save giving a region its place does. ⚠ **A dry run until `--apply`**, and the dry run asks Mapbox nothing. Run against
   production only on the owner's go-ahead — each write is a permanent geocode (#893). It writes
   below the hooks, so it purges no edge cache.
 - **`clean-event-auto-titles.ts`** — re-saves every published class after its copy moved into

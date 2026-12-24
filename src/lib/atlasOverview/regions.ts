@@ -1,6 +1,6 @@
 /** The Regions and Countries overviews: every number rolled up over a region's whole subtree. */
 
-import { getNamedRegionTree, getRegionManagers } from '@/lib/atlas/regionTree'
+import { getRegionManagers, getRegionTree } from '@/lib/atlas/regionTree'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Region } from '@/payload-types'
@@ -47,7 +47,7 @@ export async function loadRegionOverview(
   args: Omit<OverviewArgs, 'overrideAccess'> & { countriesOnly?: boolean },
 ): Promise<RegionOverviewRow[]> {
   const { now, req, scope } = args
-  const [tree, managersById] = await Promise.all([getNamedRegionTree(req), getRegionManagers(req)])
+  const [tree, managersById] = await Promise.all([getRegionTree(req), getRegionManagers(req)])
   const scoped = await scopeRegionIds(req, scope, tree)
   const inScope = scoped ?? new Set(tree.chainById.keys())
   /** A region and its ancestors inside the scope; ⚠ the scope gates the roll-up, not the item. */
