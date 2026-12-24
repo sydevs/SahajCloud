@@ -24,7 +24,7 @@ export interface RequestingPage {
   page: { host: string; mount: string } | null
   /** The route the page shows bare: `null` when it names none, `undefined` when the host did not say. */
   home: string | null | undefined
-  /** The language the page asked in, when it named one. */
+  /** The language the page asked in, when it named one. `/seo`'s own `locale`: `/sitemap` has none. */
   locale?: string
 }
 
