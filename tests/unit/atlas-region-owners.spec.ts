@@ -352,6 +352,23 @@ describe('withRequestingPage', () => {
     expect(withRequestingPage(both, asking('fr')).pages.get('fr')).toBe(french)
   })
 
+  it('moves the page off its stored language, so no two hreflangs name one URL', () => {
+    const { alternates } = localizedUrlsFor({
+      owner: withRequestingPage(owner, asking('fr')),
+      pathById: new Map(),
+      webPath: '/gb/london',
+      locale: 'fr',
+      locales: ['en', 'fr', 'de'],
+    })
+    // `x-default` repeats a listed row by design; two *languages* at one URL are a conflict.
+    const named = alternates.filter(({ hreflang }) => hreflang !== 'x-default')
+    expect(new Set(named.map(({ href }) => href)).size).toBe(named.length)
+    expect(named).toContainEqual({
+      hreflang: 'en',
+      href: `${weMeditateTarget('en').origin}${weMeditateTarget('en').mount}/gb/london`,
+    })
+  })
+
   it('adopts nothing for a page it does not know, or a request naming no page', () => {
     const we = `${weMeditateTarget('fr').origin}${weMeditateTarget('fr').mount}/gb/london`
     expect(canonical('fr', '/elsewhere')).toBe(we)

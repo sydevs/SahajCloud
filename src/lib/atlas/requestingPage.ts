@@ -75,7 +75,8 @@ export function requestingPageFrom(
  *
  * ⚠ A page's language is the one a check last saw the map run in, so it lags a host that changed
  * its `locale` list (sydevs/SahajAtlasWeb#739) until the next check. Until then the page still
- * answers for the language it asks in, rather than handing those URLs to We Meditate.
+ * answers for the language it asks in, rather than handing those URLs to We Meditate — and for
+ * that language alone, since a page speaks one at a time.
  */
 export function withRequestingPage<T extends CanonicalOwner | undefined>(
   owner: T,
@@ -95,6 +96,15 @@ export function withRequestingPage<T extends CanonicalOwner | undefined>(
   if (!found) return owner
   const [locale, address] = found
   const own = home === undefined ? address : { ...address, home }
-  const pages = new Map(owner.pages).set(locale, own)
-  return { ...owner, pages: adopts ? pages.set(asked, own) : pages }
+  const pages = new Map(owner.pages)
+  // Moved, not added: one page under two languages gives `alternates` two hreflang rows at one
+  // URL, which a search engine reads as a conflict, and the stored language is the stale one.
+  if (adopts) pages.delete(locale)
+  pages.set(adopts ? asked : locale, own)
+  return {
+    ...owner,
+    pages,
+    // Else `ownerPageTarget`'s setup-page rung re-answers the language just moved away.
+    language: adopts && locale === owner.language ? asked : owner.language,
+  }
 }
