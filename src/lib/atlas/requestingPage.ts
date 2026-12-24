@@ -65,6 +65,9 @@ export function requestingPageFrom(
     page: query.page ? pageOf(query.page) : null,
     // A value that is not a route is read as unsaid, so the stored home view answers.
     home: query.home === '' ? null : isHomeRoute(query.home) ? query.home : undefined,
+    // The raw value, never the handler's `?? DEFAULT_LOCALE`: a host omits `locale` where it has
+    // no language to name, or where we refused the one it had (sydevs/SahajAtlasWordpress's
+    // `sahaj_atlas_seo_fetch` retries down to none), and neither says the page runs in English.
     ...(query.locale && { locale: query.locale }),
   }
 }
