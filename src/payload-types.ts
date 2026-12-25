@@ -1617,7 +1617,14 @@ export interface Region {
    * Search for this place (country, region, city, or venue) to set its geographic identity, or "Enter manually" to provide your own coordinates.
    */
   mapboxId: string;
+  /**
+   * What editors call this place. The atlas shows the name on the atlas instead, where Mapbox has one.
+   */
   name?: string | null;
+  /**
+   * Mapbox’s name for this place in this language. Choose another place to change it.
+   */
+  placeName?: string | null;
   /**
    * An alternate name for this region, or the towns in this area, e.g. "Bangalore" or "Mississauga, Brampton".
    */
@@ -5308,6 +5315,7 @@ export interface RegionsSelect<T extends boolean = true> {
   managers?: T;
   mapboxId?: T;
   name?: T;
+  placeName?: T;
   subtitle?: T;
   latitude?: T;
   longitude?: T;

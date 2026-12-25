@@ -84,6 +84,13 @@ A client may `select` `latitude` and `longitude` on `regions` and read the regio
 
 `[west, south, east, north]`: Mapbox's box for its `mapboxId`, or the box round a manual region's circle, grown to a floor so a search is never scoped to a dot. The atlas narrows its place search to it; a venue's page takes its city's. ⚠ It is the box of the place the `mapboxId` names, so a grouping that carries a wider place's id ("North of England" carries England's) has that place's box. ⚠ A missing box alone asks Mapbox nothing on a save — an address has none, and a cascade would look up a whole country's subtree — so null means "none yet or none at all", and a reader falls back to a wider scope.
 
+## A region's name on the atlas is `placeName`, read before `name`
+
+`placeName` is Mapbox's name for the region's place in the requested locale, English included, and
+null for a venue, a manual place or a place Mapbox has no name for; `name` is the editors' own label
+and stands in there. A client showing a place reads `placeName || name`. Nobody writes `placeName`:
+a save that gives a region a new place, or makes or unmakes a venue, writes it beneath the hooks.
+
 ## A global read is a client read (#710)
 
 `GET /api/globals/<slug>` now carries everything a collection read does: the four `beforeOperation` gates, edge-cache headers, and purge-on-write. Before #710 a global read was unmetered, outside origin enforcement, and exempt from the `select` gate — while every atlas widget boot and every WeMeditateWeb request reads its config and its translations from one. For a client it now counts against the daily quota, must send `select`, and is origin-enforced, exactly as a collection read is.

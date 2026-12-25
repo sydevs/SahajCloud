@@ -1,5 +1,6 @@
 import { baseLanguage, LOCALES, type LocalizedText } from '@/lib/locales'
 import type { PlaceNames } from '@/lib/mapbox/geocoder'
+import { comparableText } from '@/lib/utilities/comparableText'
 
 /**
  * The street and town an offline class shows in each locale.
@@ -24,6 +25,7 @@ export function localizedNames(args: {
 }): { street: Required<LocalizedText>; city: Required<LocalizedText> } {
   const { offered, source, found } = args
   const english = found?.en
+  const bareStreet = withoutTown(source.street, source.city)
   const street = {} as Required<LocalizedText>
   const city = {} as Required<LocalizedText>
 
@@ -31,9 +33,27 @@ export function localizedNames(args: {
     const language = baseLanguage(code)
     const own = found?.[language]
     const ownStreet = offered.includes(language) ? own?.street : null
-    street[code] = ownStreet || english?.street || source.street || null
-    city[code] = own?.city || english?.city || source.city || null
+    const town = own?.city || english?.city || source.city || null
+    // A typed street ending in its town ("M. G. Road, Karwar") drops it where the town reads
+    // otherwise, or the line names the town twice, once in each script. One that is only the
+    // town is the town there, as a required Street takes a value in every locale.
+    const renamed = town && source.city && !sameName(town, source.city)
+    const typedStreet = renamed ? bareStreet || town : source.street
+    street[code] = ownStreet || english?.street || typedStreet || null
+    city[code] = town
   }
 
   return { street, city }
+}
+
+function sameName(a: string, b: string): boolean {
+  return comparableText(a) === comparableText(b)
+}
+
+/** `street` less a last comma-separated part naming `town`. */
+function withoutTown(street: string | null, town: string | null): string | null {
+  const parts = street?.split(',') ?? []
+  const last = parts.pop()
+  if (!town || !last || !sameName(last, town)) return street
+  return parts.join(',').trim() || null
 }

@@ -1551,7 +1551,10 @@ describe('Role-Based Access Control', () => {
           ]
         })
 
-      expect(localizedPaths(payload.collections.regions!.config.flattenedFields)).toEqual([])
+      // An allowlist: `placeName` is Mapbox's, written beneath the hooks and closed to every write.
+      expect(localizedPaths(payload.collections.regions!.config.flattenedFields)).toEqual([
+        'placeName',
+      ])
       // An allowlist, so a third entry is the bug: these two are
       // `localizeEventAddress`'s to write, and a street a manager types over is
       // copied into every locale, so an admin locale of their own would only

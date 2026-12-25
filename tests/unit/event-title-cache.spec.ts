@@ -162,13 +162,17 @@ describe('Event title memoization (#542 bulk-import stampede guard)', () => {
       return stampEventLabel({ data, req } as unknown as Parameters<typeof stampEventLabel>[0])
     }
 
-    it('names the event after its region, reading only the name', async () => {
+    it('names the event after its region, reading only its names', async () => {
       const { req, findByID } = makeReq(async () => ({}))
       const result = await call(req, { region: 42, schedule: eveningSchedule })
 
       expect(result).toBe('Evening Meditation at Toronto')
       expect(findByID).toHaveBeenCalledWith(
-        expect.objectContaining({ collection: 'regions', id: 42, select: { name: true } }),
+        expect.objectContaining({
+          collection: 'regions',
+          id: 42,
+          select: { name: true, placeName: true },
+        }),
       )
     })
 

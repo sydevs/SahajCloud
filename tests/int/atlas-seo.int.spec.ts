@@ -1,5 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 
+import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { atlasSeo } from '@/endpoints/atlas/seo'
@@ -10,6 +11,7 @@ import type { Event } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
+import { withSchema } from '../utils/withSchema'
 
 /**
  * `GET /api/atlas/seo` (#645) — the half that needs a database: resolving a
@@ -283,6 +285,30 @@ describe('atlasSeo endpoint', () => {
       expect(body.canonical).toBe(
         `${serverEnv.WEMEDITATE_WEB_URL}${serverEnv.WEMEDITATE_ATLAS_BASE_PATH}/france`,
       )
+    })
+
+    it("names a region by its atlas name in the page's locale, else by its own", async () => {
+      await withSchema(payload, (tx) =>
+        tx.execute(
+          sql`UPDATE "regions_locales" SET "place_name" = 'Grand Londres' WHERE "_locale" = 'fr' AND "_parent_id" = ${region.london}`,
+        ),
+      )
+      try {
+        const route = '/united-kingdom/greater-london'
+        const { body } = await callSeo({ route, locale: 'fr' })
+        expect(body.title).toContain('Grand Londres')
+        expect(body.breadcrumbs.map((rung) => rung.name)).toEqual([
+          'United Kingdom',
+          'Grand Londres',
+        ])
+        expect((await callSeo({ route })).body.title).toContain('Greater London')
+      } finally {
+        await withSchema(payload, (tx) =>
+          tx.execute(
+            sql`UPDATE "regions_locales" SET "place_name" = NULL WHERE "_parent_id" = ${region.london}`,
+          ),
+        )
+      }
     })
 
     // Every rung resolves its own canonical, because ownership is per-subtree.
@@ -676,15 +702,15 @@ describe('atlasSeo endpoint', () => {
       return counts
     }
 
-    it('costs one regions read and one clients read for an event route', async () => {
+    it('costs two regions reads and one clients read for an event route', async () => {
       const doc = await readEvent(event.venue)
       // A venue's trail is three rungs deep, so an unmemoized ownership walk
       // would be three `clients` reads rather than one — and a `depth: 1` event
-      // read would add a second `regions` read to populate a relationship this
-      // handler reduces to an id.
+      // read would add a `regions` read to populate a relationship this handler
+      // reduces to an id. The two are the tree and the trail's atlas names.
       expect(doc.webPath!.split('/').filter(Boolean)).toHaveLength(4)
       const counts = await countFinds(() => callSeo({ route: doc.webPath! }))
-      expect(counts).toEqual({ regions: 1, clients: 1 })
+      expect(counts).toEqual({ regions: 2, clients: 1 })
     })
 
     // The common case: most classes have no photos, so they should pay nothing
@@ -709,7 +735,7 @@ describe('atlasSeo endpoint', () => {
     // One read answers the listing, its count and the languages (#1417).
     it('adds exactly one events read for a region route', async () => {
       const counts = await countFinds(() => callSeo({ route: '/united-kingdom' }))
-      expect(counts).toEqual({ regions: 2, clients: 1, events: 1 })
+      expect(counts).toEqual({ regions: 3, clients: 1, events: 1 })
     })
   })
 

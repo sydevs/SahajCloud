@@ -1,11 +1,11 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
 import { circleBbox, withMinimumSide } from '@/lib/geography/bbox'
-import { lookupMapboxPoint } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
+import { lookupRegionPlace } from '../nameRegion'
 import { isoCodeOrNull } from './requireIsoCodeShape'
 
 /**
@@ -45,7 +45,7 @@ export const fillRegionPoint: CollectionBeforeChangeHook<Region> = async ({
   const missing = own('latitude') == null || own('longitude') == null
   if (!idChanged && !levelChanged && !missing) return data
 
-  const outcome = await lookupMapboxPoint(mapboxId)
+  const outcome = await lookupRegionPlace(req, mapboxId)
   if (outcome.status === 'found') {
     // A country or state takes its `isoCode` on a new place, or where it has none yet; a code
     // the same write changes is the editor's and stays. ⚠ **This runs after validation**, so

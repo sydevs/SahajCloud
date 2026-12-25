@@ -186,7 +186,8 @@ function languageList(languages: readonly string[]): string[] {
 }
 
 /** Every locale's language, which a town lookup asks its answer named in. */
-const TOWN_LANGUAGES = languageList(localeLanguages()).join(',')
+const TOWN_LANGUAGE_LIST = languageList(localeLanguages())
+const TOWN_LANGUAGES = TOWN_LANGUAGE_LIST.join(',')
 
 /**
  * One geocoded address or city: the point, the matched feature, and the town
@@ -222,6 +223,11 @@ export interface GeocodedLocation {
   matchCode: MapboxMatchCode | null
   /** What Mapbox matched, in one line — shown to a volunteer whose row it is refused for. */
   fullAddress: string | null
+  /**
+   * The matched feature's own name in each language asked, keyed by ISO 639-1: every locale's
+   * for a `place` lookup, English alone for the rest.
+   */
+  names: Record<string, string>
 }
 
 /** Whichever key this Mapbox response spelled a context layer's id with. */
@@ -451,6 +457,7 @@ function locationOf(feature: MapboxFeature | null): GeocodeOutcome {
       countryId: contextLayerId(context?.country),
       matchCode: (featureType === 'address' && properties?.match_code) || null,
       fullAddress: properties?.full_address ?? null,
+      names: ownNames(feature),
     },
   }
 }
@@ -484,22 +491,24 @@ export function addressFeatureMapboxId(location: GeocodedLocation): string | nul
 }
 
 /**
- * One stored Mapbox id's own point, or why it has none. `isoCode` is a country's or state's own
- * ISO code (`ownIsoCode`), and null for any other kind of place or one Mapbox gives none.
+ * One stored Mapbox id's own point and names, or why it has none. `isoCode` is a country's or
+ * state's own ISO code (`ownIsoCode`), and null for any other kind of place or one Mapbox gives
+ * none. `names` is the place's own name in each language Mapbox has one for, keyed by ISO 639-1.
  */
-export type PointOutcome =
+export type PlaceOutcome =
   | {
       status: 'found'
       latitude: number
       longitude: number
       isoCode: string | null
       bbox: RegionBbox
+      names: Record<string, string>
     }
   | LookupFailure
 
 /**
- * The point of the place a stored Geocoding v6 `mapbox_id` names — a region's
- * own point, which the atlas places an online class at.
+ * The point of the place a stored Geocoding v6 `mapbox_id` names, where the atlas places an
+ * online class, and its name in every locale's language, from one request.
  *
  * ⚠ **`/forward` with the id as `q` returns that feature, but nothing promises
  * it.** A free-text search over a string that is no known id answers with
@@ -508,12 +517,14 @@ export type PointOutcome =
  * which `fetchNamedFeature` is the one home for; any other is a `missed`. No
  * `types` or `country` narrows the lookup: either could exclude the id's feature.
  */
-export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome> {
+export async function lookupMapboxPlace(mapboxId: string): Promise<PlaceOutcome> {
   const token = accessToken()
   if (!token) return { status: 'unconfigured', httpStatus: null }
   if (!mapboxId.trim()) return { status: 'missed' }
 
-  const answer = await fetchNamedFeature(mapboxId, ['en'], token)
+  // A refused language list is asked again in English alone, so the place is at least found.
+  let answer = await fetchNamedFeature(mapboxId, TOWN_LANGUAGE_LIST, token)
+  if (answer.status === 'refused') answer = await fetchNamedFeature(mapboxId, ['en'], token)
   if (answer.status !== 'found') return answer
 
   const feature = answer.feature
@@ -527,7 +538,25 @@ export async function lookupMapboxPoint(mapboxId: string): Promise<PointOutcome>
     longitude,
     isoCode: ownIsoCode(feature) ?? null,
     bbox: bboxOf(feature),
+    names: ownNames(feature),
   }
+}
+
+/**
+ * A place's own name in each language asked. v6 lists a feature in its own context, so its
+ * `translations` sit on the layer of its own `feature_type`.
+ */
+function ownNames(feature: MapboxFeature | null): Record<string, string> {
+  const properties = feature?.properties
+  const context = properties?.context as Record<string, MapboxContextLayer> | undefined
+  const own = properties?.feature_type ? context?.[properties.feature_type] : undefined
+  const names: Record<string, string> = {}
+  for (const [language, translation] of Object.entries(own?.translations ?? {})) {
+    if (translation?.name?.trim()) names[language] = translation.name.trim()
+  }
+  const english = properties?.name?.trim()
+  if (english) names.en = english
+  return names
 }
 
 /** An address's street and town as Mapbox names them in one language. */
@@ -553,7 +582,7 @@ export type AddressNamesOutcome =
  * English alone. `streetLanguages` is separate because each costs its own request.
  *
  * An answer counts only when its feature is the id asked for, as in
- * `lookupMapboxPoint`. A refused language is left out rather than failing the rest.
+ * `lookupMapboxPlace`. A refused language is left out rather than failing the rest.
  */
 export async function lookupAddressNames(args: {
   mapboxId: string

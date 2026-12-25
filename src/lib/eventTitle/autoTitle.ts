@@ -1,7 +1,7 @@
 import type { EventTitleSlot } from './compose'
 import type { PayloadRequest } from 'payload'
 
-import { DEFAULT_LOCALE } from '@/lib/locales'
+import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
 import { readTranslations } from '@/lib/translations/read'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
@@ -81,16 +81,18 @@ async function resolveTitlePlace(
   const id = relationId(region)
   if (id === null) return ''
 
-  return memoizeOnRequest(req, `${REGION_NAME_KEY}:${id}`, async () => {
+  return memoizeOnRequest(req, `${REGION_NAME_KEY}:${id}:${locale}`, async () => {
     try {
       const doc = await req.payload.findByID({
         collection: 'regions',
         id,
         depth: 0,
-        select: { name: true },
+        // The atlas names a region per locale, so the English `label` names it in English.
+        locale: isValidLocale(locale) ? locale : DEFAULT_LOCALE,
+        select: { name: true, placeName: true },
         overrideAccess: true,
       })
-      return typeof doc.name === 'string' ? doc.name.trim() : ''
+      return (doc.placeName || doc.name || '').trim()
     } catch (error) {
       req.payload.logger.debug({ msg: 'Failed to read the event’s region name', error })
       return ''

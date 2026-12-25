@@ -4,7 +4,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { circleBbox, withMinimumSide } from '@/lib/geography/bbox'
-import type { PointOutcome } from '@/lib/mapbox/geocoder'
+import type { PlaceOutcome } from '@/lib/mapbox/geocoder'
 import type { Region } from '@/payload-types'
 
 import { testData } from '../utils/testData'
@@ -12,23 +12,24 @@ import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
 const lookup = vi.hoisted(() => ({
-  outcome: { status: 'unavailable' } as PointOutcome,
+  outcome: { status: 'unavailable' } as PlaceOutcome,
   calls: [] as string[],
 }))
 const QUEBEC_BOX: NonNullable<Region['bbox']> = [-71.55, 46.73, -71.13, 46.98]
-const found = (over: Partial<Extract<PointOutcome, { status: 'found' }>> = {}): PointOutcome => ({
+const found = (over: Partial<Extract<PlaceOutcome, { status: 'found' }>> = {}): PlaceOutcome => ({
   status: 'found',
   latitude: 1,
   longitude: 2,
   isoCode: null,
   bbox: null,
+  names: {},
   ...over,
 })
 const reported = vi.hoisted(() => ({ calls: [] as Array<{ level?: string }> }))
 
 vi.mock('@/lib/mapbox/geocoder', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mapbox/geocoder')>()),
-  lookupMapboxPoint: vi.fn(async (id: string) => {
+  lookupMapboxPlace: vi.fn(async (id: string) => {
     lookup.calls.push(id)
     return lookup.outcome
   }),
