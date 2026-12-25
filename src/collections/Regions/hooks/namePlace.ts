@@ -2,7 +2,7 @@ import type { CollectionAfterChangeHook } from 'payload'
 
 import type { Region } from '@/payload-types'
 
-import { nameRegion } from '../nameRegion'
+import { nameRegion, namedFromMapbox } from '../nameRegion'
 
 /**
  * afterChange: name a region on the atlas in every locale (`nameRegion`) when it is created or
@@ -17,7 +17,9 @@ export const namePlace: CollectionAfterChangeHook<Region> = async ({
 }) => {
   const changed = (key: 'mapboxId' | 'level') =>
     data[key] !== undefined && data[key] !== previousDoc?.[key]
-  if (operation === 'create' || changed('mapboxId') || changed('level')) {
+  // A new venue or manual place has no name on the atlas to write.
+  const created = operation === 'create' && namedFromMapbox(doc)
+  if (created || (operation === 'update' && (changed('mapboxId') || changed('level')))) {
     await nameRegion({ req, region: doc })
   }
   return doc

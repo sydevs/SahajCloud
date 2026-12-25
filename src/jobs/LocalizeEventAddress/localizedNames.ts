@@ -1,5 +1,6 @@
 import { baseLanguage, LOCALES, type LocalizedText } from '@/lib/locales'
 import type { PlaceNames } from '@/lib/mapbox/geocoder'
+import { comparableText } from '@/lib/utilities/comparableText'
 
 /**
  * The street and town an offline class shows in each locale.
@@ -45,11 +46,8 @@ export function localizedNames(args: {
   return { street, city }
 }
 
-const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
-
-/** Whether two names are one, case and accents aside, as the atlas compares a line's parts. */
 function sameName(a: string, b: string): boolean {
-  return collator.compare(a.trim(), b.trim()) === 0
+  return comparableText(a) === comparableText(b)
 }
 
 /** `street` less a last comma-separated part naming `town`. */
