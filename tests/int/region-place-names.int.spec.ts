@@ -98,6 +98,20 @@ describe('region names on the atlas', () => {
     expect(after.breadcrumbs).toHaveLength(2)
   })
 
+  it('keeps the names through a level change Mapbox is down for', async () => {
+    const parent = await testData.createRegion(payload, { level: 'country' })
+    const region = await testData.createRegion(payload, {
+      name: named('Karwar'),
+      level: 'city',
+      mapboxId: karwarId(),
+      parent: parent.id,
+    })
+    vi.mocked(fetch).mockRejectedValue(new Error('Mapbox is down'))
+
+    await payload.update({ collection: 'regions', id: region.id, data: { level: 'region' } })
+    expect(await placeNameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+  })
+
   it('leaves a manual place unnamed, asking Mapbox nothing, and names a new place', async () => {
     vi.mocked(fetch).mockClear()
     const region = await testData.createRegion(payload, { name: 'Hand Placed' })

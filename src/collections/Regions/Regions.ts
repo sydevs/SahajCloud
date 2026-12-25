@@ -120,7 +120,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh, namePlace],
+    afterChange: [revalidateAtlasSidebarHook, namePlace, queueEventLabelRefresh],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [

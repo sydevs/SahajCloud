@@ -1,7 +1,7 @@
 import type { EventTitleSlot } from './compose'
-import type { PayloadRequest, TypedLocale } from 'payload'
+import type { PayloadRequest } from 'payload'
 
-import { DEFAULT_LOCALE } from '@/lib/locales'
+import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
 import { readTranslations } from '@/lib/translations/read'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
@@ -88,7 +88,7 @@ async function resolveTitlePlace(
         id,
         depth: 0,
         // The atlas names a region per locale, so the English `label` names it in English.
-        locale: locale as TypedLocale,
+        locale: isValidLocale(locale) ? locale : DEFAULT_LOCALE,
         select: { name: true, placeName: true },
         overrideAccess: true,
       })
