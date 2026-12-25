@@ -9470,10 +9470,6 @@ export interface SyAtlasTranslationsFiltersChromeStrings {
    */
   title?: string;
   /**
-   * Button on a computer that folds the filter panel away.
-   */
-  hide?: string;
-  /**
    * Button that removes every filter at once.
    */
   clear?: string;
@@ -9562,10 +9558,6 @@ export interface SyAtlasTranslationsFiltersDaysStrings {
    * Heading of the day-of-week question.
    */
   label?: string;
-  /**
-   * Shown in the day picker while no day is chosen.
-   */
-  any?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersTimeStrings {
