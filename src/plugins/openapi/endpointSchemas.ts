@@ -566,7 +566,7 @@ export const CUSTOM_ENDPOINT_SCHEMAS: Record<string, OpenAPISchemaObject> = {
       lastmod: {
         type: 'string',
         format: 'date-time',
-        description: 'When the document was last edited — its `updatedAt`.',
+        description: 'When the page last changed in a way a visitor can see.',
       },
       route: {
         type: 'string',

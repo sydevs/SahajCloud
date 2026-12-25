@@ -434,6 +434,63 @@ describe('atlas Wix endpoints', () => {
       expect(body.find((entry) => entry.url.endsWith('/canada/ontario'))?.title).toBe('Ontario')
     })
 
+    it('dates a page by its last visible change, and every entry carries one (#1427)', async () => {
+      const event = await payload.findByID({
+        collection: 'events',
+        id: eventId,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const dated = (await callSitemap({ prefix: 'free-classes' })).body.find((entry) =>
+        entry.url.endsWith(`/canada/ontario/${eventId}`),
+      )
+      expect(dated?.lastmod).toBe(event.contentChangedAt)
+
+      // Loaded as the preview fixture is, naming no date.
+      const quebec = await payload
+        .create({
+          collection: 'regions',
+          overrideAccess: true,
+          context: { fixture: true },
+          data: {
+            name: 'Quebec',
+            slug: 'quiet-quebec',
+            level: 'city',
+            mapboxId: 'wix-quebec',
+            parent: region.canada,
+          } as never,
+        })
+        .then((doc) => doc.id)
+      const quiet = await payload
+        .create({
+          collection: 'events',
+          overrideAccess: true,
+          context: { fixture: true },
+          data: createData<'events'>({
+            title: 'Quiet Quebec class',
+            languages: ['en'],
+            registrationMode: 'sahaj-atlas',
+            manager: managerId,
+            region: quebec,
+            schedule: SCHEDULE,
+            eventType: 'offline',
+            address: {
+              street: '2 Rue Quiet',
+              city: 'Montreal',
+              country: 'CA',
+              latitude: 45.5,
+              longitude: -73.57,
+            },
+            _status: 'published',
+          }),
+        })
+        .then((doc) => doc.id)
+      const { body } = await callSitemap({ prefix: 'free-classes' })
+      const row = body.find((entry) => entry.url.endsWith(`/canada/quiet-quebec/${quiet}`))
+      expect(row?.lastmod).toEqual(expect.any(String))
+      for (const entry of body) expect(entry.lastmod, entry.url).toEqual(expect.any(String))
+    })
+
     it('answers nothing for a client with no site domain', async () => {
       // Owning pages it is not yet publishing is a state, not an error.
       const { status, body } = await callSitemap({ prefix: 'free-classes' }, stranger)

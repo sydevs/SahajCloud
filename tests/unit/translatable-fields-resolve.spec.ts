@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   pickTranslation,
   upsertTranslation,
+  withholdsRows,
   writeLanguage,
 } from '@/plugins/translatableFields/resolve'
 
@@ -74,5 +75,14 @@ describe('upsertTranslation', () => {
     const next = upsertTranslation(rows, 'it', 'Meditazione')
     expect(next.at(-1)).toEqual({ language: 'it', value: 'Meditazione' })
     expect(next).toHaveLength(4)
+  })
+})
+
+describe('withholdsRows', () => {
+  it('takes the rows out of every signed-in read but a manager’s, and a job’s', () => {
+    expect(withholdsRows({ user: null })).toBe(false)
+    expect(withholdsRows({ user: { collection: 'managers' } as never })).toBe(false)
+    expect(withholdsRows({ user: { collection: 'clients' } as never })).toBe(true)
+    expect(withholdsRows({ user: { collection: 'users' } as never })).toBe(true)
   })
 })

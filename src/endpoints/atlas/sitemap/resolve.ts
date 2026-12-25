@@ -29,13 +29,33 @@ import { getAtlasLocales } from '../seo/atlasLocales'
  * `webPath` carries the publish gate, so a draft class still drops out. `name` and `title` are
  * Wix's (#1055): one more column, never a second query.
  */
-const REGION_SELECT: SelectType = { webPath: true, updatedAt: true, name: true }
+const REGION_SELECT: SelectType = {
+  webPath: true,
+  contentChangedAt: true,
+  createdAt: true,
+  name: true,
+}
 const EVENT_SELECT: SelectType = {
   webPath: true,
-  updatedAt: true,
+  contentChangedAt: true,
+  createdAt: true,
   region: true,
   title: true,
   languages: true,
+}
+
+/**
+ * The latest change among `docs`. Every published page carries `contentChangedAt`; `createdAt`
+ * stands in only for a row written beneath the hooks, which never claims a change that did not
+ * happen.
+ */
+function newestOf(
+  docs: readonly { contentChangedAt?: string | null; createdAt: string }[],
+): string {
+  return docs.reduce((newest, doc) => {
+    const date = doc.contentChangedAt ?? doc.createdAt
+    return date > newest ? date : newest
+  }, '')
 }
 
 export interface AtlasSitemapResolution {
@@ -135,7 +155,9 @@ export async function resolveAtlasSitemap(args: {
     if (doc.name) titleByRoute.set(doc.webPath, doc.name)
     list({
       webPath: doc.webPath,
-      lastmod: doc.updatedAt,
+      // Its page lists the classes beneath it, so it changes when one does. A class leaving the
+      // list stamps it, so the date never falls on a write (`stampRegions.ts`).
+      lastmod: newestOf([doc, ...held]),
       owner: ownerOf(doc.id),
       languages: languagesOf(held),
     })
@@ -146,7 +168,7 @@ export async function resolveAtlasSitemap(args: {
     if (doc.title) titleByRoute.set(doc.webPath, doc.title)
     list({
       webPath: doc.webPath,
-      lastmod: doc.updatedAt,
+      lastmod: newestOf([doc]),
       owner: ownerOf(regionId),
       languages: languagesOf([doc]),
     })
@@ -158,13 +180,14 @@ export async function resolveAtlasSitemap(args: {
   if (isFallback && classes.length > 0) {
     // The world list names no document, and its copy is translated into every locale. It shows
     // every class, so it is listed even where other sites publish all of them.
-    const newest = [...(regions.docs as Region[]), ...classes].reduce(
-      (last, { updatedAt }) => (updatedAt > last ? updatedAt : last),
-      '',
-    )
     const owner = withRequestingPage(fallback, requesting)
     const route = ownerPageTarget(owner, null, pathById)?.home ? WORLD_ROUTE : '/'
-    list({ route, webPath: '/', lastmod: newest, owner })
+    list({
+      route,
+      webPath: '/',
+      lastmod: newestOf([...(regions.docs as Region[]), ...classes]),
+      owner,
+    })
   }
 
   const main = isFallback ? fallback : ownerById.get(regionIds[0])

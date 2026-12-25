@@ -131,6 +131,8 @@ export default fixture('events', [
       manager: ID.managers.eventManager,
       verificationStage: 'verified',
       nextCheckAt: at({ days: 24, hour: 4 }),
+      // The sitemap's `lastmod` for this class. An entry naming none is dated from its creation.
+      contentChangedAt: at({ days: -2, hour: 9 }),
       activityLog: [verification('verify-action', tamsin, -6)],
     },
   },

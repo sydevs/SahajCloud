@@ -90,8 +90,8 @@ export const atlasSitemap: Endpoint = {
     try {
       // Only pages whose canonical is on this client's site, one row per listed language,
       // whatever `?locale=` says; the *nearest* declaring ancestor owns a subtree, and one
-      // client may also be the canonical fallback (#652). Owning nothing answers
-      // `{ urls: [] }`, not a 404. `lastmod` is `updatedAt`, which a consumer cannot derive.
+      // client may also be the canonical fallback (#652). Owning nothing answers `{ urls: [] }`,
+      // not a 404. `lastmod` is `contentChangedAt`, which no consumer can derive.
       const body: AtlasSitemapResponse = {
         generated: new Date().toISOString(),
         urls: (
