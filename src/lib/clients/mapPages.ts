@@ -71,15 +71,23 @@ export interface MapPagesClient extends MapPageRow {
  */
 export const MAX_LANGUAGE_PAGE_CANDIDATES = 8
 
-/** The language a check saw the map run in on the service's page at `path`, `null` before one. */
-function checkedLocale(client: MapPagesClient, path: string | null | undefined): string | null {
-  const key = mapPageKey(client.site?.domain, path)
-  const locale = key && client.canonical?.pages?.[key]?.verified?.locale
+/**
+ * The language a checked page speaks: what a check saw, or the widget's report where that is newer,
+ * `null` before any check. Both name the page's own language, never a visitor's choice
+ * (sydevs/SahajAtlasWeb#739), so a newer report is the host changing it — taken at once rather than
+ * left to the next night. ⚠ A report re-labels a page a check placed; it never makes one count.
+ */
+function checkedLocale(client: MapPagesClient, key: string | null): string | null {
+  const verified = key ? client.canonical?.pages?.[key]?.verified : undefined
+  const report = key ? client.embedMetadata?.[key] : undefined
+  if (!verified) return null
+  const locale =
+    report?.locale && report.lastSeen > (verified.at ?? '') ? report.locale : verified.locale
   return locale && isValidLocale(locale) ? locale : null
 }
 
 /**
- * The language the atlas address speaks: the one a check saw the map run in, else
+ * The language the atlas address speaks: its checked language (`checkedLocale`), else
  * `Clients.language`.
  *
  * The page wins because its host asks for search details in its own language, so a setting that
@@ -88,7 +96,9 @@ function checkedLocale(client: MapPagesClient, path: string | null | undefined):
  */
 export function setupPageLocale(client: MapPagesClient): string {
   const { site, language } = client
-  const seen = asksInSiteLanguage(site?.track) ? null : checkedLocale(client, site?.page)
+  const seen = asksInSiteLanguage(site?.track)
+    ? null
+    : checkedLocale(client, mapPageKey(site?.domain, site?.page))
   return seen ?? localeForLanguage(language)
 }
 
@@ -102,7 +112,8 @@ export function setupPageLocale(client: MapPagesClient): string {
 function languageChoices(client: MapPagesClient): Record<string, string> {
   const page = client.site?.page
   const picks = Object.entries(client.site?.languagePages ?? {}).filter(
-    ([locale, mount]) => (checkedLocale(client, mount) ?? locale) === locale,
+    ([locale, mount]) =>
+      (checkedLocale(client, mapPageKey(client.site?.domain, mount)) ?? locale) === locale,
   )
   return {
     ...Object.fromEntries(picks),
@@ -213,8 +224,7 @@ function pageKeys(client: MapPagesClient, candidates: readonly string[] = []): P
   // The chosen pages first: the atlas address can speak the setting's language over its marker's.
   for (const [locale, mount] of Object.entries(languageChoices(client)))
     add(mapPageKey(client.site?.domain, mount), locale)
-  for (const [key, record] of Object.entries(client.canonical?.pages ?? {}))
-    add(key, record.verified?.locale)
+  for (const key of Object.keys(client.canonical?.pages ?? {})) add(key, checkedLocale(client, key))
   // A report is an observation and a nomination only a claim, so where both name one page the
   // report's language wins — `add` keeps the first answer for a key.
   for (const key of candidates)
