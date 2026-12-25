@@ -3,7 +3,6 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
 import {
-  baseLanguage,
   isValidLocale,
   localeLanguages,
   type LocaleCode,
@@ -109,8 +108,8 @@ export async function localizeEventAddress(args: {
     // A miss or a refusal is final for the address: it stands as typed, its town named below.
   }
 
-  // With no Mapbox address to name it, a typed town is still named in every locale where
-  // Mapbox knows it; the street stays as typed.
+  // With no Mapbox address to name it, a typed town is still named as Mapbox names it, in every
+  // locale, as a region is; the street stays as typed.
   let townNamed = false
   if (!found && source.city) {
     const town = await townNames(req, {
@@ -120,10 +119,8 @@ export async function localizeEventAddress(args: {
     })
     if (town) {
       townNamed = true
-      // The typed town keeps the language it was typed in: a manager's spelling there is shown.
-      const spelled = { ...town, [baseLanguage(sourceLocale)]: source.city }
       found = Object.fromEntries(
-        Object.entries(spelled).map(([language, name]) => [language, { street: null, city: name }]),
+        Object.entries(town).map(([language, name]) => [language, { street: null, city: name }]),
       )
     }
   }

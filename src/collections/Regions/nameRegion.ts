@@ -46,16 +46,10 @@ export async function nameRegion(args: {
 
   const schema = quotedDbSchema(req.payload)
   const executor = await session(req.payload, req)
-  // The bump is the sitemap's: a region's `updatedAt` is its pages' `lastmod`.
   await executor.execute(sql`
-    WITH region AS (
-      UPDATE ${sql.raw(`${schema}."regions"`)} SET "updated_at" = now()
-      WHERE "id" = ${region.id}
-      RETURNING "id"
-    )
     INSERT INTO ${sql.raw(`${schema}."regions_locales"`)} ("place_name", "_locale", "_parent_id")
-    SELECT v."name", v."locale"::${sql.raw(`${schema}."_locales"`)}, region."id"
-    FROM region, (VALUES ${sql.join(
+    SELECT v."name", v."locale"::${sql.raw(`${schema}."_locales"`)}, ${region.id}::integer
+    FROM (VALUES ${sql.join(
       LOCALES.map(({ code }) => sql`(${code}, ${found[baseLanguage(code)] ?? null}::varchar)`),
       sql`, `,
     )}) AS v("locale", "name")

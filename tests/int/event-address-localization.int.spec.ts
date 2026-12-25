@@ -208,13 +208,13 @@ describe('event address localization', () => {
       ],
     }
 
-    const typedEvent = () =>
+    const typedEvent = (city = 'Karwar') =>
       offlineEvent({
         languages: ['kn', 'en'],
         address: {
           mapboxId: `manual-typed-${Date.now()}`,
-          street: 'M. G. Road, Karwar',
-          city: 'Karwar',
+          street: `M. G. Road, ${city}`,
+          city,
           region: 'Karnataka',
           country: 'IN',
           latitude: 14.815,
@@ -245,6 +245,15 @@ describe('event address localization', () => {
       expect(kn.address?.street).toBe('M. G. Road')
       const en = await readIn(event.id, 'en')
       expect(en.address).toMatchObject({ street: 'M. G. Road, Karwar', city: 'Karwar' })
+    })
+
+    it('names the town as Mapbox does in the language it was typed in too', async () => {
+      const event = await typedEvent('karwar')
+      await runTaskHandler(LocalizeEventAddress, {
+        payload,
+        input: { eventId: event.id, sourceLocale: 'en', copySource: true },
+      })
+      expect((await readIn(event.id, 'en')).address?.city).toBe('Karwar')
     })
   })
 })

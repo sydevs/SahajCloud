@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
 
-import { localeLanguages, type LocalizedText } from '@/lib/locales'
+import { localeLanguages } from '@/lib/locales'
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { localizeEventAddress } from '../src/jobs/LocalizeEventAddress/LocalizeEventAddress'
@@ -79,18 +79,9 @@ async function main(): Promise<void> {
     }
     languagesByAddress.set(mapboxId, languages)
   }
-  // A typed town costs up to five lookups, four by name and one for its state's extent, once per
-  // town (`townNames` memoizes them on the run's request); a Mapbox address that misses costs
-  // the same on top of its own.
-  const towns = new Set(
-    docs.flatMap(({ address }) => {
-      const town = (address?.city as LocalizedText | undefined)?.en
-      return town ? [[town, address?.region, address?.country].join('|')] : []
-    }),
-  )
   const requests = [...languagesByAddress.values()].reduce((sum, set) => sum + 1 + set.size, 0)
   console.log(
-    `${docs.length} published offline classes; ${languagesByAddress.size} distinct Mapbox addresses and ${towns.size} distinct towns; about ${requests} Mapbox requests, plus up to ${towns.size * 5} for towns.`,
+    `${docs.length} published offline classes; ${languagesByAddress.size} distinct Mapbox addresses; about ${requests} Mapbox requests, and a few more for each typed town.`,
   )
   if (!apply) {
     console.log('Dry run: nothing written. Pass --apply to write.')
