@@ -2,12 +2,7 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 
 import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
-import {
-  isValidLocale,
-  localeLanguages,
-  type LocaleCode,
-  type LocalizedText,
-} from '@/lib/locales'
+import { isValidLocale, localeLanguages, type LocaleCode, type LocalizedText } from '@/lib/locales'
 import { lookupAddressNames, type PlaceNames } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
