@@ -9,9 +9,8 @@
  * today's English. A key the schema no longer declares is reported, so the file shrinks.
  */
 
-import glossary from '@/lib/glossary/glossary.json' with { type: 'json' }
-import { GLOSSARY, type GlossaryEntry } from '@/lib/glossary/spellings'
-import { baseLanguage, type BaseLanguage, type LocaleCode } from '@/lib/locales'
+import { GLOSSARY, STYLE, TERMS, type GlossaryEntry } from '@/lib/glossary/spellings'
+import { baseLanguage, type LocaleCode } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
 import { canonicalText, isFilled, textHash, type TranslationLeaf } from '@/lib/translations/catalog'
@@ -22,21 +21,6 @@ import {
   type PluralCategory,
 } from '@/lib/translations/pluralCategories'
 import { markdownLinks } from '@/lib/translations/richText'
-
-/**
- * A glossary term as the work list carries it. `rendering` and `style` are keyed by base
- * language, as `spellings` is, so a locale resolves through one `baseLanguage` call and
- * `pt-BR` reads `pt`. A regional or misspelled key reads as nothing at all here, silently —
- * `tests/unit/glossary.spec.ts` is what refuses one.
- */
-interface Term {
-  en: string
-  note?: string
-  rendering?: Partial<Record<BaseLanguage, string>>
-}
-
-export const TERMS = glossary.terms as Term[]
-export const STYLE = glossary.style as Partial<Record<BaseLanguage | 'all', string>>
 
 /** The text a leaf's machine values are translated from: its schema English, canonical. */
 const sourceText = (leaf: TranslationLeaf) => canonicalText(leaf, leaf.english)

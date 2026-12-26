@@ -8,18 +8,13 @@
  * entry names `pt` as well, so the two languages' prompts are the same string. Verified against
  * `src/lib/glossary/glossary.json` and `src/lib/locales/index.ts`; the `glossary.json` `describe`
  * asserts the shape rather than trusting it.
- *
- * The `terms` and `style` cases take no fixture at all — the committed file is the subject,
- * because a rendering keyed `gr` compiles and reads as blank, so only data can be the gate.
  */
 import { describe, expect, it } from 'vitest'
 
 import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
-import { GLOSSARY } from '@/lib/glossary/spellings'
+import { GLOSSARY, STYLE, TERMS } from '@/lib/glossary/spellings'
 import { baseLanguage, localeLanguages } from '@/lib/locales'
 import { machineLocales } from '@/lib/translations/machineFiles'
-
-import { STYLE, TERMS } from '../../scripts/translations-machine-check'
 
 describe('applyGlossary', () => {
   it.each([
@@ -149,8 +144,18 @@ describe('applyGlossary', () => {
   })
 })
 
+// No fixture: the committed file is the subject, because a key `baseLanguage` cannot
+// resolve compiles and reads as blank, so only the data can be the gate.
 describe('glossary.json', () => {
   const languages = new Set<string>(localeLanguages())
+  // `todoEntries` and `styleFor` are only ever given a machine locale, so `en` is a key
+  // nothing resolves — the three proper nouns' English is `term.en` itself.
+  const machine = [...new Set(machineLocales().map(baseLanguage))]
+  const machineKeys = new Set<string>(machine)
+  // The terms no declared English string uses as spelled, so no work list attaches them.
+  // Named rather than inferred from a blank `rendering`: a term added blank reaches the
+  // translating agent as its English note alone, which is the defect #1426 fixed.
+  const unrendered = ['Self-Realization', 'vibrations']
 
   it('is not empty, so the cases above are not vacuous', () => {
     expect(GLOSSARY.length).toBeGreaterThan(10)
@@ -185,34 +190,36 @@ describe('glossary.json', () => {
     }
   })
 
-  it('keys every rendering and style note by a base language', () => {
-    // `todoEntries` and `styleFor` both read these through one `baseLanguage`
-    // call, so `gr` or `pt-BR` is not a wrong rendering — it is no rendering at
-    // all, and the pass that reads the work list cannot tell the two apart.
+  it('keys every rendering and style note by a language a locale resolves to', () => {
+    // A key `baseLanguage` never produces is not a wrong rendering — it is no rendering
+    // at all, and nothing downstream can tell that apart from one nobody wrote.
     for (const term of TERMS) {
       for (const [language, rendering] of Object.entries(term.rendering ?? {})) {
-        expect(languages.has(language), `${term.en}: ${language}`).toBe(true)
-        expect(language, term.en).not.toContain('-')
+        expect(machineKeys.has(language), `${term.en}: ${language}`).toBe(true)
+        // A padded value is a different string to every reader that compares one.
         expect(rendering, `${term.en}: ${language}`).toBe(rendering.trim())
         expect(rendering.length, `${term.en}: ${language}`).toBeGreaterThan(0)
       }
     }
+
+    const styleKeys = new Set<string>(['all', ...machine])
     for (const language of Object.keys(STYLE)) {
-      if (language === 'all') continue
-      expect(languages.has(language), language).toBe(true)
-      expect(language).not.toContain('-')
+      expect(styleKeys.has(language), language).toBe(true)
     }
   })
 
-  it('gives a term it renders at all a rendering in every machine language', () => {
-    // The other direction: a key set that is all valid still drops a locale
-    // silently. A term with no rendering is a deliberate blank (#1426), so the
-    // floor applies to the ones that carry any.
-    const machine = new Set(machineLocales().map(baseLanguage))
+  it('renders every term a work list can attach, in each machine language', () => {
+    // The other direction: a key set that is entirely valid still drops a locale
+    // silently, and that locale's next pass picks its own word again.
+    for (const term of TERMS) {
+      const rendering = term.rendering ?? {}
 
-    for (const term of TERMS.filter((t) => Object.keys(t.rendering ?? {}).length > 0)) {
+      if (unrendered.includes(term.en)) {
+        expect(Object.keys(rendering), term.en).toEqual([])
+        continue
+      }
       for (const language of machine) {
-        expect(term.rendering?.[language], `${term.en}: ${language}`).toBeTruthy()
+        expect(rendering[language], `${term.en}: ${language}`).toBeTruthy()
       }
     }
   })
