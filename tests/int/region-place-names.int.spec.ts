@@ -65,6 +65,14 @@ describe('region names on the atlas', () => {
     vi.unstubAllEnvs()
   })
 
+  const refreshes = async () =>
+    (
+      await payload.count({
+        collection: 'payload-jobs',
+        where: { taskSlug: { equals: 'refreshEventLabels' } },
+      })
+    ).totalDocs
+
   const placeNameIn = async (id: number, locale: 'en' | 'en-AU' | 'fr' | 'kn') =>
     (
       (await payload.findByID({
@@ -107,19 +115,24 @@ describe('region names on the atlas', () => {
       parent: parent.id,
     })
     vi.mocked(fetch).mockRejectedValue(new Error('Mapbox is down'))
+    const queuedAtStart = await refreshes()
 
     await payload.update({ collection: 'regions', id: region.id, data: { level: 'region' } })
     expect(await placeNameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+    // Its name on the atlas did not change, so no class label needs restamping.
+    expect(await refreshes()).toBe(queuedAtStart)
   })
 
-  it('leaves a manual place unnamed, asking Mapbox nothing, and names a new place', async () => {
+  it('leaves a manual place unnamed, asking Mapbox nothing, and names a new place, restamping labels', async () => {
     vi.mocked(fetch).mockClear()
     const region = await testData.createRegion(payload, { name: 'Hand Placed' })
     expect(fetch).not.toHaveBeenCalled()
     expect(await placeNameIn(region.id, 'kn')).toBeNull()
 
+    const queuedAtStart = await refreshes()
     await payload.update({ collection: 'regions', id: region.id, data: { mapboxId: karwarId() } })
     expect(await placeNameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+    expect(await refreshes()).toBe(queuedAtStart + 1)
   })
 
   it('keeps the atlas name through a rename, and refreshes the labels it titles', async () => {
@@ -127,13 +140,6 @@ describe('region names on the atlas', () => {
       name: named('Karwar Town'),
       mapboxId: karwarId(),
     })
-    const refreshes = async () =>
-      (
-        await payload.count({
-          collection: 'payload-jobs',
-          where: { taskSlug: { equals: 'refreshEventLabels' } },
-        })
-      ).totalDocs
     const queuedAtStart = await refreshes()
 
     await payload.update({ collection: 'regions', id: region.id, data: { name: named('Karwar') } })

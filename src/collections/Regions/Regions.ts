@@ -25,9 +25,8 @@ import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/a
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { fillRegionPoint } from './hooks/fillRegionPoint'
-import { namePlace } from './hooks/namePlace'
-import { queueEventLabelRefresh } from './hooks/queueEventLabelRefresh'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
+import { renameOnAtlas } from './hooks/renameOnAtlas'
 import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
@@ -120,7 +119,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook, namePlace, queueEventLabelRefresh],
+    afterChange: [revalidateAtlasSidebarHook, renameOnAtlas],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [
@@ -277,7 +276,7 @@ export const Regions: CollectionConfig = {
                   type: 'text',
                   label: 'Name on the atlas',
                   // Mapbox's name for the place, in each language it has one, written by the save
-                  // that gives the region its place (`nameRegion`). A reader takes it before
+                  // that gives the region its place (`renameOnAtlas`). A reader takes it before
                   // `name`, which stands in for a venue and a manual place.
                   localized: true,
                   access: { create: () => false, update: () => false },

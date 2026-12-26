@@ -5,7 +5,7 @@ import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Region } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 
-import { lookupRegionPlace } from '../nameRegion'
+import { lookupRegionPlace } from './renameOnAtlas'
 import { isoCodeOrNull } from './requireIsoCodeShape'
 
 /**

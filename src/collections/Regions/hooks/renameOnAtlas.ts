@@ -1,14 +1,52 @@
-import type { PayloadRequest } from 'payload'
+import type { CollectionAfterChangeHook, PayloadRequest } from 'payload'
 
 import { sql } from '@payloadcms/db-postgres/drizzle'
 
 import { session } from '@/lib/atomicWrites/session'
+import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
 import { baseLanguage, LOCALES } from '@/lib/locales'
 import { lookupMapboxPlace, type PlaceOutcome } from '@/lib/mapbox/geocoder'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 import type { Region } from '@/payload-types'
 import { quotedDbSchema } from '@/plugins/usage'
+
+/**
+ * afterChange: keep a region's name on the atlas current. A create, a new place, or a level
+ * change into or out of venue rewrites `placeName` (`nameRegion`); that or a rename then queues
+ * `refreshEventLabels`, since a class auto-titled from the region is listed under a stored label.
+ */
+export const renameOnAtlas: CollectionAfterChangeHook<Region> = async ({
+  data,
+  doc,
+  operation,
+  previousDoc,
+  req,
+}) => {
+  // Any other level change leaves the names alone, so one saved while Mapbox is down cannot
+  // clear them. A new venue or manual place has no name on the atlas to write.
+  const placeChanged = data.mapboxId !== undefined && data.mapboxId !== previousDoc?.mapboxId
+  const venueChanged = !!previousDoc && namedFromMapbox(previousDoc) !== namedFromMapbox(doc)
+  const renamesPlace = operation === 'create' ? namedFromMapbox(doc) : placeChanged || venueChanged
+  if (renamesPlace) await nameRegion({ req, region: doc })
+
+  if (operation !== 'update' || req.context?.fixture) return doc
+  if (!renamesPlace && previousDoc?.name === doc.name) return doc
+  await req.payload.jobs.queue({
+    task: 'refreshEventLabels',
+    input: { regionId: Number(doc.id) },
+    queue: 'default',
+    req,
+  })
+  runQueueSoon({
+    payload: req.payload,
+    queue: 'default',
+    label: 'renameOnAtlas',
+    context: { regionId: doc.id },
+    afterCommit: true,
+  })
+  return doc
+}
 
 /**
  * The one Mapbox lookup a save makes for a region's place: `fillRegionPoint` reads its point,

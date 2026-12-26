@@ -53,9 +53,11 @@ document and its latest version before you write.
 - **`create-manager.ts`** — ⚠ **the only way to bootstrap an empty `managers` table**: Payload's
   `create-first-user` is `Forbidden` under `disableLocalStrategy` (#840), and `admin.autoLogin`
   needs a row that already exists. Every manager after the first belongs in the admin panel.
-- **`backfill-region-points.ts`** — fills `latitude` / `longitude` for Mapbox-identified regions
-  that have none, `isoCode` for countries and states that have none, and `bbox` for every place but
-  a venue (what the Regions `fillRegionPoint` hook does on a save). ⚠ **A dry run until
+- **`backfill-region-points.ts`** — fills `latitude` / `longitude` and the name on the atlas
+  (`placeName`, every locale) for Mapbox-identified regions that have none, `isoCode` for countries
+  and states that have none, and `bbox` for every place but a venue (what the Regions
+  `fillRegionPoint` and `renameOnAtlas` hooks do on a save), from one request per row. Names are
+  written below the hooks and purge no edge cache. ⚠ **A dry run until
   `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
   Local API, so each write runs the collection's hooks — except a row needing only its box, which
   is written below them and purges no edge cache. ⚠ The dry run asks Mapbox too, a request per
@@ -65,10 +67,6 @@ document and its latest version before you write.
   every locale, as `localizeEventAddress` does after a save. ⚠ **A dry run until `--apply`**, and
   the dry run asks Mapbox nothing: it prints the request count. Run against production only on the
   owner's go-ahead — each write is a permanent geocode (#893).
-- **`localize-region-names.ts`** — gives every region its name on the atlas (`placeName`) in
-  every locale, as a save giving a region its place does. ⚠ **A dry run until `--apply`**, and the dry run asks Mapbox nothing. Run against
-  production only on the owner's go-ahead — each write is a permanent geocode (#893). It writes
-  below the hooks, so it purges no edge cache.
 - **`clean-event-auto-titles.ts`** — re-saves every published class after its copy moved into
   translation rows: drops a stored auto-title, restamps `label` and the quality count, and lists
   every class offered in more than one language with the language its copy was filed under. ⚠ **A
