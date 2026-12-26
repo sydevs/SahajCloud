@@ -10,9 +10,12 @@
  * input: every call site names a key `Clients.systemMeta` declares.
  */
 
-/** The stored namespace, `{}` where the column or the key has never been written. */
+/** The stored namespace, SQL NULL where the column or the key has never been written. */
+export const namespaceValue = (name: string): string => `system_meta -> '${name}'`
+
+/** The same, as `{}` — what an expression building on what is there needs. */
 export const storedNamespace = (name: string): string =>
-  `coalesce(system_meta -> '${name}', '{}'::jsonb)`
+  `coalesce(${namespaceValue(name)}, '{}'::jsonb)`
 
 /**
  * A `SET system_meta = …` fragment that replaces only the namespaces named, each with the SQL

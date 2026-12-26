@@ -1,6 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
-import { mergeNamespaces, storedNamespace } from '@/lib/atomicWrites/systemMeta'
+import { mergeNamespaces, namespaceValue, storedNamespace } from '@/lib/atomicWrites/systemMeta'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
@@ -18,7 +18,7 @@ const updateSql = (quotedSchema: string) => `
       canonical_next_verify_at = coalesce($3, canonical_next_verify_at),
       canonical_owned = CASE WHEN $4::boolean THEN false ELSE canonical_owned END
   WHERE id = $5
-    AND ${storedNamespace('pages')} -> $1 IS NOT DISTINCT FROM $6::jsonb
+    AND ${namespaceValue('pages')} -> $1 IS NOT DISTINCT FROM $6::jsonb
 `
 
 /**
