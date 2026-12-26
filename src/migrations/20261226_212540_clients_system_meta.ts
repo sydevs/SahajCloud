@@ -7,9 +7,6 @@ import { MigrateDownArgs, MigrateUpArgs, sql } from '@payloadcms/db-postgres'
  * namespace schema is an object, so Payload's validator would refuse the row on its next save —
  * and `jsonb_strip_nulls` is no answer either: it recurses, and would drop the `verified: null`
  * that a stopped page's record is required to carry.
- *
- * The down migration is lossless: a namespace is its own column again, and an absent one answers
- * SQL NULL through the arrow.
  */
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`

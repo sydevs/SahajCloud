@@ -27,7 +27,7 @@ function stripSafeIntegerBounds(ctx: { jsonSchema: Record<string, unknown> }): v
 }
 
 /** Zod 4 marks every schema instance with `_zod`; a plain JSONSchema4 has no such key. */
-function isZodType(shape: z.ZodType | JSONSchema4): shape is z.ZodType {
+export function isZodType(shape: z.ZodType | JSONSchema4): shape is z.ZodType {
   return typeof shape === 'object' && shape !== null && '_zod' in shape
 }
 
@@ -36,8 +36,11 @@ function isZodType(shape: z.ZodType | JSONSchema4): shape is z.ZodType {
  *
  * **Targeted at Ajv 8, which is what Payload compiles this object with** — not at the
  * `JSONSchema4` type the field is declared as, which never reaches a validator.
+ *
+ * Exported for `systemMetaField`, which assembles its namespaces into one shape and so cannot
+ * hand each to `jsonField`. It answers a shape, never a field, so the rule below still holds.
  */
-function fromZod(shape: z.ZodType): JSONSchema4 {
+export function fromZod(shape: z.ZodType): JSONSchema4 {
   const emitted = z.toJSONSchema(shape, {
     // Ajv 8 implements draft-07 and carries no draft-04 meta-schema, and the two spell
     // exclusive bounds differently: draft-04 emits `{ minimum: 0, exclusiveMinimum: true }`

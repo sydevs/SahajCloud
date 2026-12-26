@@ -481,9 +481,9 @@ describe('nominated pages', () => {
     })
   })
 
-  it('is invisible to a read that selected neither store, as the resolvers’ does', () => {
-    // `regionOwners.ts` selects no `nominatedPages`, so a nomination cannot reach a public URL
-    // even if a later reader forgets to exclude it.
+  it('is invisible to a row carrying neither store', () => {
+    // `MapPageRow` names `pages` alone, so the ownership resolvers cannot reach a nomination
+    // through the type even though they read the whole column.
     expect(languagePageCandidates(row({ site: SITE, language: 'fr' }))).toEqual([])
   })
 })

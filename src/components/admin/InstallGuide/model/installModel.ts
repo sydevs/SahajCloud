@@ -86,6 +86,21 @@ export interface InstallModel {
   problems: InstallProblem[]
 }
 
+/** What every surface reading this model supplies, tab or not. */
+interface InstallModelArgs {
+  type: Client['type']
+  /** `Clients.systemMeta` — the three records `docs/rules/clients.md` describes. */
+  systemMeta: ClientSystemMeta | null | undefined
+  /** Where the map runs (`mapSite`): as saved, or overlaid with what is being typed. */
+  site: MapPagesClient['site']
+  /** `Clients.language`, which names the atlas address's language until a check has. */
+  language?: string | null
+  /** `null` until the volunteer has chosen one; the situation needs none, the steps do. */
+  track: Track | null
+  /** True while the tab is running verification or the checks. */
+  busy?: boolean
+}
+
 /**
  * The whole tab's state, from the record and the chosen address.
  *
@@ -97,23 +112,7 @@ export interface InstallModel {
  * visible — a site that looks perfect to whoever installed it and is
  * unindexable.
  */
-export function buildInstallModel(args: {
-  type: Client['type']
-  /**
-   * `Clients.systemMeta`: every page a check loaded (`pages`), every page the map reported
-   * (`embedMetadata`), and every page the site named before anyone opened it
-   * (`nominatedPages`).
-   */
-  systemMeta: ClientSystemMeta | null | undefined
-  /** Where the map runs (`mapSite`): as saved, or overlaid with what is being typed. */
-  site: MapPagesClient['site']
-  /** `Clients.language`, which names the atlas address's language until a check has. */
-  language?: string | null
-  /** `null` until the volunteer has chosen one; the situation needs none, the steps do. */
-  track: Track | null
-  /** True while the tab is running verification or the checks. */
-  busy?: boolean
-}): InstallModel {
+export function buildInstallModel(args: InstallModelArgs): InstallModel {
   const { systemMeta, site, track, busy = false } = args
   const embedMetadata = systemMeta?.embedMetadata
   // The chosen track, else the stored one: a surface with no tab open has only the record.
@@ -372,14 +371,7 @@ function appSituation(candidate: ReportedMount | null, busy: boolean): InstallSi
 }
 
 /** What the record alone says, for a surface that is not the tab. */
-interface RecordArgs {
-  type: Client['type']
-  /** Where the map runs (`mapSite`). */
-  site: Client['site'] | null | undefined
-  /** `Clients.language`, which names the atlas address's language until a check has. */
-  language: string | null | undefined
-  /** `Clients.systemMeta`: the checks' records, the map's reports and the site's nominations. */
-  systemMeta: ClientSystemMeta | null | undefined
+interface RecordArgs extends Omit<InstallModelArgs, 'track' | 'busy'> {
   owned: boolean
   region: RegionStanding
 }
@@ -399,14 +391,9 @@ export function installForRecord(args: RecordArgs): {
   model: InstallModel
   milestones: Milestone[]
 } {
-  const { type, site, systemMeta, owned, region } = args
-  const model = buildInstallModel({
-    type,
-    systemMeta,
-    site,
-    language: args.language,
-    track: null,
-  })
+  const { owned, region, ...client } = args
+  const model = buildInstallModel({ ...client, track: null })
+  const { type, site } = client
   return {
     model,
     milestones: buildMilestones({

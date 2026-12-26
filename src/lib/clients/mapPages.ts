@@ -25,6 +25,7 @@ import {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { isValidLocale, localeForLanguage } from '@/lib/locales'
+import type { ClientSystemMeta } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -58,6 +59,8 @@ export interface MapPage {
 /** The `clients` fields the list is read from. Any of them may be missing from a narrow read. */
 export interface MapPagesClient extends MapPageRow {
   language?: string | null
+  /** The reports and the nominations too, which {@link MapPageRow} deliberately leaves out. */
+  systemMeta?: ClientSystemMeta | null
 }
 
 /**
@@ -351,9 +354,7 @@ export function languagePageCandidates(
 ): string[] {
   const { site } = client
   const { embedMetadata, nominatedPages } = client.systemMeta ?? {}
-  // A narrow read that selected neither store — the ownership resolvers' — answers before
-  // `chosenPages` is computed, as it did when reports were the only source.
-  if (!site?.domain || (!embedMetadata && !nominatedPages)) return []
+  if (!site?.domain) return []
   const hosts = siteHosts(site.domain)
   const choices = languageChoices(client)
   const counting = chosenPages(client, stored)

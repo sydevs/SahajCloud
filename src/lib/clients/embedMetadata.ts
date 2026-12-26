@@ -94,9 +94,6 @@ export const MAX_MOUNT_KEY_LENGTH = 512
  * `additionalProperties` on the root is the record schema itself — the keys are
  * mount URLs, which no schema can enumerate. `additionalProperties: false` on
  * each record is the point: a writer that invents a key is rejected.
- *
- * ⚠ **`title` is what names the generated interface**, since a namespace sits under a
- * property of `systemMeta` rather than at a field of its own.
  */
 export const embedMetadataJsonSchema: JSONSchema4 = {
   title: 'ClientEmbedMetadata',

@@ -175,47 +175,6 @@ const mapPageRecordSchema: JSONSchema4 = {
 }
 
 /**
- * Every map page the checks have loaded, keyed by `origin + pathname`.
- *
- * ⚠ **`title` is what names the generated interface**, as for every namespace of
- * `systemMeta`: the schema sits under a property rather than at a field of its own.
- */
-const mapPagesSchema: JSONSchema4 = {
-  title: 'ClientMapPages',
-  type: 'object',
-  description:
-    'Every map page we loaded ourselves. “routingProbe” says whether addresses under the page work, which decides the shape of public links. None yet means “query”.',
-  additionalProperties: mapPageRecordSchema,
-}
-
-/**
- * Pages the site named as translations of a page the map runs on, keyed as the reports
- * beside them are; `mergeNominations` in `@/lib/clients/embedMetadata` is the merge.
- *
- * Closed, and both keys required, as `embedMetadata`'s records are: the report endpoint is
- * the namespace's one writer, so a record missing a key or inventing one is a bug rather
- * than an old row.
- */
-const nominatedPagesSchema: JSONSchema4 = {
-  title: 'ClientNominatedPages',
-  type: 'object',
-  description:
-    'Pages the site named as translations of a page the map runs on, before anyone opened them. Each counts for its language once the nightly check has loaded it.',
-  additionalProperties: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['locale', 'lastSeen'],
-    properties: {
-      locale: { type: 'string', description: 'The language the site publishes this page in.' },
-      lastSeen: {
-        type: 'string',
-        description: 'ISO 8601 stamp of the most recent report naming this page.',
-      },
-    },
-  },
-}
-
-/**
  * A row's `site` group: from the read itself when its `select` carried it, else one
  * memoized read by id — the widget selects `allowedDomains` and `canonical`, never
  * `site`. Read without `req`: an afterRead also runs on a write's response, and a
@@ -953,15 +912,37 @@ export const Clients: CollectionConfig = {
           ],
         },
         systemMetaField({
-          // Written by the checks (`pages`) and by `POST /api/clients/report`
-          // (`embedMetadata`, `nominatedPages`), each in raw SQL on the namespace's own
-          // path. Only a check ever reshapes a public URL, so a forged report can
-          // nominate a page and no more (sydevs/SahajAtlasWeb#667).
+          // Only a check ever reshapes a public URL, so a forged report can nominate a
+          // page and no more (sydevs/SahajAtlasWeb#667).
           schemaTitle: 'ClientSystemMeta',
           namespaces: {
-            pages: mapPagesSchema,
+            // Raw, not Zod: `mapPageRecordSchema` splices three const arrays.
+            pages: {
+              title: 'ClientMapPages',
+              type: 'object',
+              description:
+                'Every map page we loaded ourselves. “routingProbe” says whether addresses under the page work, which decides the shape of public links. None yet means “query”.',
+              additionalProperties: mapPageRecordSchema,
+            },
             embedMetadata: embedMetadataJsonSchema,
-            nominatedPages: nominatedPagesSchema,
+            // Closed, and both keys required, as `embedMetadata`'s records are: the report
+            // endpoint is the one writer, so a record missing a key or inventing one is a
+            // bug rather than an old row.
+            nominatedPages: z
+              .record(
+                z.string(),
+                z.strictObject({
+                  locale: z.string().describe('The language the site publishes this page in.'),
+                  lastSeen: z
+                    .string()
+                    .describe('ISO 8601 stamp of the most recent report naming this page.'),
+                }),
+              )
+              .meta({
+                title: 'ClientNominatedPages',
+                description:
+                  'Pages the site named as translations of a page the map runs on, before anyone opened them. Each counts for its language once the nightly check has loaded it.',
+              }),
           },
           admin: {
             description:

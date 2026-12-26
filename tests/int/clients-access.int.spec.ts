@@ -535,22 +535,15 @@ describe('Clients access', () => {
       rest(`/api/clients/${writerClient.id}`, { method: 'PATCH', json, apiKey: WRITER_API_KEY })
 
     /** The committed row. `overrideAccess: true`, because the PATCH is the thing under test. */
-    const readWriter = async () =>
+    const readClient = async (id: number) =>
       (await payload.findByID({
         collection: 'clients',
-        id: writerClient.id,
+        id,
         depth: 0,
         overrideAccess: true,
       })) as Client
-
-    /** The same, for the row the admin counterpart writes. */
-    const readManaged = async () =>
-      (await payload.findByID({
-        collection: 'clients',
-        id: managedClient.id,
-        depth: 0,
-        overrideAccess: true,
-      })) as Client
+    const readWriter = () => readClient(writerClient.id)
+    const readManaged = () => readClient(managedClient.id)
 
     /**
      * A forged snapshot of what the VerifyEmbeds job is the only writer of.
@@ -681,12 +674,10 @@ describe('Clients access', () => {
     })
 
     it('leaves an admin writing every one of those fields', async () => {
-      // The counterpart that keeps the refusals honest: the same claim, on an
-      // equally unclaimed region, lands and resolves an owner. Without it every
-      // `toBeUndefined` above would pass against a claim path that never worked.
-      //
-      // The verified snapshot is seeded the way `persistMapPage` writes it, past field
-      // access, because the case above is that nobody types it.
+      // The counterpart that keeps the refusals honest: the same claim, on an equally
+      // unclaimed region, lands and resolves an owner. Without it every `toBeUndefined`
+      // above would pass against a claim path that never worked. Its snapshot is seeded
+      // the way `persistMapPage` writes it, since the case above is that nobody types it.
       await payload.update({
         collection: 'clients',
         id: managedClient.id,
@@ -697,7 +688,8 @@ describe('Clients access', () => {
         collection: 'clients',
         id: managedClient.id,
         data: {
-          roles: ['sahaj-atlas-client', 'wemeditate-web-client'], // The verified page's own address, or the region would own nothing.
+          roles: ['sahaj-atlas-client', 'wemeditate-web-client'],
+          // The verified page's own address, or the region would own nothing.
           site: { domain: 'atlas-self-update.example', page: '/map' },
           region: managedRegion,
           usage: { highUsageDays: 0 },

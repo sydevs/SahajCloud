@@ -2,6 +2,7 @@ import type { Endpoint } from 'payload'
 
 import { z } from 'zod'
 
+import { mergeNamespaces, storedNamespace } from '@/lib/atomicWrites/systemMeta'
 import { isPrimaryPage, sameMount, siteHosts } from '@/lib/clients/site'
 import { splitMountKey } from '@/lib/clients/verification'
 import { parseBody, requireManagedClient } from '@/lib/endpoints'
@@ -67,11 +68,11 @@ export const forgetMapPage: Endpoint = {
       if (!pool) throw new Error('forget-page: Postgres pool unavailable')
       await pool.query(
         `UPDATE ${quotedDbSchema(req)}.clients
-         SET system_meta = coalesce(system_meta, '{}'::jsonb) || jsonb_build_object(
-               'pages', coalesce(system_meta -> 'pages', '{}'::jsonb) - $1::text[],
-               'embedMetadata', coalesce(system_meta -> 'embedMetadata', '{}'::jsonb) - $2::text[],
-               'nominatedPages', coalesce(system_meta -> 'nominatedPages', '{}'::jsonb) - $3::text[]
-             )
+         SET ${mergeNamespaces({
+           pages: `${storedNamespace('pages')} - $1::text[]`,
+           embedMetadata: `${storedNamespace('embedMetadata')} - $2::text[]`,
+           nominatedPages: `${storedNamespace('nominatedPages')} - $3::text[]`,
+         })}
          WHERE id = $4`,
         [pages, reports, nominations, client.id],
       )

@@ -28,11 +28,10 @@ import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/ema
 import { buildRegistrationEmailDetails } from './registrationDetails'
 
 /**
- * The client fields the email needs; `logo` must be populated (`depth >= 1`).
- * `enabled`, `canonical.owned`, `site` and `systemMeta.pages` decide the site link: the email
- * links to a service's site only while it owns its region (`ownedHost`).
+ * The client fields the email needs; `logo` must be populated (`depth >= 1`). `enabled`,
+ * `canonical.owned`, `site` and `systemMeta.pages` decide the site link: the email links to a
+ * service's site only while it owns its region (`ownedHost`).
  */
-/** What a registrant email reads off the client: its brand, and its site link's ownership. */
 export const EMAIL_CLIENT_SELECT = {
   color1: true,
   color2: true,

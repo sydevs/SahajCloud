@@ -1,5 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
+import { mergeNamespaces, storedNamespace } from '@/lib/atomicWrites/systemMeta'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
@@ -8,19 +9,16 @@ import { getPgPool, quotedDbSchema } from '@/plugins/usage'
  * from.** Every page lives in one namespace, so a whole-namespace write would make a Check on the
  * atlas address and the same night's run over the other languages discard each other for no reason.
  * `IS NOT DISTINCT FROM` makes a page no check has loaded (`->` answers SQL NULL) a condition.
- *
- * ⚠ **`||` over `jsonb_build_object` leaves the sibling namespaces alone**, where writing
- * `system_meta` whole would discard whatever `POST /api/clients/report` landed meanwhile.
  */
 const updateSql = (quotedSchema: string) => `
   UPDATE ${quotedSchema}.clients
-  SET system_meta = coalesce(system_meta, '{}'::jsonb) || jsonb_build_object(
-        'pages', jsonb_set(coalesce(system_meta -> 'pages', '{}'::jsonb), ARRAY[$1], $2::jsonb, true)
-      ),
+  SET ${mergeNamespaces({
+    pages: `jsonb_set(${storedNamespace('pages')}, ARRAY[$1], $2::jsonb, true)`,
+  })},
       canonical_next_verify_at = coalesce($3, canonical_next_verify_at),
       canonical_owned = CASE WHEN $4::boolean THEN false ELSE canonical_owned END
   WHERE id = $5
-    AND coalesce(system_meta -> 'pages', '{}'::jsonb) -> $1 IS NOT DISTINCT FROM $6::jsonb
+    AND ${storedNamespace('pages')} -> $1 IS NOT DISTINCT FROM $6::jsonb
 `
 
 /**
@@ -89,9 +87,7 @@ export async function pruneMapPages(args: {
   if (!pool) throw new Error('pruneMapPages: Postgres pool unavailable')
   await pool.query(
     `UPDATE ${quotedDbSchema(req)}.clients
-     SET system_meta = coalesce(system_meta, '{}'::jsonb) || jsonb_build_object(
-           'pages', coalesce(system_meta -> 'pages', '{}'::jsonb) - $1::text[]
-         )
+     SET ${mergeNamespaces({ pages: `${storedNamespace('pages')} - $1::text[]` })}
      WHERE id = $2`,
     [[...stale], clientId],
   )

@@ -260,11 +260,15 @@ export function isPrimaryPage(
  * A `clients` row as every map-page reader needs it: where the atlas lives, and what the checks
  * stored for each page. One declaration, extended by `MapPagesClient` and {@link OwnershipFields}
  * rather than restated (#1396).
+ *
+ * ⚠ **`pages` alone, though the column carries three namespaces.** Ownership is built from what
+ * a check loaded and from nothing a key holder sent, so the reports stay unreachable from here
+ * (`regionOwners.ts`); `MapPagesClient` is what widens to them.
  */
 export interface MapPageRow {
   site?:
     (SiteFields & { languagePages?: ClientLanguagePageChoices; track?: SiteTrack | null }) | null
-  systemMeta?: ClientSystemMeta | null
+  systemMeta?: Pick<ClientSystemMeta, 'pages'> | null
 }
 
 /**

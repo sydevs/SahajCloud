@@ -3,6 +3,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
+import { mergeNamespaces, storedNamespace } from '@/lib/atomicWrites/systemMeta'
 import { homeRouteSchema, pageBaseSchema, ROUTING_MODES } from '@/lib/clients/canonical'
 import {
   EMBED_MODES,
@@ -29,18 +30,15 @@ import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
  * read-modify-write window; `- $2::text[]` caps for real.
  *
  * **Both namespaces move in the one statement**, because one report decides both and two
- * statements would be two chances to land half a report. The outer `||` leaves `pages` alone, so a
- * check writing the same row keeps its record. It skips the column's JSON Schema validator, safe
- * because every entry is built here from a Zod-validated body.
+ * statements would be two chances to land half a report. It skips the column's JSON Schema
+ * validator, safe because every entry is built here from a Zod-validated body.
  */
 const embedMergeSql = (quotedSchema: string) => `
   UPDATE ${quotedSchema}.clients
-  SET system_meta = COALESCE(system_meta, '{}'::jsonb) || jsonb_build_object(
-        'embedMetadata',
-        (COALESCE(system_meta -> 'embedMetadata', '{}'::jsonb) || $1::jsonb) - $2::text[],
-        'nominatedPages',
-        (COALESCE(system_meta -> 'nominatedPages', '{}'::jsonb) || $3::jsonb) - $4::text[]
-      )
+  SET ${mergeNamespaces({
+    embedMetadata: `(${storedNamespace('embedMetadata')} || $1::jsonb) - $2::text[]`,
+    nominatedPages: `(${storedNamespace('nominatedPages')} || $3::jsonb) - $4::text[]`,
+  })}
   WHERE id = $5
 `
 

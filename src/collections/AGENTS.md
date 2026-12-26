@@ -396,9 +396,7 @@ jsonField({
   Zod only to convert it back buys nothing. It is **not** a list of things
   Zod cannot express: Zod reaches `maxProperties` through `.meta()`, and its
   `enum`/`.nullable()` forms generate the same TypeScript as the bare
-  ones. Assembly, not expressiveness, is the test. ⚠ **A `systemMetaField`
-  namespace is raw whatever its shape** — the `properties` map it joins is
-  assembled, and `title` on it is what names the generated interface.
+  ones. Assembly, not expressiveness, is the test.
 - **Name a `schema` at module level only when it is too big to read beside
   the field** — `ReadinessReport` and `EventQualityReport` — or when it
   splices const arrays from elsewhere. Say which, in one line, above it.
