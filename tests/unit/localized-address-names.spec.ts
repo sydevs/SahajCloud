@@ -54,15 +54,15 @@ describe('localizedNames', () => {
     expect(city.de).toBe(source.city)
   })
 
-  it('drops a typed town ending the street wherever the town reads otherwise', () => {
+  it('drops a typed town ending the street in every locale, as the town is shown beside it', () => {
     const { street } = localizedNames({
       offered: ['kn', 'en'],
       source: { street: 'M. G. Road, KARWAR ', city: 'Karwar' },
       found: { en: { street: null, city: 'Karwar' }, kn: { street: null, city: 'ಕಾರವಾರ' } },
     })
     expect(street.kn).toBe('M. G. Road')
-    expect(street.en).toBe('M. G. Road, KARWAR ')
-    expect(street.de).toBe('M. G. Road, KARWAR ')
+    expect(street.en).toBe('M. G. Road')
+    expect(street.de).toBe('M. G. Road')
   })
 
   it('keeps a street naming its town before the end, and names one that is only the town', () => {
