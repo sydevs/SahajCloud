@@ -170,8 +170,10 @@ describe('glossary.json', () => {
   const declaredEnglish = declaredText()
   const languages = new Set<string>(localeLanguages())
   // `todoEntries` and `styleFor` are only ever given a machine locale, so `en` is a key
-  // nothing resolves — the three proper nouns' English is `term.en` itself.
-  const machine = [...new Set(machineLocales().map(baseLanguage))]
+  // nothing resolves — the three proper nouns' English is `term.en` itself. Two shapes,
+  // because a key read off the file is a `string` and a key this spec iterates indexes a
+  // `Partial<Record<BaseLanguage, …>>`; one collection types only one of those.
+  const machine = machineLocales().map(baseLanguage)
   const machineKeys = new Set<string>(machine)
   // Derived, never listed: `todoEntries` attaches a term by `includes` against each key's
   // English, so a list of its own would pin today's spelling of a term as a rule, and a
