@@ -2,7 +2,7 @@
 /**
  * Give every Mapbox-identified region its own point (`latitude` / `longitude`) and its name on
  * the atlas in every locale (`placeName`), every country and state its `isoCode`, and every place
- * but a venue its `bbox`: what the Regions `fillRegionPoint` and `renameOnAtlas` hooks do on a
+ * but a venue its `bbox`: what the Regions `fillRegionPoint` and `fillPlaceName` hooks do on a
  * save, from one lookup per row.
  *
  * **A dry run unless `--apply` is passed.** A failed lookup, or a write the collection refuses,
@@ -21,7 +21,7 @@ import {
   lookupRegionPlace,
   nameRegion,
   namedFromMapbox,
-} from '../src/collections/Regions/hooks/renameOnAtlas'
+} from '../src/collections/Regions/hooks/fillPlaceName'
 import { circleBbox, withMinimumSide } from '../src/lib/geography/bbox'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'

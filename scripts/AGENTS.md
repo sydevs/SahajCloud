@@ -56,7 +56,7 @@ document and its latest version before you write.
 - **`backfill-region-points.ts`** — fills `latitude` / `longitude` and the name on the atlas
   (`placeName`, every locale) for Mapbox-identified regions that have none, `isoCode` for countries
   and states that have none, and `bbox` for every place but a venue (what the Regions
-  `fillRegionPoint` and `renameOnAtlas` hooks do on a save), from one request per row. Names are
+  `fillRegionPoint` and `fillPlaceName` hooks do on a save), from one request per row. Names are
   written below the hooks and purge no edge cache. ⚠ **A dry run until
   `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
   Local API, so each write runs the collection's hooks — except a row needing only its box, which

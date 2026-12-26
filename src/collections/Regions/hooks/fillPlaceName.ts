@@ -12,11 +12,11 @@ import type { Region } from '@/payload-types'
 import { quotedDbSchema } from '@/plugins/usage'
 
 /**
- * afterChange: keep a region's name on the atlas current. A create, a new place, or a level
- * change into or out of venue rewrites `placeName` (`nameRegion`); that or a rename then queues
- * `refreshEventLabels`, since a class auto-titled from the region is listed under a stored label.
+ * afterChange: fill `placeName`, the region's name on the atlas, from Mapbox on a create, a new
+ * place, or a level change into or out of venue (`nameRegion`). That or a rename of `name` then
+ * queues `refreshEventLabels`, since a class auto-titled from the region keeps a stored label.
  */
-export const renameOnAtlas: CollectionAfterChangeHook<Region> = async ({
+export const fillPlaceName: CollectionAfterChangeHook<Region> = async ({
   data,
   doc,
   operation,
@@ -41,7 +41,7 @@ export const renameOnAtlas: CollectionAfterChangeHook<Region> = async ({
   runQueueSoon({
     payload: req.payload,
     queue: 'default',
-    label: 'renameOnAtlas',
+    label: 'fillPlaceName',
     context: { regionId: doc.id },
     afterCommit: true,
   })
