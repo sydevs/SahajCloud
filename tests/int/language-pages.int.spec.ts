@@ -12,7 +12,7 @@ import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
  * The VerifyEmbeds pass over a service's pages in other languages (sydevs/SahajAtlasWeb#667),
- * now that every page's record sits in one column (#1396): what reaches `canonical.pages`,
+ * now that every page's record sits in one namespace (#1396): what reaches `systemMeta.pages`,
  * which keys a pass prunes, and that a Check on the atlas address and the same run's other
  * languages both keep their result. The fold's matrix is in `tests/unit/map-pages.spec.ts`.
  */
@@ -50,8 +50,7 @@ describe('the nightly pass over a service’s map pages', () => {
       label,
       site: { domain: DOMAIN, page: '/fr/carte' },
       language: 'fr',
-      embedMetadata,
-      ...(nominatedPages ? { nominatedPages } : {}),
+      systemMeta: { embedMetadata, nominatedPages },
     } as never)
 
   const verifiedAt = (mount: string, locale: string): VerificationResult => ({
@@ -71,7 +70,7 @@ describe('the nightly pass over a service’s map pages', () => {
 
   const pagesOf = async (id: number) =>
     (await payload.findByID({ collection: 'clients', id, depth: 0, overrideAccess: true }))
-      .canonical?.pages
+      .systemMeta?.pages
 
   beforeAll(async () => {
     const env = await createTestEnvironment()

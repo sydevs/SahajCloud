@@ -19,7 +19,11 @@ import type {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
 import { addDays } from '@/lib/eventVerification/periods'
-import type { ClientEmbedOptions, ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
+import type {
+  ClientEmbedOptions,
+  ClientLanguagePageChoices,
+  ClientSystemMeta,
+} from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /** What every part of the CMS knows of a track. The Install tab adds its wording (`TRACK_META`). */
@@ -178,7 +182,7 @@ export function hasSiteDomain(domain: string | null | undefined): boolean {
  * `origin + pathname`, always `https` on the bare host.
  *
  * ⚠ **The one spelling of that key** (#1396). It is the identity of a record in
- * `canonical.pages`, so a second spelling files a record where nothing looks for
+ * `systemMeta.pages`, so a second spelling files a record where nothing looks for
  * it. `splitMountKey` is its inverse.
  */
 export function mapPageKey(
@@ -260,7 +264,7 @@ export function isPrimaryPage(
 export interface MapPageRow {
   site?:
     (SiteFields & { languagePages?: ClientLanguagePageChoices; track?: SiteTrack | null }) | null
-  canonical?: { pages?: ClientMapPages | null } | null
+  systemMeta?: ClientSystemMeta | null
 }
 
 /**
@@ -273,13 +277,13 @@ export interface MapPageRow {
  */
 export function setupPageRecord(row: MapPageRow): MapPageRecord | null {
   const key = primaryPageUrl(row.site)
-  return (key && row.canonical?.pages?.[key]) || null
+  return (key && row.systemMeta?.pages?.[key]) || null
 }
 
 /** The fields region ownership reads off a `clients` row. */
 export interface OwnershipFields extends MapPageRow {
   enabled?: boolean | null
-  canonical?: (MapPageRow['canonical'] & { owned?: boolean | null }) | null
+  canonical?: { owned?: boolean | null } | null
 }
 
 /**
@@ -313,7 +317,7 @@ export function ownedHost(row: OwnershipFields): string | null {
 
 /** A report from the page being installed, as {@link reportedMountsFor} finds it. */
 export interface ReportedMount {
-  /** The `origin + pathname` key `embedMetadata` is keyed by. */
+  /** The `origin + pathname` key `systemMeta.embedMetadata` is keyed by. */
   key: string
   host: string
   mount: string

@@ -4,7 +4,6 @@ import { APIError } from 'payload'
 
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
 import type { RoutingMode } from '@/lib/clients/canonical'
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { regionHolder } from '@/lib/clients/regionClaim'
 import {
   primaryPageUrl,
@@ -168,7 +167,7 @@ async function claimRegion(req: PayloadRequest, client: Client): Promise<ClaimRe
   }
 
   // The address is set (the caller refused a service without one), so this is its own domain's.
-  const [report] = reportedMountsFor(client.embedMetadata as EmbedMetadata | null, client.site)
+  const [report] = reportedMountsFor(client.systemMeta?.embedMetadata, client.site)
   if (!report) {
     return {
       status: 'unknown-mount',

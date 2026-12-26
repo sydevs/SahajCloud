@@ -26,7 +26,7 @@ export const SahajAtlasConfig: GlobalConfig = {
       relationTo: 'clients',
       // An **override**, never a replacement (#652). A region with no owning ancestor falls back
       // to the `WEMEDITATE_WEB_URL` surface, the one canonical target nobody verifies. Naming a
-      // client here takes its URL from `canonical.pages`, as every owner does, and adds a sitemap.
+      // client here takes its URL from `systemMeta.pages`, as every owner does, and adds a sitemap.
       //
       // Unset, or a client that cannot publish a canonical, leaves the env-var fallback alone.
       admin: {

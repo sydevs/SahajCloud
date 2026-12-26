@@ -3,7 +3,7 @@ import type { CollectionConfig, Condition, Field, FieldAccess, PayloadRequest, T
 
 import { z } from 'zod'
 
-import { colorField, legacyMigrationFields, secretField } from '@/fields'
+import { colorField, legacyMigrationFields, secretField, systemMetaField } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { previewTargetField } from '@/fields/previewTargetField'
 import { secretFieldEndpoints } from '@/fields/secretField/endpoints'
@@ -169,6 +169,47 @@ const mapPageRecordSchema: JSONSchema4 = {
             enum: [...VERIFICATION_FAILURE_REASONS, ...VERIFICATION_INCONCLUSIVE_REASONS],
           },
         },
+      },
+    },
+  },
+}
+
+/**
+ * Every map page the checks have loaded, keyed by `origin + pathname`.
+ *
+ * ⚠ **`title` is what names the generated interface**, as for every namespace of
+ * `systemMeta`: the schema sits under a property rather than at a field of its own.
+ */
+const mapPagesSchema: JSONSchema4 = {
+  title: 'ClientMapPages',
+  type: 'object',
+  description:
+    'Every map page we loaded ourselves. “routingProbe” says whether addresses under the page work, which decides the shape of public links. None yet means “query”.',
+  additionalProperties: mapPageRecordSchema,
+}
+
+/**
+ * Pages the site named as translations of a page the map runs on, keyed as the reports
+ * beside them are; `mergeNominations` in `@/lib/clients/embedMetadata` is the merge.
+ *
+ * Closed, and both keys required, as `embedMetadata`'s records are: the report endpoint is
+ * the namespace's one writer, so a record missing a key or inventing one is a bug rather
+ * than an old row.
+ */
+const nominatedPagesSchema: JSONSchema4 = {
+  title: 'ClientNominatedPages',
+  type: 'object',
+  description:
+    'Pages the site named as translations of a page the map runs on, before anyone opened them. Each counts for its language once the nightly check has loaded it.',
+  additionalProperties: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['locale', 'lastSeen'],
+    properties: {
+      locale: { type: 'string', description: 'The language the site publishes this page in.' },
+      lastSeen: {
+        type: 'string',
+        description: 'ISO 8601 stamp of the most recent report naming this page.',
       },
     },
   },
@@ -890,28 +931,6 @@ export const Clients: CollectionConfig = {
               admin: { disabled: true },
             },
             {
-              type: 'collapsible',
-              label: 'Pages checked by us',
-              admin: { initCollapsed: true },
-              fields: [
-                jsonField({
-                  // Written only by the VerifyEmbeds job and verify-on-demand, from what
-                  // the CMS saw on each page itself — never by a client report, so a
-                  // forged report can nominate a page but never reshape a public URL
-                  // (sydevs/SahajAtlasWeb#667).
-                  name: 'pages',
-                  label: false,
-                  schemaTitle: 'ClientMapPages',
-                  schema: { type: 'object', additionalProperties: mapPageRecordSchema },
-                  admin: {
-                    readOnly: true,
-                    description:
-                      'Every map page we loaded ourselves. “routingProbe” says whether addresses under the page work, which decides the shape of public links. None yet means “query”.',
-                  },
-                }),
-              ],
-            },
-            {
               name: 'nextVerifyAt',
               type: 'date',
               // A real indexed column, not part of the JSON above: it is the
@@ -933,65 +952,22 @@ export const Clients: CollectionConfig = {
             },
           ],
         },
-        {
-          type: 'collapsible',
-          label: 'Pages reported by the widget',
-          admin: { initCollapsed: true },
-          fields: [
-            jsonField({
-              // Observed data, not configuration — written only by
-              // `POST /api/clients/report`, hence read-only here. One record per
-              // mount, keyed by origin + pathname; see ./embedMetadata.ts.
-              name: 'embedMetadata',
-              label: false,
-              access: adminWrites,
-              schemaTitle: 'ClientEmbedMetadata',
-              schema: embedMetadataJsonSchema,
-              admin: {
-                readOnly: true,
-                description:
-                  'What the map said about each page it opened on. “routing” is what the embed asked for, so it can differ from our own check.',
-              },
-            }),
-          ],
-        },
-        {
-          type: 'collapsible',
-          label: 'Pages the site says it has',
-          admin: { initCollapsed: true },
-          fields: [
-            jsonField({
-              // Named by the site rather than observed on it — written only by
-              // `POST /api/clients/report`, from the pages the host page lists
-              // as its own translations. Keyed by origin + pathname, as the
-              // reports beside it are; `mergeNominations` in
-              // @/lib/clients/embedMetadata is the merge.
-              name: 'nominatedPages',
-              label: false,
-              access: adminWrites,
-              schemaTitle: 'ClientNominatedPages',
-              // Closed, and both keys required, as `embedMetadata`'s records are:
-              // the report endpoint is the column's one writer, so a record
-              // missing a key or inventing one is a bug rather than an old row.
-              schema: z
-                .record(
-                  z.string(),
-                  z.strictObject({
-                    locale: z.string().describe('The language the site publishes this page in.'),
-                    lastSeen: z
-                      .string()
-                      .describe('ISO 8601 stamp of the most recent report naming this page.'),
-                  }),
-                )
-                .nullable(),
-              admin: {
-                readOnly: true,
-                description:
-                  'Pages the site named as translations of a page the map runs on, before anyone opened them. Each counts for its language once the nightly check has loaded it.',
-              },
-            }),
-          ],
-        },
+        systemMetaField({
+          // Written by the checks (`pages`) and by `POST /api/clients/report`
+          // (`embedMetadata`, `nominatedPages`), each in raw SQL on the namespace's own
+          // path. Only a check ever reshapes a public URL, so a forged report can
+          // nominate a page and no more (sydevs/SahajAtlasWeb#667).
+          schemaTitle: 'ClientSystemMeta',
+          namespaces: {
+            pages: mapPagesSchema,
+            embedMetadata: embedMetadataJsonSchema,
+            nominatedPages: nominatedPagesSchema,
+          },
+          admin: {
+            description:
+              'Every map page: the ones we loaded ourselves, the ones the map reported, and the ones the site says it has.',
+          },
+        }),
       ],
     },
     ...legacyMigrationFields([

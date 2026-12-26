@@ -153,8 +153,8 @@ describe('atlasSitemap endpoint', () => {
       roles: ['sahaj-atlas-client'],
       region: args.regionId,
       site: { domain: args.domain, page: args.mount },
-      canonical: {
-        owned: true,
+      canonical: { owned: true },
+      systemMeta: {
         pages: { [`https://${args.domain}${args.mount}`]: testData.mapPageRecord(args) },
       },
       enabled: true,
@@ -574,7 +574,7 @@ describe('atlasSitemap endpoint', () => {
           collection: 'clients',
           id: Number(nlClient!.id),
           data: {
-            canonical: {
+            systemMeta: {
               pages: Object.fromEntries(
                 [{ mount: NL_MOUNT }, ...others].map((page) => [
                   `https://${NL_DOMAIN}${page.mount}`,

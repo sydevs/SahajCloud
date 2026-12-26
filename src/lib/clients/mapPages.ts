@@ -2,7 +2,7 @@
  * Every page a service's map runs on, one list for every reader (sydevs/SahajAtlasWeb#667): the
  * Install tab's "Your map pages", the requesting page's home view, and each language's page.
  *
- * **One store lies behind it** (#1396): `canonical.pages` holds one record per page, the atlas
+ * **One store lies behind it** (#1396): `systemMeta.pages` holds one record per page, the atlas
  * address included, written only by a check that loaded that page. A page no check has loaded is
  * listed as unchecked — from its report, or from the site naming it (`nominatedPages`, #1414). A
  * page speaks the language a check saw the map run in; until one has, the record names
@@ -13,7 +13,6 @@
  */
 import type { RoutingMode } from '@/lib/clients/canonical'
 import { isHomeRoute, isValidCanonicalDomain } from '@/lib/clients/canonical'
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import type { MapPageRow } from '@/lib/clients/site'
 import {
   asksInSiteLanguage,
@@ -26,7 +25,6 @@ import {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { CANONICAL_FAILURE_LIMIT, splitMountKey } from '@/lib/clients/verification'
 import { isValidLocale, localeForLanguage } from '@/lib/locales'
-import type { ClientNominatedPages } from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /**
@@ -60,8 +58,6 @@ export interface MapPage {
 /** The `clients` fields the list is read from. Any of them may be missing from a narrow read. */
 export interface MapPagesClient extends MapPageRow {
   language?: string | null
-  embedMetadata?: EmbedMetadata | null
-  nominatedPages?: ClientNominatedPages
 }
 
 /**
@@ -78,8 +74,8 @@ export const MAX_LANGUAGE_PAGE_CANDIDATES = 8
  * left to the next night. ⚠ A report re-labels a page a check placed; it never makes one count.
  */
 function checkedLocale(client: MapPagesClient, key: string | null): string | null {
-  const verified = key ? client.canonical?.pages?.[key]?.verified : undefined
-  const report = key ? client.embedMetadata?.[key] : undefined
+  const verified = key ? client.systemMeta?.pages?.[key]?.verified : undefined
+  const report = key ? client.systemMeta?.embedMetadata?.[key] : undefined
   if (!verified) return null
   const locale =
     report?.locale && report.lastSeen > (verified.at ?? '') ? report.locale : verified.locale
@@ -149,7 +145,7 @@ interface PageKey {
  */
 function reportedHomes(client: MapPagesClient, hosts: readonly string[]): Map<string, string> {
   const newest = new Map<string, { home?: unknown; lastSeen: string }>()
-  for (const [key, record] of Object.entries(client.embedMetadata ?? {})) {
+  for (const [key, record] of Object.entries(client.systemMeta?.embedMetadata ?? {})) {
     const parts = splitMountKey(key)
     if (!parts || !hosts.includes(normalizeHost(parts.domain) ?? '')) continue
     const mount = normalizeMountPath(parts.mount)
@@ -224,17 +220,22 @@ function pageKeys(client: MapPagesClient, candidates: readonly string[] = []): P
   // The chosen pages first: the atlas address can speak the setting's language over its marker's.
   for (const [locale, mount] of Object.entries(languageChoices(client)))
     add(mapPageKey(client.site?.domain, mount), locale)
-  for (const key of Object.keys(client.canonical?.pages ?? {})) add(key, checkedLocale(client, key))
+  for (const key of Object.keys(client.systemMeta?.pages ?? {}))
+    add(key, checkedLocale(client, key))
   // A report is an observation and a nomination only a claim, so where both name one page the
   // report's language wins — `add` keeps the first answer for a key.
   for (const key of candidates)
-    add(key, client.embedMetadata?.[key]?.locale ?? client.nominatedPages?.[key]?.locale)
+    add(
+      key,
+      client.systemMeta?.embedMetadata?.[key]?.locale ??
+        client.systemMeta?.nominatedPages?.[key]?.locale,
+    )
   return [...keys.values()]
 }
 
 /** The store and the reports, read once for however many passes a caller makes over them. */
 function pageReader(client: MapPagesClient): (candidates?: readonly string[]) => MapPage[] {
-  const stored = client.canonical?.pages ?? {}
+  const stored = client.systemMeta?.pages ?? {}
   const homes = reportedHomes(client, siteHosts(client.site?.domain))
   return (candidates = []) =>
     pageKeys(client, candidates).map((page) => pageFrom(client.site, homes, page, stored[page.key]))
@@ -348,7 +349,8 @@ export function languagePageCandidates(
   client: MapPagesClient,
   stored: readonly MapPage[] = storedPages(client),
 ): string[] {
-  const { embedMetadata, nominatedPages, site } = client
+  const { site } = client
+  const { embedMetadata, nominatedPages } = client.systemMeta ?? {}
   // A narrow read that selected neither store — the ownership resolvers' — answers before
   // `chosenPages` is computed, as it did when reports were the only source.
   if (!site?.domain || (!embedMetadata && !nominatedPages)) return []

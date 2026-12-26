@@ -391,12 +391,14 @@ jsonField({
 - **A raw `JSONSchema4` `schema` is for a shape assembled as data** — a
   `properties` map built by `Object.fromEntries` (`stringsSchema`), or
   `enum`s spliced from an exported const array
-  (`Clients.canonical.pages`, `UserSubmissions.screeningResult`,
-  `Clients.embedMetadata`). Round-tripping such a shape through Zod only
-  to convert it back buys nothing. It is **not** a list of things Zod
-  cannot express: Zod reaches `maxProperties` through `.meta()`, and its
+  (`Clients.systemMeta.pages`, `UserSubmissions.screeningResult`,
+  `Clients.systemMeta.embedMetadata`). Round-tripping such a shape through
+  Zod only to convert it back buys nothing. It is **not** a list of things
+  Zod cannot express: Zod reaches `maxProperties` through `.meta()`, and its
   `enum`/`.nullable()` forms generate the same TypeScript as the bare
-  ones. Assembly, not expressiveness, is the test.
+  ones. Assembly, not expressiveness, is the test. ⚠ **A `systemMetaField`
+  namespace is raw whatever its shape** — the `properties` map it joins is
+  assembled, and `title` on it is what names the generated interface.
 - **Name a `schema` at module level only when it is too big to read beside
   the field** — `ReadinessReport` and `EventQualityReport` — or when it
   splices const arrays from elsewhere. Say which, in one line, above it.
@@ -404,7 +406,7 @@ jsonField({
   imports.** Declaring one pulls `zod` and a `toJSONSchema` call into
   whatever chunk the module lands in, and an admin `'use client'`
   component reaching it ships both to the browser to describe a shape only
-  the server validates. `Clients.canonical.pages` and
+  the server validates. `Clients.systemMeta.pages` and
   `Managers.notificationPreferences` sit at their fields for that reason.
 - **Every property optional, unless nothing can hold the old shape.**
   Payload validates the column on _every_ save of the document, including

@@ -7,7 +7,7 @@
 import type { ClientMapPageRecord } from '@/payload-types'
 
 /**
- * The `canonical.pages` contract — what the CMS itself has confirmed about one map page, and the
+ * The `systemMeta.pages` contract — what the CMS itself has confirmed about one map page, and the
  * ladder that takes a repeatedly broken one out of service. Pure and side-effect free:
  * {@link nextVerificationState} is the whole state machine, so the three-strikes rule, the
  * `inconclusive` exemption and the backoff are unit-testable on their own.
@@ -317,7 +317,7 @@ export function nextSeoCheckState(args: {
 /**
  * **No second answer may disagree with that verdict** (#644): the readiness marker's copy of the
  * widget's script parameter is never recorded on `verified`, and its report stays a report in
- * `embedMetadata`. Only `@/lib/atlas/canonicalUrl` composes a canonical URL, against
+ * `systemMeta.embedMetadata`. Only `@/lib/atlas/canonicalUrl` composes a canonical URL, against
  * `atlas-url-contract.json`; a hand-composed one drops the slash `safeLoaderPath` needs (#644).
  */
 

@@ -87,17 +87,22 @@ export const EMBED_REPORT_REFRESH_MS = 6 * 60 * 60 * 1000
 export const MAX_MOUNT_KEY_LENGTH = 512
 
 /**
- * JSON Schema for the stored column, wired onto the `embedMetadata` field's
- * `jsonSchema`. Payload generates `Client['embedMetadata']` from this **and**
- * compiles it to a write-time validator, so a malformed record throws a
- * `ValidationError` instead of landing in the column.
+ * JSON Schema for the `embedMetadata` namespace of `Clients.systemMeta`. Payload generates
+ * `ClientEmbedMetadata` from this **and** compiles it to a write-time validator, so a
+ * malformed record throws a `ValidationError` instead of landing in the column.
  *
  * `additionalProperties` on the root is the record schema itself — the keys are
  * mount URLs, which no schema can enumerate. `additionalProperties: false` on
  * each record is the point: a writer that invents a key is rejected.
+ *
+ * ⚠ **`title` is what names the generated interface**, since a namespace sits under a
+ * property of `systemMeta` rather than at a field of its own.
  */
 export const embedMetadataJsonSchema: JSONSchema4 = {
+  title: 'ClientEmbedMetadata',
   type: 'object',
+  description:
+    'What the map said about each page it opened on. “routing” is what the embed asked for, so it can differ from our own check.',
   additionalProperties: {
     type: 'object',
     additionalProperties: false,

@@ -16,7 +16,7 @@ import {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import { formatShortDate } from '@/lib/datetime'
-import type { Client, ClientMapPages, ClientNominatedPages } from '@/payload-types'
+import type { Client, ClientSystemMeta } from '@/payload-types'
 
 import { sizeWarningFor } from './banners'
 import { mapPageRows, mapPagesVerdict } from './mapPageRows'
@@ -99,13 +99,14 @@ export interface InstallModel {
  */
 export function buildInstallModel(args: {
   type: Client['type']
-  embedMetadata: EmbedMetadata | null | undefined
-  /** `nominatedPages` — a page listed from the site naming it, before any visit to it. */
-  nominatedPages: ClientNominatedPages | undefined
+  /**
+   * `Clients.systemMeta`: every page a check loaded (`pages`), every page the map reported
+   * (`embedMetadata`), and every page the site named before anyone opened it
+   * (`nominatedPages`).
+   */
+  systemMeta: ClientSystemMeta | null | undefined
   /** Where the map runs (`mapSite`): as saved, or overlaid with what is being typed. */
   site: MapPagesClient['site']
-  /** `canonical.pages` — every page's record, the atlas address's included. */
-  pages?: ClientMapPages | null
   /** `Clients.language`, which names the atlas address's language until a check has. */
   language?: string | null
   /** `null` until the volunteer has chosen one; the situation needs none, the steps do. */
@@ -113,26 +114,19 @@ export function buildInstallModel(args: {
   /** True while the tab is running verification or the checks. */
   busy?: boolean
 }): InstallModel {
-  const { embedMetadata, site, track, busy = false } = args
+  const { systemMeta, site, track, busy = false } = args
+  const embedMetadata = systemMeta?.embedMetadata
   // The chosen track, else the stored one: a surface with no tab open has only the record.
   const searchListings = hasSearchListings(track?.id ?? site?.track)
   // One store, one lookup: the atlas address's record is whichever `site.page` names (#1396).
-  const verification = setupPageRecord({ site, canonical: { pages: args.pages } })
+  const verification = setupPageRecord({ site, systemMeta })
   const atlasUrl = site?.page ?? null
 
   const reported = reportedMountsFor(embedMetadata, { domain: site?.domain, page: atlasUrl })
   const candidate = reported[0] ?? null
   // A track with no search listings ignores any results stored from an earlier track.
   const results = searchListings ? (verification?.seo?.results ?? []) : []
-  const mapPages = searchListings
-    ? mapPageRows({
-        site,
-        language: args.language,
-        embedMetadata,
-        nominatedPages: args.nominatedPages,
-        canonical: { pages: args.pages },
-      })
-    : []
+  const mapPages = searchListings ? mapPageRows({ site, language: args.language, systemMeta }) : []
   const pages = mapPagesVerdict(mapPages)
   const searchProblems =
     results.filter((result) => result.status === 'fail').length + pages.problems.length
@@ -384,11 +378,8 @@ interface RecordArgs {
   site: Client['site'] | null | undefined
   /** `Clients.language`, which names the atlas address's language until a check has. */
   language: string | null | undefined
-  /** `canonical.pages`, what the checks found on every map page, the atlas address included. */
-  pages: ClientMapPages | null | undefined
-  embedMetadata: EmbedMetadata | null | undefined
-  /** `nominatedPages`, the pages the site named but nobody has opened yet. */
-  nominatedPages: ClientNominatedPages | undefined
+  /** `Clients.systemMeta`: the checks' records, the map's reports and the site's nominations. */
+  systemMeta: ClientSystemMeta | null | undefined
   owned: boolean
   region: RegionStanding
 }
@@ -408,13 +399,11 @@ export function installForRecord(args: RecordArgs): {
   model: InstallModel
   milestones: Milestone[]
 } {
-  const { type, site, embedMetadata, pages, owned, region } = args
+  const { type, site, systemMeta, owned, region } = args
   const model = buildInstallModel({
     type,
-    embedMetadata,
-    nominatedPages: args.nominatedPages,
+    systemMeta,
     site,
-    pages,
     language: args.language,
     track: null,
   })

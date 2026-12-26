@@ -29,8 +29,8 @@ import { buildRegistrationEmailDetails } from './registrationDetails'
 
 /**
  * The client fields the email needs; `logo` must be populated (`depth >= 1`).
- * `enabled`, `site` and `canonical` decide the site link: the email links to a
- * service's site only while it owns its region (`ownedHost`).
+ * `enabled`, `canonical.owned`, `site` and `systemMeta.pages` decide the site link: the email
+ * links to a service's site only while it owns its region (`ownedHost`).
  */
 /** What a registrant email reads off the client: its brand, and its site link's ownership. */
 export const EMAIL_CLIENT_SELECT = {
@@ -41,7 +41,8 @@ export const EMAIL_CLIENT_SELECT = {
   supportEmail: true,
   enabled: true,
   site: true,
-  canonical: { owned: true, pages: true },
+  canonical: { owned: true },
+  systemMeta: true,
 } as const
 
 export type EmailClient = Pick<Client, 'color1' | 'color2' | 'logo' | 'title' | 'supportEmail'> &

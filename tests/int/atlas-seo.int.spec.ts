@@ -195,10 +195,8 @@ describe('atlasSeo endpoint', () => {
       roles: ['sahaj-atlas-client'],
       region: region.uk,
       site: { domain: OWNER_DOMAIN, page: OWNER_MOUNT },
-      canonical: {
-        owned: true,
-        pages: { [OWNER_KEY]: OWNER_PAGE },
-      },
+      canonical: { owned: true },
+      systemMeta: { pages: { [OWNER_KEY]: OWNER_PAGE } },
       enabled: true,
     } as never)
     owner = {
@@ -901,7 +899,7 @@ describe('atlasSeo endpoint', () => {
           collection: 'clients',
           id: owner!.id,
           data: {
-            canonical: {
+            systemMeta: {
               pages: {
                 [OWNER_KEY]: {
                   ...OWNER_PAGE,
@@ -972,8 +970,8 @@ describe('atlasSeo endpoint', () => {
           collection: 'clients',
           id: doc.id,
           data: {
-            canonical: {
-              owned: true,
+            canonical: { owned: true },
+            systemMeta: {
               pages: {
                 [`https://${DOMAIN}/atlas`]: {
                   verified: {
@@ -1056,9 +1054,7 @@ describe('atlasSeo endpoint', () => {
         collection: 'clients',
         id: owner!.id,
         data: {
-          canonical: {
-            pages: { [OWNER_KEY]: OWNER_PAGE, ...pages },
-          },
+          systemMeta: { pages: { [OWNER_KEY]: OWNER_PAGE, ...pages } },
         } as never,
         overrideAccess: true,
       })
