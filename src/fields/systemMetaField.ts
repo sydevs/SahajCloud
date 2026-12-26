@@ -11,8 +11,10 @@ import { jsonField } from './jsonField'
  * The shape is a **JSON Schema**, so no hand-written guard is needed: Payload generates the
  * exact TypeScript type into `payload-types.ts` and validates on write.
  *
- * Never writable through the API. System writers pass `overrideAccess`, skipping field access;
- * for everyone else Payload *deletes the key from the patch* rather than nulling the column
+ * Never writable through the API, on create as much as on update — a seeded namespace is as
+ * much the system's word as a written one, and `Clients.systemMeta.pages` is the sole source of
+ * a published canonical URL. System writers pass `overrideAccess`, skipping field access; for
+ * everyone else Payload *deletes the key from the patch* rather than nulling the column
  * (`beforeValidate/promise.js`), so a save that never rendered the field cannot wipe it.
  */
 export function systemMetaField(options: {
@@ -31,7 +33,7 @@ export function systemMetaField(options: {
       additionalProperties: false,
       properties: options.namespaces,
     },
-    access: { update: () => false },
+    access: { create: () => false, update: () => false },
     admin: {
       readOnly: true,
       description: 'System-managed metadata. Written by hooks, never by hand.',
