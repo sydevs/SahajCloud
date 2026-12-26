@@ -11,11 +11,10 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
 import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
 import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
-
-import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
 import { GLOSSARY, STYLE, TERMS } from '@/lib/glossary'
 import { baseLanguage, localeLanguages } from '@/lib/locales'
 import { machineLocales } from '@/lib/translations/machineFiles'
