@@ -152,9 +152,10 @@ describe('glossary.json', () => {
   // nothing resolves — the three proper nouns' English is `term.en` itself.
   const machine = [...new Set(machineLocales().map(baseLanguage))]
   const machineKeys = new Set<string>(machine)
-  // The terms no declared English string uses as spelled, so no work list attaches them.
-  // Named rather than inferred from a blank `rendering`: a term added blank reaches the
-  // translating agent as its English note alone, which is the defect #1426 fixed.
+  // The terms `todoEntries` attaches to nothing: no schema declares `vibrations`, and
+  // the key that means Self-Realization spells it `Self-Realisation`, which its
+  // `includes` never matches. Named, not inferred from a blank `rendering`, so a term
+  // added blank fails here rather than reaching the agent as #1426's own defect.
   const unrendered = ['Self-Realization', 'vibrations']
 
   it('is not empty, so the cases above are not vacuous', () => {
@@ -205,6 +206,15 @@ describe('glossary.json', () => {
     const styleKeys = new Set<string>(['all', ...machine])
     for (const language of Object.keys(STYLE)) {
       expect(styleKeys.has(language), language).toBe(true)
+    }
+  })
+
+  it('writes a style note for every machine language, and one every language takes', () => {
+    // `styleFor` falls back to `STYLE.all` alone, so a language with no note of its own
+    // loses its form of address with nothing to show for it.
+    expect(STYLE.all).toBeTruthy()
+    for (const language of machine) {
+      expect(STYLE[language], language).toBeTruthy()
     }
   })
 
