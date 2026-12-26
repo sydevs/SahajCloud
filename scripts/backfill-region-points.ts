@@ -2,9 +2,8 @@
 /**
  * Give every Mapbox-identified region its own point (`latitude` / `longitude`) and its name on
  * the atlas in every locale (`placeName`), every country and state its `isoCode`, and every place
- * but a venue its `bbox`: the same lookup the Regions `fillRegionPoint` and `renameOnAtlas` hooks
- * run on a save. The atlas places an online class at its city's point, names it by `placeName`,
- * outlines a country or state by its code, and narrows its place search to a page's box.
+ * but a venue its `bbox`: what the Regions `fillRegionPoint` and `renameOnAtlas` hooks do on a
+ * save, from one lookup per row.
  *
  * **A dry run unless `--apply` is passed.** A failed lookup, or a write the collection refuses,
  * is listed and skipped, never fatal; re-run to retry.
