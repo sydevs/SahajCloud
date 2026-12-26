@@ -42,7 +42,7 @@ describe('per-region canonical webUrl', () => {
     testData.createRegionNode(payload, { prefix: 'mb', slug, level, parent })
 
   /**
-   * A canonical URL is built from the atlas address's own `canonical.pages` — job-written from
+   * A canonical URL is built from the atlas address's own `systemMeta.pages` — job-written from
    * what the CMS observed on the live page — not from the service's `site`, which only says
    * which page is meant. Owning anything needs both `canonical.owned` and a verified snapshot
    * (#633's trust boundary, used by #634); the shape is `routingProbe`, beside `verified` (#644).
