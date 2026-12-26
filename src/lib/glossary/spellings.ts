@@ -16,21 +16,18 @@ import glossaryData from './glossary.json' with { type: 'json' }
 
 export type GlossaryEntry = { heard: string; written: string; language: BaseLanguage[] }
 
+export const GLOSSARY = glossaryData.spellings as GlossaryEntry[]
+
 /**
- * A glossary term as the machine translator's work list carries it. `rendering` is keyed by
- * base language, as `spellings` and `style` are, so a locale resolves through one
- * `baseLanguage` call and `pt-BR` reads `pt`. A regional or misspelled key reads as no
- * rendering at all, silently — `tests/unit/glossary.spec.ts` is what refuses one.
+ * The terms the machine translator's work list carries. A `rendering` key that is regional
+ * or misspelled reads as no rendering at all, silently; `tests/unit/glossary.spec.ts`
+ * refuses one.
  */
-export type GlossaryTerm = {
+export const TERMS = glossaryData.terms as {
   en: string
   note?: string
   rendering?: Partial<Record<BaseLanguage, string>>
-}
-
-export const GLOSSARY = glossaryData.spellings as GlossaryEntry[]
-
-export const TERMS = glossaryData.terms as GlossaryTerm[]
+}[]
 
 /** `all` is a note every language takes, beside each language's own. */
 export const STYLE = glossaryData.style as Partial<Record<BaseLanguage | 'all', string>>
