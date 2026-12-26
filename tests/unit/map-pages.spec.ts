@@ -221,6 +221,20 @@ describe('setupPageLocale', () => {
     expect(setupPageLocale(checked('fr', '/ancienne'))).toBe('en')
   })
 
+  it('follows a report newer than the check, never an older one', () => {
+    // A host that changed its `locale` list: the page reports its new language before a check.
+    const reported = (lastSeen: string, mount = '/carte') => ({
+      ...checked('fr', mount),
+      embedMetadata: { [`https://sahajayoga.fr${mount}`]: report(lastSeen, { locale: 'de' }) },
+    })
+    expect(setupPageLocale(reported('2026-12-02T08:00:00.000Z'))).toBe('de')
+    expect(setupPageLocale(reported('2026-11-30T08:00:00.000Z'))).toBe('fr')
+    // Any checked page, not only the atlas address.
+    const other = countingPages(reported('2026-12-02T08:00:00.000Z', '/paris'))
+    expect(other.get('de')).toMatchObject({ mount: '/paris' })
+    expect(other.has('fr')).toBe(false)
+  })
+
   it('is the setting on a Wix site, whose router asks in it', () => {
     const wix = { ...checked('fr'), site: { ...SITE, track: 'wix' as const } }
     expect(setupPageLocale(wix)).toBe('en')
@@ -433,8 +447,8 @@ describe('nominated pages', () => {
   })
 
   it('is invisible to a read that selected neither store, as the resolvers’ does', () => {
-    // `regionOwners.ts` selects `canonical`, `site`, `region` and `language` only, so a
-    // nomination cannot reach a public URL even if a later reader forgets to exclude it.
+    // `regionOwners.ts` selects no `nominatedPages`, so a nomination cannot reach a public URL
+    // even if a later reader forgets to exclude it.
     expect(languagePageCandidates({ site: SITE, language: 'fr' })).toEqual([])
   })
 })

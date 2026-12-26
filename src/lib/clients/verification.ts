@@ -84,7 +84,8 @@ export type MapPageRecord = ClientMapPageRecord
  * reachable by anyone holding a published key from an allowed origin, so a canonical URL shaped by
  * what a client *reported* could be reshaped by a forged report. A report only ever nominates a
  * candidate; this, written solely by the verification job from what it observed on the live page,
- * is what a canonical URL may be built from.
+ * is what a canonical URL may be built from. ⚠ Bar its `locale`: a newer report names the page's
+ * language (`checkedLocale` in `mapPages.ts`), which moves that page between the site's own languages.
  */
 export type VerifiedEmbed = NonNullable<MapPageRecord['verified']>
 
