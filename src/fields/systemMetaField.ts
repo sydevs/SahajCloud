@@ -3,7 +3,7 @@ import type { JSONField } from 'payload'
 
 import { z } from 'zod'
 
-import { fromZod, isZodType, jsonField } from './jsonField'
+import { jsonField, toJsonSchema } from './jsonField'
 
 /**
  * The namespaced home for system-managed, non-editable, **non-indexable** values: vote
@@ -37,10 +37,7 @@ export function systemMetaField(options: {
       type: 'object',
       additionalProperties: false,
       properties: Object.fromEntries(
-        Object.entries(options.namespaces).map(([name, shape]) => [
-          name,
-          isZodType(shape) ? fromZod(shape) : shape,
-        ]),
+        Object.entries(options.namespaces).map(([name, shape]) => [name, toJsonSchema(shape)]),
       ),
     },
     access: { create: () => false, update: () => false },

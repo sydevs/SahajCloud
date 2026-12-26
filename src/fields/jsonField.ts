@@ -27,7 +27,7 @@ function stripSafeIntegerBounds(ctx: { jsonSchema: Record<string, unknown> }): v
 }
 
 /** Zod 4 marks every schema instance with `_zod`; a plain JSONSchema4 has no such key. */
-export function isZodType(shape: z.ZodType | JSONSchema4): shape is z.ZodType {
+function isZodType(shape: z.ZodType | JSONSchema4): shape is z.ZodType {
   return typeof shape === 'object' && shape !== null && '_zod' in shape
 }
 
@@ -36,11 +36,8 @@ export function isZodType(shape: z.ZodType | JSONSchema4): shape is z.ZodType {
  *
  * **Targeted at Ajv 8, which is what Payload compiles this object with** — not at the
  * `JSONSchema4` type the field is declared as, which never reaches a validator.
- *
- * Exported for `systemMetaField`, which assembles its namespaces into one shape and so cannot
- * hand each to `jsonField`. It answers a shape, never a field, so the rule below still holds.
  */
-export function fromZod(shape: z.ZodType): JSONSchema4 {
+function fromZod(shape: z.ZodType): JSONSchema4 {
   const emitted = z.toJSONSchema(shape, {
     // Ajv 8 implements draft-07 and carries no draft-04 meta-schema, and the two spell
     // exclusive bounds differently: draft-04 emits `{ minimum: 0, exclusiveMinimum: true }`
@@ -56,6 +53,16 @@ export function fromZod(shape: z.ZodType): JSONSchema4 {
   delete emitted.$schema
 
   return emitted as JSONSchema4
+}
+
+/**
+ * A declared shape as the JSON Schema Payload reads.
+ *
+ * Exported for `systemMetaField`, which assembles its namespaces into one shape and so cannot
+ * hand each to `jsonField`. It answers a shape, never a field, so the rule below still holds.
+ */
+export function toJsonSchema(shape: JSONSchema4 | z.ZodType): JSONSchema4 {
+  return isZodType(shape) ? fromZod(shape) : shape
 }
 
 export type JsonFieldOptions = Omit<JSONField, 'jsonSchema' | 'type'> & {
@@ -89,7 +96,7 @@ export function jsonField({ schema, schemaTitle, ...field }: JsonFieldOptions): 
     throw new Error(`jsonField: a schemaTitle is required, got ${JSON.stringify(schemaTitle)}`)
 
   const uri = `${SCHEMA_URI_PREFIX}${slug}`
-  const body = isZodType(schema) ? fromZod(schema) : schema
+  const body = toJsonSchema(schema)
 
   return { ...field, type: 'json', jsonSchema: shared(uri, schemaTitle, body) }
 }

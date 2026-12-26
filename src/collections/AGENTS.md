@@ -363,8 +363,8 @@ hand.
 column.** It takes a `schemaTitle`, a shape, and the rest of the field, and
 derives `type`, `uri`, `fileMatch`, `$id` and `title` from the first two — nothing
 else may build a `jsonSchema` literal, and no `*_SCHEMA_URI` constant exists
-to import. It is the module's only export, so there is no bare `jsonSchema`
-to attach to a field that skipped it.
+to import. The only other export is `toJsonSchema`, which answers a shape rather
+than a field, so there is no bare `jsonSchema` to attach to a field that skipped it.
 
 ```typescript
 jsonField({
