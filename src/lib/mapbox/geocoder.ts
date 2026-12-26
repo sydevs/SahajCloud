@@ -186,8 +186,7 @@ function languageList(languages: readonly string[]): string[] {
 }
 
 /** Every locale's language, which a town lookup asks its answer named in. */
-const TOWN_LANGUAGE_LIST = languageList(localeLanguages())
-const TOWN_LANGUAGES = TOWN_LANGUAGE_LIST.join(',')
+const TOWN_LANGUAGES = languageList(localeLanguages())
 
 /**
  * One geocoded address or city: the point, the matched feature, and the town
@@ -376,7 +375,7 @@ async function askTown(
   token: string,
 ): Promise<ForwardAnswer> {
   if (languages.refused) return fetchForwardFeature(query, token)
-  const answer = await fetchForwardFeature({ ...query, language: TOWN_LANGUAGES }, token)
+  const answer = await fetchForwardFeature({ ...query, language: TOWN_LANGUAGES.join(',') }, token)
   if (answer.status !== 'refused') return answer
   const english = await fetchForwardFeature(query, token)
   // The retry asks the same query, so an answer to it convicts the list alone.
@@ -523,7 +522,7 @@ export async function lookupMapboxPlace(mapboxId: string): Promise<PlaceOutcome>
   if (!mapboxId.trim()) return { status: 'missed' }
 
   // A refused language list is asked again in English alone, so the place is at least found.
-  let answer = await fetchNamedFeature(mapboxId, TOWN_LANGUAGE_LIST, token)
+  let answer = await fetchNamedFeature(mapboxId, TOWN_LANGUAGES, token)
   if (answer.status === 'refused') answer = await fetchNamedFeature(mapboxId, ['en'], token)
   if (answer.status !== 'found') return answer
 
