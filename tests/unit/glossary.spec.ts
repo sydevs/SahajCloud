@@ -8,12 +8,18 @@
  * entry names `pt` as well, so the two languages' prompts are the same string. Verified against
  * `src/lib/glossary/glossary.json` and `src/lib/locales/index.ts`; the `glossary.json` `describe`
  * asserts the shape rather than trusting it.
+ *
+ * The `terms` and `style` cases take no fixture at all — the committed file is the subject,
+ * because a rendering keyed `gr` compiles and reads as blank, so only data can be the gate.
  */
 import { describe, expect, it } from 'vitest'
 
 import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
 import { GLOSSARY } from '@/lib/glossary/spellings'
-import { baseLanguage, LOCALES } from '@/lib/locales'
+import { baseLanguage, localeLanguages } from '@/lib/locales'
+import { machineLocales } from '@/lib/translations/machineFiles'
+
+import { STYLE, TERMS } from '../../scripts/translations-machine-check'
 
 describe('applyGlossary', () => {
   it.each([
@@ -144,7 +150,7 @@ describe('applyGlossary', () => {
 })
 
 describe('glossary.json', () => {
-  const languages = new Set<string>(LOCALES.map((locale) => baseLanguage(locale.code)))
+  const languages = new Set<string>(localeLanguages())
 
   it('is not empty, so the cases above are not vacuous', () => {
     expect(GLOSSARY.length).toBeGreaterThan(10)
@@ -176,6 +182,38 @@ describe('glossary.json', () => {
     // vocabulary record, and the capital rule above is what makes them safe.
     for (const word of ['chakra', 'nadi', 'bandhan', 'puja', 'vibrations']) {
       expect(heard.has(word)).toBe(true)
+    }
+  })
+
+  it('keys every rendering and style note by a base language', () => {
+    // `todoEntries` and `styleFor` both read these through one `baseLanguage`
+    // call, so `gr` or `pt-BR` is not a wrong rendering — it is no rendering at
+    // all, and the pass that reads the work list cannot tell the two apart.
+    for (const term of TERMS) {
+      for (const [language, rendering] of Object.entries(term.rendering ?? {})) {
+        expect(languages.has(language), `${term.en}: ${language}`).toBe(true)
+        expect(language, term.en).not.toContain('-')
+        expect(rendering, `${term.en}: ${language}`).toBe(rendering.trim())
+        expect(rendering.length, `${term.en}: ${language}`).toBeGreaterThan(0)
+      }
+    }
+    for (const language of Object.keys(STYLE)) {
+      if (language === 'all') continue
+      expect(languages.has(language), language).toBe(true)
+      expect(language).not.toContain('-')
+    }
+  })
+
+  it('gives a term it renders at all a rendering in every machine language', () => {
+    // The other direction: a key set that is all valid still drops a locale
+    // silently. A term with no rendering is a deliberate blank (#1426), so the
+    // floor applies to the ones that carry any.
+    const machine = new Set(machineLocales().map(baseLanguage))
+
+    for (const term of TERMS.filter((t) => Object.keys(t.rendering ?? {}).length > 0)) {
+      for (const language of machine) {
+        expect(term.rendering?.[language], `${term.en}: ${language}`).toBeTruthy()
+      }
     }
   })
 

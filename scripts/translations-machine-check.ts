@@ -11,7 +11,7 @@
 
 import glossary from '@/lib/glossary/glossary.json' with { type: 'json' }
 import { GLOSSARY, type GlossaryEntry } from '@/lib/glossary/spellings'
-import { baseLanguage, type LocaleCode } from '@/lib/locales'
+import { baseLanguage, type BaseLanguage, type LocaleCode } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
 import { canonicalText, isFilled, textHash, type TranslationLeaf } from '@/lib/translations/catalog'
@@ -23,14 +23,20 @@ import {
 } from '@/lib/translations/pluralCategories'
 import { markdownLinks } from '@/lib/translations/richText'
 
+/**
+ * A glossary term as the work list carries it. `rendering` and `style` are keyed by base
+ * language, as `spellings` is, so a locale resolves through one `baseLanguage` call and
+ * `pt-BR` reads `pt`. A regional or misspelled key reads as nothing at all here, silently —
+ * `tests/unit/glossary.spec.ts` is what refuses one.
+ */
 interface Term {
   en: string
   note?: string
-  rendering?: Record<string, string>
+  rendering?: Partial<Record<BaseLanguage, string>>
 }
 
-const TERMS = glossary.terms as Term[]
-const STYLE = glossary.style as Record<string, string>
+export const TERMS = glossary.terms as Term[]
+export const STYLE = glossary.style as Partial<Record<BaseLanguage | 'all', string>>
 
 /** The text a leaf's machine values are translated from: its schema English, canonical. */
 const sourceText = (leaf: TranslationLeaf) => canonicalText(leaf, leaf.english)
