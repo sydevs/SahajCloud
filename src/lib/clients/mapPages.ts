@@ -77,9 +77,10 @@ export const MAX_LANGUAGE_PAGE_CANDIDATES = 8
  * left to the next night. ⚠ A report re-labels a page a check placed; it never makes one count.
  */
 function checkedLocale(client: MapPagesClient, key: string | null): string | null {
-  const verified = key ? client.systemMeta?.pages?.[key]?.verified : undefined
-  const report = key ? client.systemMeta?.embedMetadata?.[key] : undefined
+  if (!key) return null
+  const verified = client.systemMeta?.pages?.[key]?.verified
   if (!verified) return null
+  const report = client.systemMeta?.embedMetadata?.[key]
   const locale =
     report?.locale && report.lastSeen > (verified.at ?? '') ? report.locale : verified.locale
   return locale && isValidLocale(locale) ? locale : null
