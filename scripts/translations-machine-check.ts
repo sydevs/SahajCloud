@@ -9,7 +9,7 @@
  * today's English. A key the schema no longer declares is reported, so the file shrinks.
  */
 
-import { GLOSSARY, STYLE, TERMS, type GlossaryEntry } from '@/lib/glossary/spellings'
+import { GLOSSARY, STYLE, TERMS, type GlossaryEntry } from '@/lib/glossary'
 import { baseLanguage, type LocaleCode } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 

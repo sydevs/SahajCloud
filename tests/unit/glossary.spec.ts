@@ -16,7 +16,7 @@ import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.js
 import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
 
 import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
-import { GLOSSARY, STYLE, TERMS } from '@/lib/glossary/spellings'
+import { GLOSSARY, STYLE, TERMS } from '@/lib/glossary'
 import { baseLanguage, localeLanguages } from '@/lib/locales'
 import { machineLocales } from '@/lib/translations/machineFiles'
 
