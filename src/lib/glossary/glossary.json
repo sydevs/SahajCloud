@@ -279,9 +279,29 @@
       }
     },
     {
-      "en": "Self-Realization",
+      "en": "Self-Realisation",
       "note": "The awakening of the Kundalini a seeker receives in their first meditation. A term of art: keep it capitalised where the language allows, and use one rendering everywhere.",
-      "rendering": {}
+      "rendering": {
+        "es": "Realización del Ser",
+        "de": "Selbstverwirklichung",
+        "it": "Realizzazione del Sé",
+        "fr": "Réalisation du Soi",
+        "ru": "Самореализация",
+        "ro": "Realizarea Sinelui",
+        "cs": "Seberealizace",
+        "uk": "Самореалізація",
+        "el": "Αυτοπραγμάτωση",
+        "hy": "Ինքնաիրացում",
+        "pl": "Samorealizacja",
+        "pt": "Auto-Realização",
+        "fa": "تحقق خویشتن",
+        "bg": "Самореализация",
+        "tr": "Kendini Gerçekleştirme",
+        "hu": "Önmegvalósítás",
+        "nl": "Zelfrealisatie",
+        "kn": "ಆತ್ಮಸಾಕ್ಷಾತ್ಕಾರ",
+        "fi": "itsensä oivaltaminen"
+      }
     },
     {
       "en": "Kundalini",

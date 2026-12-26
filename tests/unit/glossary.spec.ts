@@ -11,6 +11,10 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
+import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
+import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
+
 import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
 import { GLOSSARY, STYLE, TERMS } from '@/lib/glossary/spellings'
 import { baseLanguage, localeLanguages } from '@/lib/locales'
@@ -144,19 +148,35 @@ describe('applyGlossary', () => {
   })
 })
 
+type SchemaNode = { default?: unknown; properties?: Record<string, SchemaNode> }
+
+/** Every English the three schemas declare, lower-cased — what `todoEntries` matches against. */
+function declaredText(): string {
+  const texts: string[] = []
+  const walk = (node: SchemaNode) => {
+    if (typeof node.default === 'string') texts.push(node.default)
+    // A plural key declares one CLDR form per category instead of a single string.
+    else if (node.default && typeof node.default === 'object')
+      texts.push(...Object.values(node.default).filter((form) => typeof form === 'string'))
+    for (const child of Object.values(node.properties ?? {})) walk(child)
+  }
+  for (const schema of [atlasSchema, appSchema, webSchema]) walk(schema as SchemaNode)
+  return texts.join('\n').toLowerCase()
+}
+
 // No fixture: the committed file is the subject, because a key `baseLanguage` cannot
 // resolve compiles and reads as blank, so only the data can be the gate.
 describe('glossary.json', () => {
+  const declaredEnglish = declaredText()
   const languages = new Set<string>(localeLanguages())
   // `todoEntries` and `styleFor` are only ever given a machine locale, so `en` is a key
   // nothing resolves — the three proper nouns' English is `term.en` itself.
   const machine = [...new Set(machineLocales().map(baseLanguage))]
   const machineKeys = new Set<string>(machine)
-  // The terms `todoEntries` attaches to nothing: no schema declares `vibrations`, and
-  // the key that means Self-Realization spells it `Self-Realisation`, which its
-  // `includes` never matches. Named, not inferred from a blank `rendering`, so a term
-  // added blank fails here rather than reaching the agent as #1426's own defect.
-  const unrendered = ['Self-Realization', 'vibrations']
+  // Derived, never listed: `todoEntries` attaches a term by `includes` against each key's
+  // English, so a list of its own would pin today's spelling of a term as a rule, and a
+  // term dead on a one-letter mismatch would read as one deliberately left blank.
+  const attached = TERMS.filter((term) => declaredEnglish.includes(term.en.toLowerCase()))
 
   it('is not empty, so the cases above are not vacuous', () => {
     expect(GLOSSARY.length).toBeGreaterThan(10)
@@ -221,16 +241,19 @@ describe('glossary.json', () => {
   it('renders every term a work list can attach, in each machine language', () => {
     // The other direction: a key set that is entirely valid still drops a locale
     // silently, and that locale's next pass picks its own word again.
-    for (const term of TERMS) {
-      const rendering = term.rendering ?? {}
+    // A walk that read no English would leave `attached` empty and this case vacuous.
+    expect(attached.map((term) => term.en)).toContain('class')
 
-      if (unrendered.includes(term.en)) {
-        expect(Object.keys(rendering), term.en).toEqual([])
-        continue
-      }
+    for (const term of attached) {
       for (const language of machine) {
-        expect(rendering[language], `${term.en}: ${language}`).toBeTruthy()
+        expect(term.rendering?.[language], `${term.en}: ${language}`).toBeTruthy()
       }
+    }
+
+    // And back: a rendering on a term no English names guides nobody. The likeliest
+    // cause is an `en` spelled as no schema spells it, which reads as a term nobody uses.
+    for (const term of TERMS.filter((term) => !attached.includes(term))) {
+      expect(Object.keys(term.rendering ?? {}), term.en).toEqual([])
     }
   })
 
