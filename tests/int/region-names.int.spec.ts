@@ -158,6 +158,27 @@ describe('region names', () => {
     expect(await refreshes()).toBe(queuedAtStart + 1)
   })
 
+  it("takes its label as a venue, and Mapbox's names again as a city", async () => {
+    const country = await testData.createRegion(payload, { level: 'country' })
+    const city = await testData.createRegion(payload, { level: 'city', parent: country.id })
+    const label = named('Karwar Hall')
+    const region = await testData.createRegion(payload, {
+      label,
+      level: 'city',
+      mapboxId: karwarId(),
+      parent: country.id,
+    })
+    const move = (level: 'city' | 'venue', parent: number) =>
+      payload.update({ collection: 'regions', id: region.id, data: { level, parent } })
+
+    await move('venue', city.id)
+    expect(await nameIn(region.id, 'en')).toBe(label)
+    expect(await nameIn(region.id, 'kn')).toBeNull()
+
+    await move('city', country.id)
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+  })
+
   it("keeps Mapbox's names through a new label, restamping no class label", async () => {
     const region = await testData.createRegion(payload, {
       label: named('Karwar Town'),
