@@ -38,7 +38,7 @@ export const REGION_NESTED_DOCS_CONFIG = {
   // `parent` beside it, and `requireParent` guards the field nobody writes.
   parentFieldSlug: 'parent',
   generateLabel: (_docs: Array<Record<string, unknown>>, currentDoc: Record<string, unknown>) =>
-    String(currentDoc?.name ?? ''),
+    String(currentDoc?.label ?? ''),
   // Returns `undefined` — not `''` — when a slug in the chain is blank, leaving the
   // column NULL exactly as an unsupplied `generateURL` does. The plugin types this as
   // `string`, but its own default *is* `undefined`, so an absent path is a shape it already
@@ -52,7 +52,7 @@ export const REGION_NESTED_DOCS_CONFIG = {
 interface RegionRow {
   id: number
   slug?: string | null
-  name?: string | null
+  label?: string | null
   breadcrumbs?: Array<{ doc?: unknown }> | null
   level?: Region['level'] | null
 }
@@ -64,13 +64,13 @@ export interface RegionTree {
   /** Ordered ancestor ids, root → self. Always terminal-inclusive. */
   chainById: Map<number, number[]>
   /**
-   * Display name, for labelling an ancestor a caller resolved by id.
+   * Internal Name, for labelling an ancestor a caller resolved by id.
    *
    * Read from the same query as the chain, not from the nested-docs
    * `breadcrumbs[].label`, which only refreshes on re-save: a renamed ancestor would keep
    * its old label in every descendant's trail until the cascade caught up.
    */
-  nameById: Map<number, string>
+  labelById: Map<number, string>
   levelById: Map<number, Region['level']>
 }
 
@@ -118,8 +118,8 @@ async function loadRegionTree(req: PayloadRequest): Promise<RegionTree> {
     // Excluding every other field also skips its afterRead hooks — this resolver's own
     // `webPath`/`webUrl` among them — so this query cannot recurse back into the resolver
     // (`stripUnselectedFields` returns an unselected field before its hook runs). Anything
-    // added here must be checked against that; `name` and `level` are hook-less columns.
-    select: { slug: true, name: true, breadcrumbs: true, level: true },
+    // added here must be checked against that; `label` and `level` are hook-less columns.
+    select: { slug: true, label: true, breadcrumbs: true, level: true },
     // ⚠ Trusted: the client asked for one document's `webPath`, and this
     // table scan is ours, so the unbounded-read refusal is not theirs to
     // meet (#889).
@@ -130,11 +130,11 @@ async function loadRegionTree(req: PayloadRequest): Promise<RegionTree> {
   // Two passes: collect every slug first — a region's chain references ancestor
   // ids that may sort after it in `rows` — then resolve each chain to a path.
   const slugById = new Map<number, string>()
-  const nameById = new Map<number, string>()
+  const labelById = new Map<number, string>()
   const levelById = new Map<number, Region['level']>()
   for (const row of rows) {
     if (typeof row.slug === 'string' && row.slug) slugById.set(row.id, row.slug)
-    if (typeof row.name === 'string' && row.name) nameById.set(row.id, row.name)
+    if (typeof row.label === 'string' && row.label) labelById.set(row.id, row.label)
     if (row.level) levelById.set(row.id, row.level)
   }
 
@@ -146,7 +146,7 @@ async function loadRegionTree(req: PayloadRequest): Promise<RegionTree> {
     const path = buildRegionPath(chain.map((crumbId) => slugById.get(crumbId)))
     if (path !== null) pathById.set(row.id, path)
   }
-  return { pathById, chainById, nameById, levelById }
+  return { pathById, chainById, labelById, levelById }
 }
 
 /**

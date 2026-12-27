@@ -69,7 +69,7 @@ export async function loadRegionContacts(
   // A manager listed on several of these regions is reached about the nearest.
   const nearestRegion = new Map<number, string>()
   for (const id of chain) {
-    const region = tree.nameById.get(id)
+    const region = tree.labelById.get(id)
     if (!region) continue
     for (const listed of listedOn.get(id) ?? []) {
       const contactId = relationId(listed)

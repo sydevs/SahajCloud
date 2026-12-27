@@ -10,9 +10,9 @@ import { AREA_LEVELS } from '@/collections/Regions/regionLevels'
 export const regionAreasQuery = (regionId: number | string) => ({
   depth: 0,
   pagination: false,
-  select: { name: true, level: true, parent: true } as const,
+  select: { label: true, level: true, parent: true } as const,
   // `level` sorts in REGION_LEVEL_OPTIONS order, so regions lead.
-  sort: ['level', 'name'],
+  sort: ['level', 'label'],
   where: {
     'breadcrumbs.doc': { equals: regionId },
     id: { not_equals: regionId },

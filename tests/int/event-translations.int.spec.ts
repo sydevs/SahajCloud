@@ -25,7 +25,7 @@ describe('event copy per language', () => {
     payload = env.payload
     cleanup = env.cleanup
     manager = await testData.createManager(payload)
-    region = await testData.createRegion(payload, { name: 'Lyon' })
+    region = await testData.createRegion(payload, { label: 'Lyon' })
   })
   afterAll(async () => cleanup())
 
@@ -145,11 +145,11 @@ describe('event copy per language', () => {
   })
 
   it('restamps a label naming its region when the region is renamed', async () => {
-    const town = await testData.createRegion(payload, { name: 'Lille' })
+    const town = await testData.createRegion(payload, { label: 'Lille' })
     const event = await create({ languages: ['fr'], region: town.id, title: 'Calme' })
     expect((await readIn(event.id, 'en')).label).toBe('Meditation at Lille')
 
-    await payload.update({ collection: 'regions', id: town.id, data: { name: 'Lille-Centre' } })
+    await payload.update({ collection: 'regions', id: town.id, data: { label: 'Lille-Centre' } })
     const { refreshed } = await runTaskHandler(RefreshEventLabels, {
       payload,
       input: { regionId: town.id },

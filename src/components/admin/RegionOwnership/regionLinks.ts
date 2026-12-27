@@ -42,7 +42,7 @@ export async function loadRegionLinks(
   }
 
   const regionName =
-    (typeof client.region === 'object' ? client.region?.name : null) ?? 'this region'
+    (typeof client.region === 'object' ? client.region?.label : null) ?? 'this region'
   if (owned) return { ...base, region, regionName, state: 'owned' }
   const claim = regionClaim(client)
   if (claim === 'never') return { ...base, region, regionName, state: 'unable' }

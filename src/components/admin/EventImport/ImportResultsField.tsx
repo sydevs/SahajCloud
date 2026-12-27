@@ -120,7 +120,7 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
           depth: 0,
           pagination: false,
           overrideAccess: true,
-          select: { name: true },
+          select: { label: true },
           req: localeIsolatedReq(req),
         })
       : ({ docs: [] } as const),
@@ -193,7 +193,7 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
     const region = liveRegion.get(regionId)
     return {
       id: regionId,
-      name: region?.name || name,
+      name: region?.label || name,
       parentName,
       classes: rows.filter((row) => live.has(eventOfRow.get(row) ?? -1)).length,
       removed: !region,

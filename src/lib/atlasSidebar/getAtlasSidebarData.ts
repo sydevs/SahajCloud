@@ -58,7 +58,7 @@ function toRegionInput(doc: Record<string, unknown>): SidebarRegionInput {
   const id = doc.id as number
   return {
     id,
-    name: typeof doc.name === 'string' ? doc.name : null,
+    name: typeof doc.label === 'string' ? doc.label : null,
     level: doc.level as SidebarRegionInput['level'],
     parentId: relationId(doc.parent),
     ancestorIds: breadcrumbAncestorIds(doc, id),
@@ -130,7 +130,7 @@ export async function buildAtlasSidebarData(
       },
       depth: 0,
       pagination: false,
-      select: { name: true, level: true, parent: true, breadcrumbs: true },
+      select: { label: true, level: true, parent: true, breadcrumbs: true },
     })
     const regionInputs = subtree.docs.map(toRegionInput)
     const regionById = new Map(regionInputs.map((region) => [region.id, region]))

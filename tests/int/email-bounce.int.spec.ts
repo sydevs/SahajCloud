@@ -84,7 +84,7 @@ describe('recordEmailBounce', () => {
     const [notice] = mailTo(regionManager.email)
     expect(notice?.subject).toContain('Bea Bounced')
     expect(notice?.html).toContain(event.title)
-    expect(notice?.html).toContain(region.name)
+    expect(notice?.html).toContain(region.label)
     // Nobody else hears of it: support is told only what no region manager can take.
     expect(mailTo(CONTACT_EMAIL)).toHaveLength(0)
   })

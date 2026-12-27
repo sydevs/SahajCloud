@@ -24,6 +24,7 @@ const place = (name: string, overrides: Partial<GeocodedLocation> = {}): Geocode
   countryId: 'country.in',
   matchCode: null,
   fullAddress: `${name}, Karnataka, India`,
+  names: { en: name },
   ...overrides,
 })
 

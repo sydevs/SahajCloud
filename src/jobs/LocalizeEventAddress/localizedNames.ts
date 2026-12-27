@@ -1,5 +1,6 @@
 import { baseLanguage, LOCALES, type LocalizedText } from '@/lib/locales'
 import type { PlaceNames } from '@/lib/mapbox/geocoder'
+import { comparableText } from '@/lib/utilities/comparableText'
 
 /**
  * The street and town an offline class shows in each locale.
@@ -24,6 +25,12 @@ export function localizedNames(args: {
 }): { street: Required<LocalizedText>; city: Required<LocalizedText> } {
   const { offered, source, found } = args
   const english = found?.en
+  // A typed street drops a last part naming its town ("M. G. Road, Karwar" → "M. G. Road"), as
+  // each locale shows the town beside it in its own spelling. `''` where it was only the town.
+  const parts = source.street?.split(',') ?? []
+  const last = parts.pop()
+  const endsInTown = !!source.city && !!last && comparableText(last) === comparableText(source.city)
+  const typedStreet = endsInTown ? parts.join(',').trim() : source.street
   const street = {} as Required<LocalizedText>
   const city = {} as Required<LocalizedText>
 
@@ -31,8 +38,10 @@ export function localizedNames(args: {
     const language = baseLanguage(code)
     const own = found?.[language]
     const ownStreet = offered.includes(language) ? own?.street : null
-    street[code] = ownStreet || english?.street || source.street || null
-    city[code] = own?.city || english?.city || source.city || null
+    const town = own?.city || english?.city || source.city || null
+    // A typed street that was only its town is the town, as a required Street takes a value.
+    street[code] = ownStreet || english?.street || (typedStreet === '' ? town : typedStreet)
+    city[code] = town
   }
 
   return { street, city }

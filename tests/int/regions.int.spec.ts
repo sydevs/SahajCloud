@@ -63,33 +63,33 @@ describe('Regions child tabs: recursive descendants', () => {
     cleanup = env.cleanup
     admin = env.adminUser
 
-    countryA = await createRegion({ name: 'Country A', level: 'country', mapboxId: 'rd.countryA' })
+    countryA = await createRegion({ label: 'Country A', level: 'country', mapboxId: 'rd.countryA' })
     regionA = await createRegion({
-      name: 'Region A',
+      label: 'Region A',
       level: 'region',
       mapboxId: 'rd.regionA',
       parent: countryA,
     })
     regionB = await createRegion({
-      name: 'Region B',
+      label: 'Region B',
       level: 'region',
       mapboxId: 'rd.regionB',
       parent: countryA,
     })
     cityA = await createRegion({
-      name: 'City A',
+      label: 'City A',
       level: 'city',
       mapboxId: 'rd.cityA',
       parent: regionA,
     })
     cityB = await createRegion({
-      name: 'City B',
+      label: 'City B',
       level: 'city',
       mapboxId: 'rd.cityB',
       parent: regionB,
     })
     venueA = await createRegion({
-      name: 'Venue A',
+      label: 'Venue A',
       level: 'venue',
       mapboxId: 'rd.venueA',
       parent: cityA,
@@ -169,12 +169,12 @@ describe('Regions child tabs: recursive descendants', () => {
 
     beforeAll(async () => {
       countryZ = await createRegion({
-        name: 'Country Z',
+        label: 'Country Z',
         level: 'country',
         mapboxId: 'wp.countryZ',
       })
       cityZ = await createRegion({
-        name: 'City Z',
+        label: 'City Z',
         level: 'city',
         mapboxId: 'wp.cityZ',
         parent: countryZ,
@@ -233,13 +233,13 @@ describe('Regions child tabs: recursive descendants', () => {
     // through every descendant's webPath — not that a country's slug must be one.
     it('routes an ISO-slugged country through the whole descendant chain', async () => {
       const countryIso = await createRegion({
-        name: 'Belgium',
+        label: 'Belgium',
         level: 'country',
         mapboxId: 'wp.countryIso',
         slug: 'be',
       })
       const cityIso = await createRegion({
-        name: 'Antwerp',
+        label: 'Antwerp',
         level: 'city',
         mapboxId: 'wp.cityIso',
         parent: countryIso,
@@ -255,7 +255,7 @@ describe('Regions child tabs: recursive descendants', () => {
     it('keeps a geocoded country slugged from its name', async () => {
       const mapboxId = Buffer.from('urn:mbxplc:isoFree').toString('base64url')
       const country = await createRegion({
-        name: 'Tuvalu',
+        label: 'Tuvalu',
         level: 'country',
         mapboxId,
         isoCode: 'TV',
@@ -272,7 +272,7 @@ describe('Regions child tabs: recursive descendants', () => {
     it('is refused its shape at a level the field is hidden on', async () => {
       await expect(
         createRegion({
-          name: 'Hidden Code City',
+          label: 'Hidden Code City',
           level: 'city',
           mapboxId: 'wp.isoHiddenCity',
           parent: countryA,
@@ -285,7 +285,7 @@ describe('Regions child tabs: recursive descendants', () => {
 
     it('is stored upper-case on the state it belongs to', async () => {
       const state = await createRegion({
-        name: 'Coded State',
+        label: 'Coded State',
         level: 'region',
         mapboxId: 'wp.isoCodedState',
         parent: countryA,
@@ -296,7 +296,7 @@ describe('Regions child tabs: recursive descendants', () => {
 
     it("is a country's two letters on a country", async () => {
       const country = await createRegion({
-        name: 'Coded Country',
+        label: 'Coded Country',
         level: 'country',
         mapboxId: 'wp.isoCodedCountry',
         isoCode: ' fr ',
@@ -309,7 +309,7 @@ describe('Regions child tabs: recursive descendants', () => {
     it('is required on a geocoded country', async () => {
       const mapboxId = Buffer.from('urn:mbxplc:codeless').toString('base64url')
       await expect(
-        createRegion({ name: 'Codeless Country', level: 'country', mapboxId }),
+        createRegion({ label: 'Codeless Country', level: 'country', mapboxId }),
       ).rejects.toMatchObject({
         data: { errors: [{ path: 'isoCode', message: expect.stringContaining('ISO code') }] },
       })

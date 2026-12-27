@@ -83,7 +83,7 @@ async function persistSampleEvent(): Promise<SampleData> {
   const country = await payload.create({
     collection: 'regions',
     data: {
-      name: 'India',
+      label: 'India',
       slug: `india-${stamp}`,
       level: 'country',
       mapboxId: `sample-in-${stamp}`,
@@ -93,7 +93,7 @@ async function persistSampleEvent(): Promise<SampleData> {
   const city = await payload.create({
     collection: 'regions',
     data: {
-      name: 'Pune',
+      label: 'Pune',
       slug: `pune-${stamp}`,
       level: 'city',
       mapboxId: `sample-pune-${stamp}`,
@@ -276,7 +276,7 @@ async function persistSampleEvent(): Promise<SampleData> {
     managerName: eventManager.name!,
     managerEmail: eventManager.email,
     adminUrl: `${serverUrl}/admin/collections/events/${event.id}`,
-    regionLine: `${city.name} → ${country.name} (region mgr ${regionManager.name})`,
+    regionLine: `${city.label} → ${country.label} (region mgr ${regionManager.name})`,
     details,
     listingProgress,
   }

@@ -37,7 +37,7 @@ describe('Atlas collections', () => {
         collection: 'regions',
         overrideAccess: true,
         data: createData<'regions'>({
-          name: 'Москва',
+          label: 'Москва',
           level: 'city',
           mapboxId: 'slug-cyrillic-city',
           parent: country.id,
@@ -53,7 +53,7 @@ describe('Atlas collections', () => {
       const country = await payload.create({
         collection: 'regions',
         data: createData<'regions'>({
-          name: 'PR Country',
+          label: 'PR Country',
           level: 'country',
           mapboxId: 'pr.country',
           managers: [managerId],
@@ -62,7 +62,7 @@ describe('Atlas collections', () => {
       const city = await payload.create({
         collection: 'regions',
         data: createData<'regions'>({
-          name: 'PR City',
+          label: 'PR City',
           level: 'city',
           mapboxId: 'pr.city',
           parent: country.id, // City may nest directly under a Country (Region optional)
@@ -75,7 +75,7 @@ describe('Atlas collections', () => {
         payload.create({
           collection: 'regions',
           data: createData<'regions'>({
-            name: 'Bad Venue',
+            label: 'Bad Venue',
             level: 'venue',
             mapboxId: 'pr.venue.bad',
             parent: country.id,
@@ -86,7 +86,7 @@ describe('Atlas collections', () => {
       const venueNode = await payload.create({
         collection: 'regions',
         data: createData<'regions'>({
-          name: 'Good Venue',
+          label: 'Good Venue',
           level: 'venue',
           mapboxId: 'pr.venue.good',
           parent: city.id,
@@ -100,7 +100,7 @@ describe('Atlas collections', () => {
         payload.create({
           collection: 'regions',
           data: createData<'regions'>({
-            name: 'Bad Region',
+            label: 'Bad Region',
             level: 'region',
             mapboxId: 'pr.region',
             parent: city.id,
@@ -120,7 +120,7 @@ describe('Atlas collections', () => {
       const city = await payload.create({
         collection: 'regions',
         data: createData<'regions'>({
-          name: 'Title City',
+          label: 'Title City',
           level: 'city',
           mapboxId: 'title.city',
           parent: country.id,
@@ -259,7 +259,7 @@ describe('Atlas collections', () => {
         collection: 'regions',
         overrideAccess: true,
         data: createData<'regions'>({
-          name: 'Preview Country',
+          label: 'Preview Country',
           level: 'country',
           mapboxId: 'lp.country',
           managers: [managerId],

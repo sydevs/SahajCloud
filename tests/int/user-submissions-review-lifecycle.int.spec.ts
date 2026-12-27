@@ -157,7 +157,7 @@ describe('User submission review lifecycle', () => {
       roles: {},
     })
     const country = await testData.createRegion(payload, {
-      name: 'Submissia',
+      label: 'Submissia',
       level: 'country',
       slug: 'sb',
       managers: [listed.id],
@@ -165,13 +165,13 @@ describe('User submission review lifecycle', () => {
     regionManager = await testData.authUser(payload, listed)
     countryId = country.id
     const city = await testData.createRegion(payload, {
-      name: 'Sub City',
+      label: 'Sub City',
       level: 'city',
       parent: countryId,
     })
     cityId = city.id
     const secondCity = await testData.createRegion(payload, {
-      name: 'Sub Town',
+      label: 'Sub Town',
       level: 'city',
       parent: countryId,
     })
@@ -271,11 +271,11 @@ describe('User submission review lifecycle', () => {
     // never sees the region the reviewer left on the row (`keepRegionInSubtree`).
     it('refuses to accept a new event into a city outside the reviewer’s area', async () => {
       const elsewhere = await testData.createRegion(payload, {
-        name: 'Elsewhere',
+        label: 'Elsewhere',
         level: 'country',
       })
       const farCity = await testData.createRegion(payload, {
-        name: 'Far City',
+        label: 'Far City',
         level: 'city',
         parent: elsewhere.id,
       })

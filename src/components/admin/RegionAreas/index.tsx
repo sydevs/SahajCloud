@@ -39,7 +39,7 @@ const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
     id && locale
       ? `/api/regions${qs.stringify({ ...regionAreasQuery(id), locale }, { addQueryPrefix: true })}`
       : null,
-    payloadFetcher<PayloadList<Pick<Region, 'id' | 'level' | 'name' | 'parent'>>>,
+    payloadFetcher<PayloadList<Pick<Region, 'id' | 'level' | 'label' | 'parent'>>>,
     { revalidateOnFocus: false },
   )
   const { Drawer, Trigger } = useDrawerLink('regions')
@@ -50,7 +50,7 @@ const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
         id: area.id,
         level: area.level,
         parentId: relationId(area.parent),
-        title: area.name ?? `Region ${area.id}`,
+        title: area.label ?? `Region ${area.id}`,
       })),
     [data],
   )
@@ -78,7 +78,7 @@ const RegionAreas: UIFieldClientComponent = ({ field, path }) => {
           actions={actions}
           columns={[
             {
-              accessor: 'name',
+              accessor: 'label',
               heading: 'Name',
               cell: (row) => <Trigger id={row.id}>{row.title}</Trigger>,
             },

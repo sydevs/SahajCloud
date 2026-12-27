@@ -122,7 +122,7 @@ describe('Event listing quality', () => {
       // the region it hangs off instead. `region` is required, so every event
       // has *something* to be named after — which is what keeps `title`'s own
       // `required` satisfiable no matter how the manager fills the form.
-      const region = await testData.createRegion(payload, { name: 'Toronto' })
+      const region = await testData.createRegion(payload, { label: 'Toronto' })
       const event = await testData.createEvent(payload, {
         manager: managerId,
         region: region.id,
@@ -137,7 +137,7 @@ describe('Event listing quality', () => {
     })
 
     it('prefers the venue over the region when the event has both', async () => {
-      const region = await testData.createRegion(payload, { name: 'Bremen' })
+      const region = await testData.createRegion(payload, { label: 'Bremen' })
       const event = await testData.createEvent(payload, {
         manager: managerId,
         region: region.id,

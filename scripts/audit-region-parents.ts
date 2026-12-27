@@ -26,7 +26,7 @@ async function main(): Promise<void> {
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { name: true, level: true, parent: true },
+    select: { label: true, level: true, parent: true },
   })
   const rows = docs as RegionParentRow[]
 
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   console.log(`${report.rows.length} of ${report.total} regions have no parent:\n`)
   for (const row of report.rows) {
     console.log(
-      `  regions#${row.id}  level=${row.level ?? '?'}  name=${JSON.stringify(row.name ?? '')}`,
+      `  regions#${row.id}  level=${row.level ?? '?'}  label=${JSON.stringify(row.label ?? '')}`,
     )
   }
   console.log(

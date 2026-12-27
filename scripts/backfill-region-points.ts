@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Give every Mapbox-identified region its own point (`latitude` / `longitude`), every country
- * and state its `isoCode`, and every place but a venue its `bbox`: the same lookup the Regions
- * `fillRegionPoint` hook runs on a save. The atlas places an online class at its city's point,
- * outlines a country or state by its code, and narrows its place search to a page's box.
+ * Give every Mapbox-identified region its own point (`latitude` / `longitude`) and its `name`
+ * in every locale, every country and state its `isoCode`, and every place
+ * but a venue its `bbox`: what the Regions `fillRegionPoint` and `fillName` hooks do on a
+ * save, from one lookup per row.
  *
  * **A dry run unless `--apply` is passed.** A failed lookup, or a write the collection refuses,
  * is listed and skipped, never fatal; re-run to retry.
@@ -13,10 +13,17 @@
  */
 import { parseArgs } from 'node:util'
 
+import { createLocalReq } from 'payload'
+
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
+import {
+  lookupRegionPlace,
+  nameRegion,
+  namedFromMapbox,
+} from '../src/collections/Regions/placeNames'
 import { circleBbox, withMinimumSide } from '../src/lib/geography/bbox'
-import { lookupMapboxPoint } from '../src/lib/mapbox/geocoder'
+import type { LocalizedText } from '../src/lib/locales'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
@@ -48,10 +55,12 @@ async function main(): Promise<void> {
   const { docs } = await payload.find({
     collection: 'regions',
     depth: 0,
+    // Every locale's `name`, so `needsName` can tell a named region from one only its label names.
+    locale: 'all',
     pagination: false,
     overrideAccess: true,
     select: {
-      name: true,
+      label: true,
       level: true,
       mapboxId: true,
       latitude: true,
@@ -59,6 +68,7 @@ async function main(): Promise<void> {
       radius: true,
       isoCode: true,
       bbox: true,
+      name: true,
     },
   })
   const needsPoint = (region: (typeof docs)[number]) =>
@@ -71,6 +81,14 @@ async function main(): Promise<void> {
   const needsBbox = (region: (typeof docs)[number]) =>
     region.level !== 'venue' &&
     (!region.bbox || withMinimumSide(region.bbox)?.join() !== region.bbox.join())
+  // ⚠ Written below the hooks, so the atlas sees a name only once the regions' cache TTL has run.
+  // Unnamed is no locale holding a name but the label: such a row is asked again on every run,
+  // which costs a request each and nothing more.
+  const needsName = (region: (typeof docs)[number]) =>
+    namedFromMapbox(region) &&
+    Object.values((region.name ?? {}) as unknown as LocalizedText).every(
+      (value) => !value || value === region.label,
+    )
   const todo = docs.filter(
     (region) =>
       !skipped.has(region.id) &&
@@ -78,20 +96,22 @@ async function main(): Promise<void> {
       region.mapboxId !== '' &&
       (isManualMapboxId(region.mapboxId)
         ? needsBbox(region)
-        : needsPoint(region) || needsCode(region) || needsBbox(region)),
+        : needsPoint(region) || needsCode(region) || needsBbox(region) || needsName(region)),
   )
   console.log(
-    `${todo.length} of ${docs.length} regions need a point, a code or a box.${apply ? '' : ' Dry run: pass --apply to store them.'}`,
+    `${todo.length} of ${docs.length} regions need a point, a code, a box or a name.${apply ? '' : ' Dry run: pass --apply to store them.'}`,
   )
 
+  const req = await createLocalReq({}, payload)
   let stored = 0
   const failures: Array<{ id: number; mapboxId: string; name: string; reason: string }> = []
   for (const region of todo) {
     const mapboxId = region.mapboxId as string
     const note = (reason: string) =>
-      failures.push({ id: region.id, mapboxId, name: region.name ?? '', reason })
-    const label = `${region.id} ${region.level} ${region.name}`
-    const found = isManualMapboxId(mapboxId) ? null : await lookupMapboxPoint(mapboxId)
+      failures.push({ id: region.id, mapboxId, name: region.label ?? '', reason })
+    const line = `${region.id} ${region.level} ${region.label}`
+    // Memoized on `req`, so `nameRegion` reads its names from this same answer.
+    const found = isManualMapboxId(mapboxId) ? null : await lookupRegionPlace(req, mapboxId)
     if (found && found.status !== 'found') {
       note(found.status)
       continue
@@ -107,11 +127,12 @@ async function main(): Promise<void> {
       ? withMinimumSide(found.bbox)
       : circleBbox(region.latitude, region.longitude, region.radius)
     const data = { ...hooked, ...(needsBbox(region) && bbox && { bbox }) }
-    if (Object.keys(data).length === 0) {
-      console.log(`${label}: nothing to store`)
+    const names = needsName(region) ? found?.names : undefined
+    if (Object.keys(data).length === 0 && !names) {
+      console.log(`${line}: nothing to store`)
       continue
     }
-    console.log(`${label}: ${JSON.stringify(data)}`)
+    console.log(`${line}: ${JSON.stringify({ ...data, ...(names && { name: names }) })}`)
     try {
       // A point or a code goes through the Local API, so the write runs the collection's
       // hooks and the nested-docs resave. A box-only row is written below the hooks: nearly
@@ -125,9 +146,10 @@ async function main(): Promise<void> {
           overrideAccess: true,
           depth: 0,
         })
-      } else if (apply) {
+      } else if (apply && Object.keys(data).length > 0) {
         await payload.db.updateOne({ collection: 'regions', id: region.id, data, returning: false })
       }
+      if (apply && names) await nameRegion({ req, region })
       stored++
     } catch (error) {
       // A throw here would reach `main().catch` with rows already written and

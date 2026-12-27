@@ -49,7 +49,7 @@ describe('POST /api/managers/invite-by-email', () => {
         collection: 'regions',
         data: createData<'regions'>({
           level: 'country',
-          name: 'Invitia',
+          label: 'Invitia',
           mapboxId: 'place.invitia',
           managers: [listed.id],
         }),
@@ -178,7 +178,7 @@ describe('POST /api/managers/invite-by-email', () => {
       collection: 'regions',
       data: createData<'regions'>({
         level: 'city',
-        name: 'Invitia City',
+        label: 'Invitia City',
         mapboxId: 'place.invitia-city',
         parent: ownedRegion,
       }),

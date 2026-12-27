@@ -59,7 +59,7 @@ describe('SendDigests job', () => {
     payload = env.payload
     cleanup = env.cleanup
     emailAdapter = env.emailAdapter
-    const region = await testData.createRegion(payload, { name: 'Dig City', slug: 'dig-city' })
+    const region = await testData.createRegion(payload, { label: 'Dig City', slug: 'dig-city' })
     regionId = region.id
   })
 
@@ -192,7 +192,7 @@ describe('SendDigests job', () => {
         },
         type: 'manager',
       })
-      const city = await testData.createRegion(payload, { name: 'Both City', slug: 'both-city' })
+      const city = await testData.createRegion(payload, { label: 'Both City', slug: 'both-city' })
       await payload.update({
         collection: 'regions',
         data: { managers: [both.id] },

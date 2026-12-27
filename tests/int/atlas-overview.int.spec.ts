@@ -69,7 +69,7 @@ describe('Atlas overview', () => {
         level: 'country',
         managers: [listed.id],
         mapboxId: 'country.overview',
-        name: 'Overview Country',
+        label: 'Overview Country',
       }),
     })
     countryId = country.id
@@ -78,7 +78,7 @@ describe('Atlas overview', () => {
       data: createData<'regions'>({
         level: 'city',
         mapboxId: 'city.overview-managed',
-        name: 'Managed City',
+        label: 'Managed City',
         parent: country.id,
       }),
     })
@@ -89,7 +89,7 @@ describe('Atlas overview', () => {
       data: createData<'regions'>({
         level: 'country',
         mapboxId: 'country.overview-orphan',
-        name: 'Orphan Country',
+        label: 'Orphan Country',
       }),
     })
     const orphanCity = await payload.create({
@@ -97,7 +97,7 @@ describe('Atlas overview', () => {
       data: createData<'regions'>({
         level: 'city',
         mapboxId: 'city.overview-orphan',
-        name: 'Orphan City',
+        label: 'Orphan City',
         parent: orphanCountry.id,
       }),
     })
@@ -186,7 +186,7 @@ describe('Atlas overview', () => {
       data: createData<'regions'>({
         level: 'city',
         mapboxId: 'city.overview-second',
-        name: 'Second City',
+        label: 'Second City',
         parent: country.id,
       }),
     })
@@ -320,7 +320,7 @@ describe('Atlas overview', () => {
         data: createData<'regions'>({
           level: 'city',
           mapboxId: 'city.overview-busy',
-          name: 'Busy City',
+          label: 'Busy City',
           parent: countryId,
         }),
       })
@@ -462,7 +462,7 @@ describe('Atlas overview', () => {
         data: createData<'regions'>({
           level: 'venue',
           mapboxId: 'venue.overview-managed',
-          name: 'Managed Venue',
+          label: 'Managed Venue',
           parent: managedCityId,
         }),
       })

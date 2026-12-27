@@ -287,11 +287,11 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
     name: 'Jean Moreau',
     email: 'jean.moreau@example.org',
   })
-  await write('regions', ID.regions.country, { name: 'France' })
-  await write('regions', REGION_IDS.region, { name: 'Auvergne-Rhône-Alpes' })
-  await write('regions', ID.regions.city, { name: 'Lyon' })
-  await write('regions', ID.regions.venue, { name: 'Maison des Associations' })
-  await write('regions', REGION_IDS.citySecond, { name: 'Villeurbanne' })
+  await write('regions', ID.regions.country, { label: 'France' })
+  await write('regions', REGION_IDS.region, { label: 'Auvergne-Rhône-Alpes' })
+  await write('regions', ID.regions.city, { label: 'Lyon' })
+  await write('regions', ID.regions.venue, { label: 'Maison des Associations' })
+  await write('regions', REGION_IDS.citySecond, { label: 'Villeurbanne' })
   for (const [id, title, domain, page] of [
     [ID.clients.first, 'Sahaja Yoga France', 'sahajayoga.fr', '/cours-de-meditation'],
     [ID.clients.second, 'Sahaja Yoga Lyon', 'sahajayoga-lyon.fr', '/carte'],

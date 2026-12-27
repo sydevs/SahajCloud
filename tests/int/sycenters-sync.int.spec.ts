@@ -53,6 +53,7 @@ const geocode: Geocode = async (args) => {
     countryId: 'country.in',
     matchCode: null,
     fullAddress: null,
+    names: { en: name },
   }
   return { status: 'found', location }
 }
@@ -104,7 +105,7 @@ describe('SYCenters sync', () => {
     req = await createLocalReq({}, payload)
     india = (
       await testData.createRegion(payload, {
-        name: 'India',
+        label: 'India',
         level: 'country',
         isoCode: 'IN',
         parent: null,
@@ -112,7 +113,7 @@ describe('SYCenters sync', () => {
     ).id
     const stateManager = await testData.createManager(payload, { name: 'Kerala Manager' })
     await testData.createRegion(payload, {
-      name: 'Kerala',
+      label: 'Kerala',
       level: 'region',
       isoCode: 'IN-KL',
       mapboxId: 'region.kl',

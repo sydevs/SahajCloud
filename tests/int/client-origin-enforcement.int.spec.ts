@@ -99,7 +99,7 @@ describe('client Origin/Referer enforcement', () => {
       collection: 'regions',
       overrideAccess: true,
       data: {
-        name: 'Origin City',
+        label: 'Origin City',
         level: 'city',
         mapboxId: 'origin-city',
         slug: 'origin-city',

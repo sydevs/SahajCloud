@@ -188,7 +188,7 @@ import { createData, testData, type FixtureOverrides } from '../utils/testData'
 const createRegion = (data: FixtureOverrides<Region>) =>
   payload.create({
     collection: 'regions',
-    data: createData<'regions'>({ level: 'country', name: 'Region', ...data }),
+    data: createData<'regions'>({ level: 'country', label: 'Region', ...data }),
   })
 
 createRegion({ level: 'center' }) // TS2322 — 'center' was renamed to 'venue' (#605)

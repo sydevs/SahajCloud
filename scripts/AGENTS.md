@@ -53,9 +53,11 @@ document and its latest version before you write.
 - **`create-manager.ts`** — ⚠ **the only way to bootstrap an empty `managers` table**: Payload's
   `create-first-user` is `Forbidden` under `disableLocalStrategy` (#840), and `admin.autoLogin`
   needs a row that already exists. Every manager after the first belongs in the admin panel.
-- **`backfill-region-points.ts`** — fills `latitude` / `longitude` for Mapbox-identified regions
-  that have none, `isoCode` for countries and states that have none, and `bbox` for every place but
-  a venue (what the Regions `fillRegionPoint` hook does on a save). ⚠ **A dry run until
+- **`backfill-region-points.ts`** — fills `latitude` / `longitude`, and `name` in every locale,
+  for Mapbox-identified regions that have none, `isoCode` for countries
+  and states that have none, and `bbox` for every place but a venue (what the Regions
+  `fillRegionPoint` and `fillName` hooks do on a save), from one request per row. Names are
+  written below the hooks and purge no edge cache. ⚠ **A dry run until
   `--apply`.** Run against production only on the owner's go-ahead: `--apply` goes through the
   Local API, so each write runs the collection's hooks — except a row needing only its box, which
   is written below them and purges no edge cache. ⚠ The dry run asks Mapbox too, a request per
