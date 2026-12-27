@@ -26,8 +26,8 @@ import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
+import { fillName } from './hooks/fillName'
 import { fillRegionPoint } from './hooks/fillRegionPoint'
-import { queueEventLabelRefresh } from './hooks/queueEventLabelRefresh'
 import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
@@ -71,13 +71,13 @@ export const Regions: CollectionConfig = {
   labels: { singular: 'Region', plural: 'Regions' },
   admin: {
     group: 'Classes',
-    useAsTitle: 'name',
-    defaultColumns: ['name', 'level'],
+    useAsTitle: 'label',
+    defaultColumns: ['label', 'level'],
     groupBy: true,
     // A relationship cell on another list — the Events list's City / Venue
     // column — batch-fetches this collection whole, which costs a subquery
     // per join and the public-URL virtuals per page. With this on, that
-    // batch selects `name` alone.
+    // batch selects `label` alone.
     enableListViewSelectAPI: true,
     components: {
       // The Events tab's heading carries the same link. The edit menu offers
@@ -122,7 +122,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook, queueEventLabelRefresh, stampParentsOnMove],
+    afterChange: [revalidateAtlasSidebarHook, fillName, stampParentsOnMove],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [
@@ -246,7 +246,7 @@ export const Regions: CollectionConfig = {
                     venue: 'address,street',
                   },
                   searchTypes: 'country,region,place,address', // fallback if level unset
-                  populateName: true,
+                  populateLabel: true,
                   populateCountrySlug: true,
                   populateIsoCode: true,
                   allowManual: true,
@@ -262,13 +262,30 @@ export const Regions: CollectionConfig = {
               type: 'row',
               fields: [
                 {
-                  name: 'name',
+                  name: 'label',
                   type: 'text',
+                  label: 'Internal Name',
                   required: true,
                   // Only meaningful once a location is chosen: AddressSearchField populates
                   // it from the picked place. Hidden until `mapboxId` has any value, manual
                   // or a real Mapbox id, which keeps the column nullable too.
-                  admin: { condition: (data) => !!data?.mapboxId },
+                  admin: {
+                    condition: (data) => !!data?.mapboxId,
+                    description: 'Only shown inside SahajCloud. Visitors see the Name below.',
+                  },
+                },
+                {
+                  name: 'name',
+                  type: 'text',
+                  // Written by `fillName` (`nameRegion`), never by an editor.
+                  localized: true,
+                  access: { create: () => false, update: () => false },
+                  admin: {
+                    readOnly: true,
+                    condition: (data) => !!data?.name,
+                    description:
+                      'What visitors see in this language: Mapbox’s name, or the Internal Name where Mapbox has none. Choose another place to change it.',
+                  },
                 },
                 {
                   name: 'subtitle',
@@ -277,7 +294,7 @@ export const Regions: CollectionConfig = {
                     description:
                       'An alternate name for this region, or the towns in this area, e.g. "Bangalore" or "Mississauga, Brampton".',
                     condition: (data) =>
-                      ['city', 'venue'].includes(data?.level as string) && !!data.name,
+                      ['city', 'venue'].includes(data?.level as string) && !!data.label,
                   },
                 },
               ],
@@ -406,7 +423,7 @@ export const Regions: CollectionConfig = {
                 // replaces it.
                 allowCreate: false,
                 // `level` is constant here, so `parent` earns the column.
-                defaultColumns: ['name', 'parent'],
+                defaultColumns: ['label', 'parent'],
                 description: 'Venues anywhere beneath this one.',
               },
             },
@@ -426,7 +443,7 @@ export const Regions: CollectionConfig = {
         // a tree with duplicate names needs — Georgia the country versus the US state,
         // which the Atlas importer slugs apart.
         slugField({
-          useAsSlug: 'name',
+          useAsSlug: 'label',
           collectionSlug: 'regions',
           reservedSlugs: RESERVED_SEGMENTS,
           description:
@@ -434,7 +451,7 @@ export const Regions: CollectionConfig = {
           overrides: (field) => {
             // The importer disambiguates duplicate names (`georgia` / `georgia-united-states`),
             // and an on-by-default checkbox would rewrite those back to the colliding
-            // `slugify(name)` on any save — the nested-docs cascade over descendants included.
+            // `slugify(label)` on any save — the nested-docs cascade over descendants included.
             // New regions still get an auto-slug from the create hook.
             if (field.fields[0].type === 'checkbox') {
               field.fields[0].defaultValue = false

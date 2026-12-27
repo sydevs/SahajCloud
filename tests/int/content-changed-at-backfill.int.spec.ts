@@ -281,7 +281,7 @@ describe('contentChangedAt on every page', () => {
           overrideAccess: true,
           context: { fixture: true },
           data: {
-            name: 'Loaded',
+            label: 'Loaded',
             slug: 'loaded-region',
             level: 'city',
             mapboxId: 'dated-loaded',

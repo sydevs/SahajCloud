@@ -1076,7 +1076,7 @@ export const testData = {
   async createRegion(payload: Payload, overrides: FixtureOverrides<Region> = {}): Promise<Region> {
     const uniqueId = Math.random().toString(36).substring(7)
     const level = overrides.level ?? 'city'
-    const name = overrides.name || `Test ${level} ${uniqueId}`
+    const label = overrides.label || `Test ${level} ${uniqueId}`
     const mapboxId = overrides.mapboxId || `manual-test-${Date.now()}-${uniqueId}`
     const parentLevel = ALLOWED_PARENT_LEVELS[level]?.[0]
     let parent = overrides.parent
@@ -1087,7 +1087,7 @@ export const testData = {
     return (await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name,
+        label,
         level,
         mapboxId,
         // Required for manual locations (mapboxId starts with 'manual-')
@@ -1115,7 +1115,7 @@ export const testData = {
       collection: 'regions',
       overrideAccess: true,
       data: {
-        name: slug,
+        label: slug,
         slug,
         level,
         mapboxId: `${prefix}-${slug}`,

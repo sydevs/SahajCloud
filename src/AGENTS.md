@@ -97,7 +97,9 @@ is in its own header comment; what follows is only what no single file can say.
   screening job bins one it finds later. Both must read one derivation of which fields to check
   (#948).
 - **`atomicWrites/`** — the writes a background worker owes a row it read before doing slow work
-  (#1116). They know no stage, status or verdict. No barrel.
+  (#1116), and `session`, which runs raw SQL inside the request's own transaction for a write
+  Payload's adapter cannot make safely (a region's localized `name`). They know no stage, status
+  or verdict. No barrel.
 - **`stateMachine/`** — the machinery is here and each machine's table is with its owner. ⚠ **A
   table, its conditions, its openings, a lookup and a claim — nothing else.** No actions, no
   side-effect registry, no nested states, no timers: what a move _does_ stays in the owner's own

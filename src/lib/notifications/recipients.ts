@@ -153,7 +153,7 @@ export async function findManagerForRegion(
     // hydration — a direct read enables both. Every reminder pays for this
     // walk now, a country node's descendant set included.
     joins: false,
-    select: { name: true, managers: true },
+    select: { label: true, managers: true },
     req,
   })
   const byId = new Map(regions.map((region) => [region.id, region]))
@@ -163,9 +163,9 @@ export async function findManagerForRegion(
     if (!region) continue
     for (const manager of region.managers ?? []) {
       if (typeof manager === 'object' && manager && manager.id !== excludeManagerId) {
-        // `name` is only set once a location is chosen (it's conditional on
+        // `label` is only set once a location is chosen (it's conditional on
         // mapboxId), so fall back to a stable id label for the rare unnamed node.
-        return { manager, regionName: region.name || `#${region.id}` }
+        return { manager, regionName: region.label || `#${region.id}` }
       }
     }
   }

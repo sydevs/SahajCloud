@@ -115,7 +115,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'Default City',
+        label: 'Default City',
         level: 'city',
         mapboxId: 'default-city',
         parent: rootCountry.id,
@@ -189,7 +189,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'Country LC',
+        label: 'Country LC',
         level: 'country',
         mapboxId: 'lc-country',
         managers: [eventManager.id],
@@ -203,7 +203,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'City LC',
+        label: 'City LC',
         level: 'city',
         mapboxId: 'lc-city',
         parent: region.id,
@@ -343,7 +343,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'Country DD',
+        label: 'Country DD',
         level: 'country',
         mapboxId: 'dd-country',
         managers: [eventManager.id],
@@ -363,7 +363,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'City DD',
+        label: 'City DD',
         level: 'city',
         mapboxId: 'dd-city',
         parent: country.id,
@@ -682,7 +682,7 @@ describe('Event verification lifecycle', () => {
         collection: 'regions',
         overrideAccess: true,
         data: createData<'regions'>({
-          name: 'Escalation City',
+          label: 'Escalation City',
           level: 'city',
           mapboxId: 'escalation-city',
           parent: rootCountry.id,
@@ -713,7 +713,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'Country RS',
+        label: 'Country RS',
         level: 'country',
         mapboxId: 'rs-country',
         managers: [eventManager.id],
@@ -727,7 +727,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'City RS',
+        label: 'City RS',
         level: 'city',
         mapboxId: 'rs-city',
         parent: region.id,
@@ -824,7 +824,7 @@ describe('Event verification lifecycle', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'Colleague City',
+        label: 'Colleague City',
         level: 'city',
         mapboxId: 'colleague-city',
         parent: rootCountry.id,

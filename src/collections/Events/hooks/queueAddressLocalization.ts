@@ -32,9 +32,9 @@ export const queueAddressLocalization: CollectionAfterChangeHook<Event> = async 
   if (!after.mapboxId) return doc
 
   const placeChanged = after.mapboxId !== before?.mapboxId
-  // ⚠ **A street or town typed over a Mapbox answer is copied everywhere.** The save
-  // wrote it into one locale, and a manager who corrects an address means it for every
-  // reader. The admin picker searches in the editing locale's language
+  // ⚠ **A street or town typed over a Mapbox answer replaces it in every locale**: the street
+  // as typed, the town in each locale's name for it. A manager who corrects an address means
+  // it for every reader. The admin picker searches in the editing locale's language
   // (`AddressSearchField`), so an untouched answer reads back unchanged and is no edit.
   const typedOver =
     !placeChanged && (after.street !== before?.street || after.city !== before?.city)

@@ -125,7 +125,7 @@ export async function loadRegionOverview(
     const own = managersById.get(id) ?? []
     rows.push({
       id,
-      name: tree.nameById.get(id)?.trim() || `#${id}`,
+      name: tree.labelById.get(id)?.trim() || `#${id}`,
       level,
       managers: {
         count: own.length,

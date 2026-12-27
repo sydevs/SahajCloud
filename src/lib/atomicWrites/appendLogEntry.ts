@@ -8,6 +8,8 @@ import { hasDraftsEnabled } from 'payload/shared'
 import { DEFAULT_LOG_LIMIT, type LogEntry, toLogRow } from '@/fields'
 import { quotedDbSchema } from '@/plugins/usage'
 
+import { type Executor, session } from './session'
+
 /**
  * Add one entry to a document's `activityLog`.
  *
@@ -115,25 +117,4 @@ function firstId(result: unknown): number | undefined {
     : ((result as { rows?: unknown[] } | null)?.rows ?? [])
   const first = rows[0] as { id?: unknown } | undefined
   return typeof first?.id === 'number' ? first.id : undefined
-}
-
-/** One statement's worth of Drizzle. */
-interface Executor {
-  execute: (query: ReturnType<typeof sql>) => Promise<unknown>
-}
-
-/**
- * The request's own transaction, or the adapter's connection where it has none.
- * `src/plugins/usage/db.ts` holds the same narrow cast for the pool and owns the reasoning
- * for casting at all. A request naming a transaction the adapter no longer holds falls back
- * to the plain connection, as `getTransaction` does: a committed session leaves no row lock.
- */
-async function session(payload: Payload, req: PayloadRequest | undefined): Promise<Executor> {
-  const adapter = payload.db as unknown as {
-    drizzle: Executor
-    sessions: Record<string, { db: Executor }>
-  }
-  const transactionId = req?.transactionID === undefined ? undefined : await req.transactionID
-  if (transactionId === undefined) return adapter.drizzle
-  return adapter.sessions[String(transactionId)]?.db ?? adapter.drizzle
 }

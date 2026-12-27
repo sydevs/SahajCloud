@@ -98,26 +98,26 @@ describe('User submissions access', () => {
     // `atlas-region-manager` is derived from these listings, so each manager has
     // to be re-read once theirs exists — see `testData.authUser`.
     const mine = await testData.createRegion(payload, {
-      name: 'Mineland',
+      label: 'Mineland',
       level: 'country',
       managers: [addressed.id],
     })
     const myCity = await testData.createRegion(payload, {
-      name: 'Mine City',
+      label: 'Mine City',
       level: 'city',
       parent: mine.id,
     })
     const theirs = await testData.createRegion(payload, {
-      name: 'Theirsland',
+      label: 'Theirsland',
       level: 'country',
       managers: [other.id],
     })
     const theirCity = await testData.createRegion(payload, {
-      name: 'Their City',
+      label: 'Their City',
       level: 'city',
       parent: theirs.id,
     })
-    const nobodys = await testData.createRegion(payload, { name: 'Nobody City', level: 'city' })
+    const nobodys = await testData.createRegion(payload, { label: 'Nobody City', level: 'city' })
     recipient = await testData.authUser(payload, addressed)
     otherManager = await testData.authUser(payload, other)
 

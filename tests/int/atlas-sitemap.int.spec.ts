@@ -101,7 +101,7 @@ describe('atlasSitemap endpoint', () => {
         collection: 'regions',
         overrideAccess: true,
         data: {
-          name: args.name,
+          label: args.name,
           slug: args.slug,
           level: args.level,
           mapboxId: `sitemap-${args.slug}`,
@@ -837,7 +837,7 @@ describe('atlasSitemap endpoint', () => {
           overrideAccess: true,
           context: { fixture: true },
           data: {
-            name: 'Quiet City',
+            label: 'Quiet City',
             slug: 'quiet-city',
             level: 'city',
             mapboxId: 'sitemap-quiet-city',
@@ -1016,7 +1016,7 @@ describe('atlasSitemap endpoint', () => {
         collection: 'regions',
         overrideAccess: true,
         data: {
-          name: 'Own City',
+          label: 'Own City',
           slug: 'own-city',
           level: 'city',
           mapboxId: 'sitemap-own-city',

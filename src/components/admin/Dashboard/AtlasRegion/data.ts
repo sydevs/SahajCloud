@@ -111,7 +111,7 @@ export async function getAtlasRegionData(
   }
 }
 
-const nameOf = (tree: RegionTree, id: number) => tree.nameById.get(id)?.trim() || `#${id}`
+const nameOf = (tree: RegionTree, id: number) => tree.labelById.get(id)?.trim() || `#${id}`
 
 /**
  * "Sahaj Atlas › Germany" for an admin, "Your regions › Upper Bavaria" for a

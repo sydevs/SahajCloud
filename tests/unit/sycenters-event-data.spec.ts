@@ -47,6 +47,7 @@ const location: GeocodedLocation = {
   countryId: 'country.in',
   matchCode: null,
   fullAddress: null,
+  names: { en: 'Pune' },
 }
 
 // A Monday, so the class's first Saturday is five days on.

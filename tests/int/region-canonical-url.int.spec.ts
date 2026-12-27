@@ -797,7 +797,7 @@ describe('per-region canonical webUrl', () => {
         payload.create({
           collection: 'regions',
           overrideAccess: true,
-          data: { name: '', slug: '', level: 'country', mapboxId: 'mb-blank' } as never,
+          data: { label: '', slug: '', level: 'country', mapboxId: 'mb-blank' } as never,
         }),
       ).rejects.toThrow()
     })
@@ -818,7 +818,7 @@ describe('per-region canonical webUrl', () => {
         collection: 'regions',
         id: region.yorkshire,
         overrideAccess: true,
-        data: { name: 'Yorkshire' } as never,
+        data: { label: 'Yorkshire' } as never,
       })
       expect(updated.slug).toBe('yorkshire')
     })

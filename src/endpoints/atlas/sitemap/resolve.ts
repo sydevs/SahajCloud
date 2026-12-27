@@ -8,6 +8,7 @@ import { getCanonicalFallbackOwner, getRegionOwners } from '@/lib/atlas/regionOw
 import { getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
 import { withRequestingPage } from '@/lib/atlas/requestingPage'
+import { isValidLocale } from '@/lib/locales'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Region } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -114,11 +115,15 @@ export async function resolveAtlasSitemap(args: {
   const beneath = [...chainById]
     .filter(([, chain]) => chain.some((id) => listed.has(id)))
     .map(([id]) => id)
+  const main = isFallback ? fallback : ownerById.get(regionIds[0])
+  const mainLocale = main?.language ?? null
   const [locales, regions, classes] = await Promise.all([
     getAtlasLocales(req),
     req.payload.find({
       collection: 'regions',
       where: { id: { in: regionIds } },
+      // Wix lists the main language's rows alone, titled by these names.
+      ...(mainLocale && isValidLocale(mainLocale) ? { locale: mainLocale } : {}),
       pagination: false,
       depth: 0,
       select: REGION_SELECT,
@@ -190,11 +195,5 @@ export async function resolveAtlasSitemap(args: {
     })
   }
 
-  const main = isFallback ? fallback : ownerById.get(regionIds[0])
-  return {
-    urls: sortSitemapUrls(urls),
-    titleByRoute,
-    mountRoute,
-    mainLocale: main?.language ?? null,
-  }
+  return { urls: sortSitemapUrls(urls), titleByRoute, mountRoute, mainLocale }
 }

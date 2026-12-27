@@ -93,7 +93,7 @@ describe('eventsGeoJson endpoint', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'Geoland',
+        label: 'Geoland',
         level: 'country',
         mapboxId: 'geo-geoland',
         slug: 'zz',
@@ -103,7 +103,7 @@ describe('eventsGeoJson endpoint', () => {
       collection: 'regions',
       overrideAccess: true,
       data: createData<'regions'>({
-        name: 'Geo City',
+        label: 'Geo City',
         level: 'city',
         mapboxId: 'geo-city',
         slug: 'geo-city',
@@ -408,13 +408,13 @@ describe('eventsGeoJson endpoint', () => {
       const country = await payload.create({
         collection: 'regions',
         overrideAccess: true,
-        data: { name: 'United Kingdom', level: 'country', mapboxId: 'geo-country', slug: 'gb' },
+        data: { label: 'United Kingdom', level: 'country', mapboxId: 'geo-country', slug: 'gb' },
       })
       const city = await payload.create({
         collection: 'regions',
         overrideAccess: true,
         data: {
-          name: 'Geo Town',
+          label: 'Geo Town',
           level: 'city',
           mapboxId: 'geo-town',
           slug: 'geo-town',

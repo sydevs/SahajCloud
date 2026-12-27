@@ -259,7 +259,7 @@ describe('slugField: a blank slug', () => {
         payload.create({
           collection: 'regions',
           overrideAccess: true,
-          data: { name: '— · —', level: 'country', mapboxId: 'mb-tokyo' } as never,
+          data: { label: '— · —', level: 'country', mapboxId: 'mb-tokyo' } as never,
         }),
       ).rejects.toMatchObject(blankSlugRefusal)
     })

@@ -29,3 +29,8 @@ export function memoizeOnRequest<T>(
   }
   return inFlight
 }
+
+/** The load `memoizeOnRequest` holds for `key` on this request, starting none. */
+export function peekOnRequest<T>(req: PayloadRequest, key: string): Promise<T> | undefined {
+  return (req.context as Record<string, unknown> | undefined)?.[key] as Promise<T> | undefined
+}

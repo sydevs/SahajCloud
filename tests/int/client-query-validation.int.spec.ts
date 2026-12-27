@@ -293,7 +293,7 @@ describe('Client query parameter validation', () => {
       // A country, so its `webPath` is its own slug alone: the assertion below
       // reads the resolved path, and an ancestor would prefix it.
       await testData.createRegion(payload, {
-        name: 'Boundland',
+        label: 'Boundland',
         slug: 'boundland',
         level: 'country',
       })

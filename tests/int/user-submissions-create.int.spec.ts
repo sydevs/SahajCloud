@@ -887,7 +887,7 @@ describe('User submissions intake (POST /api/user-submissions)', () => {
         email: 'meddler@example.com',
       })
       await testData.createRegion(payload, {
-        name: 'Meddleshire',
+        label: 'Meddleshire',
         level: 'country',
         managers: [listed.id],
       })
