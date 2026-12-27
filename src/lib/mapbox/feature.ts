@@ -87,6 +87,23 @@ export function ownIsoCode(feature: MapboxFeature): string | undefined {
   return undefined
 }
 
+/**
+ * A place's own name in each language asked. v6 lists a feature in its own context, so its
+ * `translations` sit on the layer of its own `feature_type`.
+ */
+export function ownNames(feature: MapboxFeature | null): Record<string, string> {
+  const properties = feature?.properties
+  const context = properties?.context as Record<string, MapboxContextLayer> | undefined
+  const own = properties?.feature_type ? context?.[properties.feature_type] : undefined
+  const names: Record<string, string> = {}
+  for (const [language, translation] of Object.entries(own?.translations ?? {})) {
+    if (translation?.name?.trim()) names[language] = translation.name.trim()
+  }
+  const english = properties?.name?.trim()
+  if (english) names.en = english
+  return names
+}
+
 /** A feature's own extent, or null where Mapbox gives none or a malformed one. */
 export function bboxOf(feature: MapboxFeature): RegionBbox {
   const box = feature.properties?.bbox

@@ -26,6 +26,7 @@ import {
   type MapboxFeature,
   type MapboxMatchCode,
   ownIsoCode,
+  ownNames,
 } from './feature'
 
 /**
@@ -539,23 +540,6 @@ export async function lookupMapboxPlace(mapboxId: string): Promise<PlaceOutcome>
     bbox: bboxOf(feature),
     names: ownNames(feature),
   }
-}
-
-/**
- * A place's own name in each language asked. v6 lists a feature in its own context, so its
- * `translations` sit on the layer of its own `feature_type`.
- */
-function ownNames(feature: MapboxFeature | null): Record<string, string> {
-  const properties = feature?.properties
-  const context = properties?.context as Record<string, MapboxContextLayer> | undefined
-  const own = properties?.feature_type ? context?.[properties.feature_type] : undefined
-  const names: Record<string, string> = {}
-  for (const [language, translation] of Object.entries(own?.translations ?? {})) {
-    if (translation?.name?.trim()) names[language] = translation.name.trim()
-  }
-  const english = properties?.name?.trim()
-  if (english) names.en = english
-  return names
 }
 
 /** An address's street and town as Mapbox names them in one language. */
