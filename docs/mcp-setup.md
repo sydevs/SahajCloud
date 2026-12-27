@@ -13,6 +13,9 @@ MCP topology.
 | `playwright`      | stdio        | `@playwright/mcp@latest`                         | None  | Run headless-browser checks against the UI  |
 | `sentry`          | HTTP         | `https://mcp.sentry.dev/mcp`                     | OAuth | Query production error monitoring           |
 
+GitHub has no server here: reach it with `gh api`
+(why: sydevs/claude-workflow docs/why.md#github-is-gh-api-rest).
+
 ## Playwright
 
 The server runs headless with `--isolated`: each session starts with a fresh, in-memory browser
@@ -24,10 +27,6 @@ same server.
 
 Sentry starts its OAuth flow on the first tool call — a browser opens, and the token then
 persists locally. Claude Code stores the token outside the repo, so `.mcp.json` holds no secrets.
-
-There is no GitHub server. Reach GitHub with `gh`, and `gh api` for anything `gh` lacks: the
-loop's cloud sessions have no GitHub MCP server either, so every `workflow` skill calls `gh api`
-(sydevs/claude-workflow docs/why.md#github-is-gh-api-rest).
 
 ## Tool prefixes (for permission allow-lists)
 
@@ -46,6 +45,6 @@ loop's cloud sessions have no GitHub MCP server either, so every `workflow` skil
 | How does PayloadCMS X work?                       | `mcp__payloadcms-docs__*`                                          |
 | How does Cloudflare X work?                       | `mcp__cloudflare-docs__*`                                          |
 | Did this code path error in production?           | `mcp__sentry__*`                                                   |
-| What is the state of PR #N? What issues are open? | `gh`, or `gh api` for anything `gh` lacks                          |
+| What is the state of PR #N? What issues are open? | `gh api`, or locally `gh pr` / `gh issue`                          |
 | Check a UI change in the running app              | `mcp__playwright__*`, after you start the dev server               |
 | Any other research                                | `WebFetch` / `WebSearch` — already allow-listed for common domains |
