@@ -21,8 +21,9 @@ import {
   lookupRegionPlace,
   nameRegion,
   namedFromMapbox,
-} from '../src/collections/Regions/hooks/fillName'
+} from '../src/collections/Regions/placeNames'
 import { circleBbox, withMinimumSide } from '../src/lib/geography/bbox'
+import type { LocalizedText } from '../src/lib/locales'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
 import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
@@ -85,7 +86,7 @@ async function main(): Promise<void> {
   // which costs a request each and nothing more.
   const needsName = (region: (typeof docs)[number]) =>
     namedFromMapbox(region) &&
-    Object.values((region.name ?? {}) as unknown as Record<string, string | null>).every(
+    Object.values((region.name ?? {}) as unknown as LocalizedText).every(
       (value) => !value || value === region.label,
     )
   const todo = docs.filter(
@@ -108,7 +109,7 @@ async function main(): Promise<void> {
     const mapboxId = region.mapboxId as string
     const note = (reason: string) =>
       failures.push({ id: region.id, mapboxId, name: region.label ?? '', reason })
-    const label = `${region.id} ${region.level} ${region.label}`
+    const line = `${region.id} ${region.level} ${region.label}`
     // Memoized on `req`, so `nameRegion` reads its names from this same answer.
     const found = isManualMapboxId(mapboxId) ? null : await lookupRegionPlace(req, mapboxId)
     if (found && found.status !== 'found') {
@@ -128,10 +129,10 @@ async function main(): Promise<void> {
     const data = { ...hooked, ...(needsBbox(region) && bbox && { bbox }) }
     const names = needsName(region) ? found?.names : undefined
     if (Object.keys(data).length === 0 && !names) {
-      console.log(`${label}: nothing to store`)
+      console.log(`${line}: nothing to store`)
       continue
     }
-    console.log(`${label}: ${JSON.stringify({ ...data, ...(names && { name: names }) })}`)
+    console.log(`${line}: ${JSON.stringify({ ...data, ...(names && { name: names }) })}`)
     try {
       // A point or a code goes through the Local API, so the write runs the collection's
       // hooks and the nested-docs resave. A box-only row is written below the hooks: nearly

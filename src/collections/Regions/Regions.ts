@@ -243,7 +243,7 @@ export const Regions: CollectionConfig = {
                     venue: 'address,street',
                   },
                   searchTypes: 'country,region,place,address', // fallback if level unset
-                  populateName: true,
+                  populateLabel: true,
                   populateCountrySlug: true,
                   populateIsoCode: true,
                   allowManual: true,
@@ -274,9 +274,7 @@ export const Regions: CollectionConfig = {
                 {
                   name: 'name',
                   type: 'text',
-                  // Mapbox's name for the place in each language it has one, English being the
-                  // Internal Name where Mapbox has none, written by the save that gives the region
-                  // its place (`fillName`). A language with no name of its own reads English.
+                  // Written by `fillName` (`nameRegion`), never by an editor.
                   localized: true,
                   access: { create: () => false, update: () => false },
                   admin: {

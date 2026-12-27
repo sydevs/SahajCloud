@@ -25,7 +25,12 @@ export function localizedNames(args: {
 }): { street: Required<LocalizedText>; city: Required<LocalizedText> } {
   const { offered, source, found } = args
   const english = found?.en
-  const typedStreet = withoutTown(source.street, source.city)
+  // A typed street drops a last part naming its town ("M. G. Road, Karwar" → "M. G. Road"), as
+  // each locale shows the town beside it in its own spelling. `''` where it was only the town.
+  const parts = source.street?.split(',') ?? []
+  const last = parts.pop()
+  const endsInTown = !!source.city && !!last && comparableText(last) === comparableText(source.city)
+  const typedStreet = endsInTown ? parts.join(',').trim() : source.street
   const street = {} as Required<LocalizedText>
   const city = {} as Required<LocalizedText>
 
@@ -40,15 +45,4 @@ export function localizedNames(args: {
   }
 
   return { street, city }
-}
-
-/**
- * A typed street less a last part naming the typed town ("M. G. Road, Karwar" → "M. G. Road"),
- * since the town is shown beside it in each locale's own spelling. `''` where it was only the town.
- */
-function withoutTown(street: string | null, town: string | null): string | null {
-  const parts = street?.split(',') ?? []
-  const last = parts.pop()
-  if (!town || !last || comparableText(last) !== comparableText(town)) return street
-  return parts.join(',').trim()
 }

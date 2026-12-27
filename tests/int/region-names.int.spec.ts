@@ -158,7 +158,7 @@ describe('region names', () => {
     expect(await refreshes()).toBe(queuedAtStart + 1)
   })
 
-  it("keeps Mapbox's names through a new label, and refreshes the class labels it titles", async () => {
+  it("keeps Mapbox's names through a new label, restamping no class label", async () => {
     const region = await testData.createRegion(payload, {
       label: named('Karwar Town'),
       mapboxId: karwarId(),
@@ -166,7 +166,36 @@ describe('region names', () => {
     const queuedAtStart = await refreshes()
 
     await payload.update({ collection: 'regions', id: region.id, data: { label: named('Karwar') } })
-    expect(await refreshes()).toBe(queuedAtStart + 1)
+    expect(await refreshes()).toBe(queuedAtStart)
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+  })
+
+  it('names a region saved while Mapbox was down on its next save', async () => {
+    const parent = await testData.createRegion(payload, { level: 'country' })
+    vi.mocked(fetch).mockRejectedValue(new Error('Mapbox is down'))
+    const label = named('Karwar')
+    // Not `createRegion`, which gives every region a point, and a point is what a failed lookup leaves out.
+    const region = await payload.create({
+      collection: 'regions',
+      data: createData<'regions'>({
+        label,
+        level: 'city',
+        mapboxId: karwarId(),
+        parent: parent.id,
+      }),
+    })
+    expect(await nameIn(region.id, 'en')).toBe(label)
+    expect(await nameIn(region.id, 'kn')).toBeNull()
+
+    vi.mocked(fetch).mockImplementation(
+      async (input) =>
+        ({
+          ok: true,
+          status: 200,
+          json: async () => mapboxAnswer(String(input)),
+        }) as Response,
+    )
+    await payload.update({ collection: 'regions', id: region.id, data: { subtitle: 'Coast' } })
     expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
   })
 

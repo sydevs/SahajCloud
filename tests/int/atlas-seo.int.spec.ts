@@ -290,7 +290,7 @@ describe('atlasSeo endpoint', () => {
     it("names a region in the page's locale, else in English", async () => {
       await withSchema(payload, (tx) =>
         tx.execute(
-          sql`UPDATE "regions_locales" SET "name" = 'Grand Londres' WHERE "_locale" = 'fr' AND "_parent_id" = ${region.london}`,
+          sql`INSERT INTO "regions_locales" ("name", "_locale", "_parent_id") VALUES ('Grand Londres', 'fr', ${region.london})`,
         ),
       )
       try {
@@ -305,7 +305,7 @@ describe('atlasSeo endpoint', () => {
       } finally {
         await withSchema(payload, (tx) =>
           tx.execute(
-            sql`UPDATE "regions_locales" SET "name" = NULL WHERE "_locale" = 'fr' AND "_parent_id" = ${region.london}`,
+            sql`DELETE FROM "regions_locales" WHERE "_locale" = 'fr' AND "_parent_id" = ${region.london}`,
           ),
         )
       }
@@ -707,7 +707,7 @@ describe('atlasSeo endpoint', () => {
       // A venue's trail is three rungs deep, so an unmemoized ownership walk
       // would be three `clients` reads rather than one — and a `depth: 1` event
       // read would add a `regions` read to populate a relationship this handler
-      // reduces to an id. The two are the tree and the trail's atlas names.
+      // reduces to an id. The two are the tree and the trail's names.
       expect(doc.webPath!.split('/').filter(Boolean)).toHaveLength(4)
       const counts = await countFinds(() => callSeo({ route: doc.webPath! }))
       expect(counts).toEqual({ regions: 2, clients: 1 })

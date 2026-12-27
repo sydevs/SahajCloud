@@ -186,8 +186,8 @@ function languageList(languages: readonly string[]): string[] {
   return [...new Set(['en', ...languages])].slice(0, 20)
 }
 
-/** Every locale's language, which a town lookup asks its answer named in. */
-const TOWN_LANGUAGES = languageList(localeLanguages())
+/** Every locale's language, which a place lookup asks its answer named in. */
+const NAME_LANGUAGES = languageList(localeLanguages())
 
 /**
  * One geocoded address or city: the point, the matched feature, and the town
@@ -376,7 +376,7 @@ async function askTown(
   token: string,
 ): Promise<ForwardAnswer> {
   if (languages.refused) return fetchForwardFeature(query, token)
-  const answer = await fetchForwardFeature({ ...query, language: TOWN_LANGUAGES.join(',') }, token)
+  const answer = await fetchForwardFeature({ ...query, language: NAME_LANGUAGES.join(',') }, token)
   if (answer.status !== 'refused') return answer
   const english = await fetchForwardFeature(query, token)
   // The retry asks the same query, so an answer to it convicts the list alone.
@@ -522,9 +522,7 @@ export async function lookupMapboxPlace(mapboxId: string): Promise<PlaceOutcome>
   if (!token) return { status: 'unconfigured', httpStatus: null }
   if (!mapboxId.trim()) return { status: 'missed' }
 
-  // A refused language list is asked again in English alone, so the place is at least found.
-  let answer = await fetchNamedFeature(mapboxId, TOWN_LANGUAGES, token)
-  if (answer.status === 'refused') answer = await fetchNamedFeature(mapboxId, ['en'], token)
+  const answer = await fetchNamedFeature(mapboxId, NAME_LANGUAGES, token)
   if (answer.status !== 'found') return answer
 
   const feature = answer.feature
@@ -579,21 +577,13 @@ export async function lookupAddressNames(args: {
   const mapboxId = args.mapboxId.trim()
   if (!mapboxId) return { status: 'missed' }
 
-  let cityLanguages = languageList(args.cityLanguages)
-  let first = await fetchNamedFeature(mapboxId, cityLanguages, token)
-  // A language Mapbox does not know refuses the whole list, so the town keeps
-  // its English name everywhere rather than the address going unnamed.
-  if (first.status === 'refused' && cityLanguages.length > 1) {
-    cityLanguages = ['en']
-    first = await fetchNamedFeature(mapboxId, cityLanguages, token)
-  }
+  const first = await fetchNamedFeature(mapboxId, languageList(args.cityLanguages), token)
   if (first.status !== 'found') return first
 
   const names: Record<string, PlaceNames> = { en: placeNamesOf(first.feature) }
   const place = first.feature.properties?.context?.place
-  for (const language of cityLanguages) {
-    if (language === 'en') continue
-    names[language] = { street: null, city: place?.translations?.[language]?.name ?? null }
+  for (const [language, { name }] of Object.entries(place?.translations ?? {})) {
+    if (language !== 'en') names[language] = { street: null, city: name ?? null }
   }
 
   for (const language of new Set(args.streetLanguages)) {
@@ -620,13 +610,20 @@ function placeNamesOf(feature: MapboxFeature): PlaceNames {
   }
 }
 
-/** One lookup by stored id in `languages`, kept only when it answers with that id. */
+/**
+ * One lookup by stored id in `languages`, kept only when it answers with that id. A language
+ * Mapbox does not know refuses the whole list, so a refused list is asked again in English
+ * alone: the place is found, named in English everywhere.
+ */
 async function fetchNamedFeature(
   mapboxId: string,
   languages: readonly string[],
   token: string,
 ): Promise<{ status: 'found'; feature: MapboxFeature } | LookupFailure> {
-  const answer = await fetchForwardFeature({ q: mapboxId, language: languages.join(',') }, token)
+  let answer = await fetchForwardFeature({ q: mapboxId, language: languages.join(',') }, token)
+  if (answer.status === 'refused' && languages.length > 1) {
+    answer = await fetchForwardFeature({ q: mapboxId, language: 'en' }, token)
+  }
   if (answer.status !== 'answered') return answer
   if (answer.feature?.properties?.mapbox_id !== mapboxId) return { status: 'missed' }
   return { status: 'found', feature: answer.feature }

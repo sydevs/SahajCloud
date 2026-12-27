@@ -103,36 +103,7 @@ export async function localizeEventAddress(args: {
     // A miss or a refusal is final for the address: it stands as typed, its town named below.
   }
 
-  // With no Mapbox address to name it, a typed town is named as Mapbox names a town of that
-  // name in its state, in every locale, as a region is. A namesake there is spelled the same in
-  // every script, so the pin is not consulted. Memoized, since the backfill's classes share towns.
-  const town = source.city
-  const countryCode = address.country
-  if (!found && town && countryCode) {
-    const answer = await memoizeOnRequest(
-      req,
-      `town:${town}|${address.region ?? ''}|${countryCode}`,
-      async () => {
-        const answer = await geocodeLocation({
-          kind: 'place',
-          city: town,
-          region: address.region,
-          countryCode,
-        })
-        // Thrown inside the memo, which evicts a failed load, so the next class asks again.
-        if (answer.status === 'unavailable') throw new Error(`Mapbox did not answer for ${town}.`)
-        return answer
-      },
-    )
-    if (answer.status === 'found') {
-      found = Object.fromEntries(
-        Object.entries(answer.location.names).map(([language, city]) => [
-          language,
-          { street: null, city },
-        ]),
-      )
-    }
-  }
+  found ??= await typedTownNames(req, source.city, address)
 
   const names = localizedNames({ offered, source, found })
   const landed = await updateEventBookkeeping({
@@ -145,4 +116,40 @@ export async function localizeEventAddress(args: {
   })
   if (!landed) return 'moved'
   return found ? 'localized' : 'copied'
+}
+
+/**
+ * A typed town's names, as Mapbox names a town of that name in its state, in every locale, as a
+ * region is. A namesake there is spelled the same in every script, so the pin is not consulted.
+ * Memoized, since the backfill's classes share towns.
+ */
+async function typedTownNames(
+  req: PayloadRequest,
+  town: string | null,
+  address: Pick<NonNullable<Event['address']>, 'country' | 'region'>,
+): Promise<Record<string, PlaceNames> | undefined> {
+  const countryCode = address.country
+  if (!town || !countryCode) return undefined
+  const answer = await memoizeOnRequest(
+    req,
+    `town:${town}|${address.region ?? ''}|${countryCode}`,
+    async () => {
+      const answer = await geocodeLocation({
+        kind: 'place',
+        city: town,
+        region: address.region,
+        countryCode,
+      })
+      // Thrown inside the memo, which evicts a failed load, so the next class asks again.
+      if (answer.status === 'unavailable') throw new Error(`Mapbox did not answer for ${town}.`)
+      return answer
+    },
+  )
+  if (answer.status !== 'found') return undefined
+  return Object.fromEntries(
+    Object.entries(answer.location.names).map(([language, city]) => [
+      language,
+      { street: null, city },
+    ]),
+  )
 }

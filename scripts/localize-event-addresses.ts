@@ -56,7 +56,7 @@ async function main(): Promise<void> {
     locale: 'all',
     select: {
       languages: true,
-      address: { mapboxId: true, city: true, region: true, country: true },
+      address: { mapboxId: true, city: true },
     },
   })
   // A town already named per locale reads more than one way across them; a copy reads one.
@@ -66,8 +66,8 @@ async function main(): Promise<void> {
 
   // The union of every class's street languages at one address, which is what `lookup` below
   // asks for once — so this count is what `--apply` spends: one request naming the town in every
-  // language, plus one per street language the classes there are offered in. A manual address
-  // costs none; its typed street and town are copied into every locale.
+  // language, plus one per street language the classes there are offered in. A typed address
+  // costs a town lookup on top, which this count leaves out.
   const named: readonly string[] = localeLanguages()
   const languagesByAddress = new Map<string, Set<string>>()
   for (const event of docs) {
