@@ -169,8 +169,8 @@ describe('usage metering, per client-reachable route (#891)', () => {
       apiKey: API_KEY,
       region: country.id,
       site: { domain: OWNER_DOMAIN, page: '/map' },
-      canonical: {
-        owned: true,
+      canonical: { owned: true },
+      systemMeta: {
         pages: {
           [`https://${OWNER_DOMAIN}/map`]: {
             verified: {

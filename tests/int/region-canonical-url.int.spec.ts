@@ -42,7 +42,7 @@ describe('per-region canonical webUrl', () => {
     testData.createRegionNode(payload, { prefix: 'mb', slug, level, parent })
 
   /**
-   * A canonical URL is built from the atlas address's own `canonical.pages` — job-written from
+   * A canonical URL is built from the atlas address's own `systemMeta.pages` — job-written from
    * what the CMS observed on the live page — not from the service's `site`, which only says
    * which page is meant. Owning anything needs both `canonical.owned` and a verified snapshot
    * (#633's trust boundary, used by #634); the shape is `routingProbe`, beside `verified` (#644).
@@ -66,8 +66,8 @@ describe('per-region canonical webUrl', () => {
       region: regionId,
       ...(args.language ? { language: args.language } : {}),
       site: { domain, page: mount },
-      canonical: {
-        owned: enabled,
+      canonical: { owned: enabled },
+      systemMeta: {
         pages: {
           [`https://${domain}${mount}`]: testData.mapPageRecord({ domain, mount, routing }),
           ...args.pages,
@@ -328,7 +328,7 @@ describe('per-region canonical webUrl', () => {
       })
       const londonClient = docs[0]
       const key = primaryPageUrl(londonClient.site)!
-      const record = londonClient.canonical!.pages![key]
+      const record = londonClient.systemMeta!.pages![key]
 
       const setVerdict = async (verdict: 'query' | 'path') => {
         await payload.update({
@@ -339,8 +339,10 @@ describe('per-region canonical webUrl', () => {
               // Spread whole, `routing` included: a virtual field is
               // ignored on write, and this is the pin for that.
               ...londonClient.canonical,
+            },
+            systemMeta: {
               pages: {
-                ...londonClient.canonical?.pages,
+                ...londonClient.systemMeta?.pages,
                 [key]: {
                   ...record,
                   routingProbe: { at: '2026-09-12T03:00:00.000Z', verdict, failedAttempts: 0 },
@@ -474,7 +476,7 @@ describe('per-region canonical webUrl', () => {
       }
       await withSchema(payload, async (tx) => {
         await tx.execute(
-          sql`UPDATE "clients" SET canonical_pages = ${JSON.stringify(pages)}::jsonb
+          sql`UPDATE "clients" SET system_meta = jsonb_build_object('pages', ${JSON.stringify(pages)}::jsonb)
                 WHERE id = ${londonClient.id}`,
         )
       })

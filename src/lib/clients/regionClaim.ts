@@ -1,7 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
 import { CANONICAL_ELIGIBLE } from '@/lib/atlas/regionOwners'
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import {
   reportedMountsFor,
   setupPageRecord,
@@ -52,10 +51,10 @@ export async function regionHolder(
  * counts, and able to give each class its own address. `not-yet`: everything else.
  */
 export function regionClaim(
-  client: Pick<Client, 'enabled' | 'region' | 'site' | 'canonical' | 'embedMetadata'>,
+  client: Pick<Client, 'enabled' | 'region' | 'site' | 'canonical' | 'systemMeta'>,
 ): 'never' | 'not-yet' | 'ready' {
   const track = client.site?.track
-  const [report] = reportedMountsFor(client.embedMetadata as EmbedMetadata | null, client.site)
+  const [report] = reportedMountsFor(client.systemMeta?.embedMetadata, client.site)
   const classAddresses = report !== undefined && supportsClassAddresses(report.record)
   if ((track && !TRACKS[track].classAddresses) || (report !== undefined && !classAddresses)) {
     return 'never'

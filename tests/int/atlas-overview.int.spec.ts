@@ -683,7 +683,7 @@ describe('Atlas overview', () => {
         collection: 'clients',
         id,
         data: {
-          canonical: {
+          systemMeta: {
             pages: {
               [mapPageKey(host(name), '/classes')!]: {
                 verified: {

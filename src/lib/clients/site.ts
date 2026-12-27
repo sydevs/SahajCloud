@@ -19,7 +19,11 @@ import type {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { splitMountKey } from '@/lib/clients/verification'
 import { addDays } from '@/lib/eventVerification/periods'
-import type { ClientEmbedOptions, ClientLanguagePageChoices, ClientMapPages } from '@/payload-types'
+import type {
+  ClientEmbedOptions,
+  ClientLanguagePageChoices,
+  ClientSystemMeta,
+} from '@/payload-types'
 import { normalizeHost } from '@/plugins/usage/originEnforcement'
 
 /** What every part of the CMS knows of a track. The Install tab adds its wording (`TRACK_META`). */
@@ -178,7 +182,7 @@ export function hasSiteDomain(domain: string | null | undefined): boolean {
  * `origin + pathname`, always `https` on the bare host.
  *
  * ⚠ **The one spelling of that key** (#1396). It is the identity of a record in
- * `canonical.pages`, so a second spelling files a record where nothing looks for
+ * `systemMeta.pages`, so a second spelling files a record where nothing looks for
  * it. `splitMountKey` is its inverse.
  */
 export function mapPageKey(
@@ -256,11 +260,15 @@ export function isPrimaryPage(
  * A `clients` row as every map-page reader needs it: where the atlas lives, and what the checks
  * stored for each page. One declaration, extended by `MapPagesClient` and {@link OwnershipFields}
  * rather than restated (#1396).
+ *
+ * ⚠ **`pages` alone, though the column carries three namespaces.** Ownership is built from what
+ * a check loaded and from nothing a key holder sent, so the reports stay unreachable from here
+ * (`regionOwners.ts`); `MapPagesClient` is what widens to them.
  */
 export interface MapPageRow {
   site?:
     (SiteFields & { languagePages?: ClientLanguagePageChoices; track?: SiteTrack | null }) | null
-  canonical?: { pages?: ClientMapPages | null } | null
+  systemMeta?: Pick<ClientSystemMeta, 'pages'> | null
 }
 
 /**
@@ -273,13 +281,13 @@ export interface MapPageRow {
  */
 export function setupPageRecord(row: MapPageRow): MapPageRecord | null {
   const key = primaryPageUrl(row.site)
-  return (key && row.canonical?.pages?.[key]) || null
+  return (key && row.systemMeta?.pages?.[key]) || null
 }
 
 /** The fields region ownership reads off a `clients` row. */
 export interface OwnershipFields extends MapPageRow {
   enabled?: boolean | null
-  canonical?: (MapPageRow['canonical'] & { owned?: boolean | null }) | null
+  canonical?: { owned?: boolean | null } | null
 }
 
 /**
@@ -313,7 +321,7 @@ export function ownedHost(row: OwnershipFields): string | null {
 
 /** A report from the page being installed, as {@link reportedMountsFor} finds it. */
 export interface ReportedMount {
-  /** The `origin + pathname` key `embedMetadata` is keyed by. */
+  /** The `origin + pathname` key `systemMeta.embedMetadata` is keyed by. */
   key: string
   host: string
   mount: string

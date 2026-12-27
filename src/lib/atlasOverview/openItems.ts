@@ -339,8 +339,8 @@ async function readServiceRows(
       updatedAt: true,
       enabled: true,
       site: { domain: true, page: true, track: true },
-      canonical: { owned: true, pages: true },
-      embedMetadata: true,
+      canonical: { owned: true },
+      systemMeta: true,
     },
   })
   return docs.flatMap((doc): OpenItemRow[] => {
@@ -349,7 +349,7 @@ async function readServiceRows(
       id: doc.id,
       title: doc.label?.trim() || 'Untitled website or app',
     } as const
-    const [opened] = reportedMountsFor(doc.embedMetadata, mapSite(doc))
+    const [opened] = reportedMountsFor(doc.systemMeta?.embedMetadata, mapSite(doc))
     // Opening it is all there is to an app: no check can load a map that only runs inside one.
     if (doc.type === 'app' && opened) {
       const { lastSeen } = opened.record

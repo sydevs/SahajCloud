@@ -29,7 +29,7 @@ const service = (
   label: `Service ${id}`,
   enabled,
   site: { domain },
-  embedMetadata: mounts,
+  systemMeta: { embedMetadata: mounts },
 })
 
 // The endpoint's own builder over the active services, as `challengeParentAllowlist` calls it.

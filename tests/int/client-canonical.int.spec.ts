@@ -333,7 +333,7 @@ describe('client canonical ownership + embed metadata', () => {
           collection: 'clients',
           id: client.id,
           data: {
-            canonical: {
+            systemMeta: {
               pages: {
                 'https://bad.example/': {
                   verified: {
@@ -487,7 +487,7 @@ describe('client canonical ownership + embed metadata', () => {
       collection: 'clients',
       id: owner.id,
       data: {
-        canonical: {
+        systemMeta: {
           pages: {
             'https://example.org/': {
               verified: {
@@ -604,8 +604,10 @@ describe('client canonical ownership + embed metadata', () => {
             domain: opts.domain === undefined ? 'sahajayoga.nl' : opts.domain,
             page: opts.page ?? null,
           },
-          embedMetadata: opts.embedMetadata,
-          nominatedPages: opts.nominatedPages,
+          systemMeta: {
+            embedMetadata: opts.embedMetadata,
+            nominatedPages: opts.nominatedPages,
+          },
         },
       } as unknown as PayloadRequest
     }
@@ -614,20 +616,20 @@ describe('client canonical ownership + embed metadata', () => {
       const doc = await payload.findByID({
         collection: 'clients',
         id,
-        select: { embedMetadata: true },
+        select: { systemMeta: true },
         overrideAccess: true,
       })
-      return doc.embedMetadata
+      return doc.systemMeta?.embedMetadata
     }
 
     const storedNominations = async (id: number) => {
       const doc = await payload.findByID({
         collection: 'clients',
         id,
-        select: { nominatedPages: true },
+        select: { systemMeta: true },
         overrideAccess: true,
       })
-      return doc.nominatedPages
+      return doc.systemMeta?.nominatedPages
     }
 
     it('refuses an inactive client', async () => {
@@ -862,7 +864,9 @@ describe('client canonical ownership + embed metadata', () => {
           collection: 'clients',
           id: client.id,
           data: {
-            embedMetadata: { 'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: landed } },
+            systemMeta: {
+              embedMetadata: { 'https://sahajayoga.nl/x': { ...OBSERVATION, lastSeen: landed } },
+            },
           },
           overrideAccess: true,
         })
@@ -1042,13 +1046,13 @@ describe('client canonical ownership + embed metadata', () => {
       // stop it.
       const malformed = {
         'https://a.org/x': { mode: 'carrier-pigeon' },
-      } as unknown as Client['embedMetadata']
+      } as unknown as NonNullable<Client['systemMeta']>['embedMetadata']
 
       await expect(
         payload.update({
           collection: 'clients',
           id: client.id,
-          data: { embedMetadata: malformed },
+          data: { systemMeta: { embedMetadata: malformed } },
           overrideAccess: true,
         }),
       ).rejects.toThrow()
@@ -1064,7 +1068,7 @@ describe('client canonical ownership + embed metadata', () => {
             `https://sahajayoga.nl/p${i}`,
             { ...OBSERVATION, lastSeen: new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString() },
           ]),
-        ) as Client['embedMetadata']
+        ) as NonNullable<Client['systemMeta']>['embedMetadata']
 
       /**
        * A client whose row really holds a full record. Seeding the row matters:
@@ -1076,7 +1080,7 @@ describe('client canonical ownership + embed metadata', () => {
         await payload.update({
           collection: 'clients',
           id: client.id,
-          data: { embedMetadata: fillMounts(MAX_EMBED_MOUNTS) },
+          data: { systemMeta: { embedMetadata: fillMounts(MAX_EMBED_MOUNTS) } },
           overrideAccess: true,
         })
         return client
@@ -1094,7 +1098,7 @@ describe('client canonical ownership + embed metadata', () => {
           reportReq({
             clientId,
             origin: 'https://sahajayoga.nl',
-            embedMetadata: doc.embedMetadata,
+            embedMetadata: doc.systemMeta?.embedMetadata,
             page: doc.site?.page,
             body: { origin: 'https://sahajayoga.nl', pathname, ...OBSERVATION },
           }),
@@ -1134,6 +1138,70 @@ describe('client canonical ownership + embed metadata', () => {
         expect(Object.keys(stored)).toHaveLength(MAX_EMBED_MOUNTS)
         expect(stored['https://sahajayoga.nl/three']).toBeDefined()
       })
+    })
+
+    // The report endpoint and the checks write one column from two connections, so each
+    // merges its own namespaces back over what is stored rather than writing the column
+    // whole. Either writer spelled the other way discards the other's work silently.
+    it('leaves the checks’ own records where a report lands beside them', async () => {
+      const client = await createClient('Shared Column', {
+        site: { domain: 'sahajayoga.nl', page: '/classes' },
+      })
+      const key = 'https://sahajayoga.nl/classes'
+      const record = {
+        verified: { domain: 'sahajayoga.nl', mount: '/classes', at: '2026-12-01' },
+        failureCount: 0,
+        attempts: [],
+      }
+      expect(
+        await persistMapPage({
+          req: { payload } as never,
+          clientId: client.id,
+          key,
+          expect: null,
+          record,
+          disable: false,
+        }),
+      ).toBe(true)
+
+      const res = await clientEmbedReport.handler(
+        reportReq({
+          clientId: client.id,
+          page: '/classes',
+          origin: 'https://sahajayoga.nl',
+          body: { ...OBSERVATION, origin: 'https://sahajayoga.nl', pathname: '/classes' },
+        }),
+      )
+      expect(res.status).toBe(200)
+
+      const doc = await payload.findByID({
+        collection: 'clients',
+        id: client.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(doc.systemMeta?.pages?.[key]).toMatchObject(record)
+      expect(Object.keys(doc.systemMeta?.embedMetadata ?? {})).toEqual([key])
+
+      // And the other way: the next check keeps the report it found.
+      expect(
+        await persistMapPage({
+          req: { payload } as never,
+          clientId: client.id,
+          key,
+          expect: doc.systemMeta?.pages?.[key],
+          record: { ...record, failureCount: 1 },
+          disable: false,
+        }),
+      ).toBe(true)
+      const after = await payload.findByID({
+        collection: 'clients',
+        id: client.id,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(after.systemMeta?.pages?.[key]?.failureCount).toBe(1)
+      expect(Object.keys(after.systemMeta?.embedMetadata ?? {})).toEqual([key])
     })
   })
 
@@ -1499,7 +1567,7 @@ describe('client canonical ownership + embed metadata', () => {
         collection: 'clients',
         id,
         data: {
-          canonical: {
+          systemMeta: {
             pages: {
               [PROBE_MOUNT]: {
                 verified: null,
@@ -1531,7 +1599,7 @@ describe('client canonical ownership + embed metadata', () => {
         collection: 'clients',
         id,
         data: {
-          canonical: {
+          systemMeta: {
             pages: {
               [PROBE_MOUNT]: {
                 verified: {
@@ -1567,7 +1635,7 @@ describe('client canonical ownership + embed metadata', () => {
   // ── POST /api/clients/:id/forget-page ───────────────────────────────────────
 
   describe('forget-page', () => {
-    it('drops a map page from both columns and keeps every other one', async () => {
+    it('drops a map page from every namespace and keeps every other page', async () => {
       const client = await createClient('Forget Page', {
         site: { domain: 'forget.example', page: '/classes' },
       })
@@ -1582,7 +1650,7 @@ describe('client canonical ownership + embed metadata', () => {
         collection: 'clients',
         id: client.id,
         data: {
-          canonical: {
+          systemMeta: {
             pages: {
               'https://forget.example/fr/cours': {
                 verified: {
@@ -1605,15 +1673,15 @@ describe('client canonical ownership + embed metadata', () => {
                 attempts: [],
               },
             },
-          },
-          embedMetadata: {
-            'https://forget.example/classes': { ...report, lastSeen: '2026-12-01' },
-            'https://www.forget.example/fr/cours/': { ...report, lastSeen: '2026-12-01' },
-            'https://forget.example/de/kurse': { ...report, lastSeen: '2026-12-01' },
-          },
-          nominatedPages: {
-            'https://forget.example/fr/cours': { locale: 'fr', lastSeen: '2026-12-01' },
-            'https://forget.example/de/kurse': { locale: 'de', lastSeen: '2026-12-01' },
+            embedMetadata: {
+              'https://forget.example/classes': { ...report, lastSeen: '2026-12-01' },
+              'https://www.forget.example/fr/cours/': { ...report, lastSeen: '2026-12-01' },
+              'https://forget.example/de/kurse': { ...report, lastSeen: '2026-12-01' },
+            },
+            nominatedPages: {
+              'https://forget.example/fr/cours': { locale: 'fr', lastSeen: '2026-12-01' },
+              'https://forget.example/de/kurse': { locale: 'de', lastSeen: '2026-12-01' },
+            },
           },
         },
         overrideAccess: true,
@@ -1645,14 +1713,16 @@ describe('client canonical ownership + embed metadata', () => {
         depth: 0,
         overrideAccess: true,
       })
-      expect(Object.keys(doc.canonical?.pages ?? {})).toEqual(['https://forget.example/de/kurse'])
-      expect(Object.keys(doc.embedMetadata ?? {}).sort()).toEqual([
+      expect(Object.keys(doc.systemMeta?.pages ?? {})).toEqual(['https://forget.example/de/kurse'])
+      expect(Object.keys(doc.systemMeta?.embedMetadata ?? {}).sort()).toEqual([
         'https://forget.example/classes',
         'https://forget.example/de/kurse',
       ])
       // The nomination goes with the page: a site that still names it nominates it
       // again on the next report, and the row is not left claiming a page nobody has.
-      expect(Object.keys(doc.nominatedPages ?? {})).toEqual(['https://forget.example/de/kurse'])
+      expect(Object.keys(doc.systemMeta?.nominatedPages ?? {})).toEqual([
+        'https://forget.example/de/kurse',
+      ])
     })
   })
 
@@ -1676,7 +1746,7 @@ describe('client canonical ownership + embed metadata', () => {
         collection: 'clients',
         id: client.id,
         data: {
-          canonical: {
+          systemMeta: {
             pages: {
               'https://ondemand.example/classes': {
                 verified: null,
@@ -1739,7 +1809,7 @@ describe('client canonical ownership + embed metadata', () => {
         collection: 'clients',
         id: client.id,
         data: {
-          canonical: {
+          systemMeta: {
             pages: {
               'https://toosmall.example/classes': {
                 verified: {
@@ -1801,7 +1871,7 @@ describe('client canonical ownership + embed metadata', () => {
         collection: 'clients',
         id: client.id,
         data: {
-          canonical: {
+          systemMeta: {
             pages: {
               'https://ondemand.example/classes': {
                 verified: {
@@ -1937,13 +2007,17 @@ describe('client canonical ownership + embed metadata', () => {
         collection: 'clients',
         id: client.id,
         data: {
-          // The column is closed and validated on every save, so a partial
-          // record is refused — every key here is `required`.
-          embedMetadata: {
-            [report.key ?? MOUNT]: observation({
-              mode: report.mode,
-              urlWritable: report.urlWritable,
-            }),
+          systemMeta: {
+            // A JSON column is written whole, so the records the create carried come too.
+            ...overrides.systemMeta,
+            // The namespace is closed and validated on every save, so a partial
+            // record is refused — every key here is `required`.
+            embedMetadata: {
+              [report.key ?? MOUNT]: observation({
+                mode: report.mode,
+                urlWritable: report.urlWritable,
+              }),
+            },
           },
         },
         overrideAccess: true,
@@ -2103,13 +2177,13 @@ describe('client canonical ownership + embed metadata', () => {
           user: { id: managerId, collection: 'managers', type } as never,
         })
 
-      const contested = async (slug: string, canonical?: typeof confirmed) => {
+      const contested = async (slug: string, systemMeta?: typeof confirmed) => {
         const region = await createRegion(slug)
         const holder = await createClient(`Holder ${slug}`, {
           region: region.id,
           canonical: { owned: true },
         })
-        const site = await withReport(`Newcomer ${slug}`, { region: region.id, canonical })
+        const site = await withReport(`Newcomer ${slug}`, { region: region.id, systemMeta })
         return { holder, site }
       }
       const owns = async (id: number) => (await readClient(id)).canonical?.owned ?? false

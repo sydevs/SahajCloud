@@ -1,21 +1,24 @@
 import type { PayloadRequest } from 'payload'
 
+import { mergeNamespaces, namespaceValue, storedNamespace } from '@/lib/atomicWrites/systemMeta'
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { getPgPool, quotedDbSchema } from '@/plugins/usage'
 
 /**
  * ⚠ **One key per write, and only while that key still holds the state the fold was computed
- * from.** Every page lives in one column, so a whole-column write would make a Check on the atlas
- * address and the same night's run over the other languages discard each other for no reason.
+ * from.** Every page lives in one namespace, so a whole-namespace write would make a Check on the
+ * atlas address and the same night's run over the other languages discard each other for no reason.
  * `IS NOT DISTINCT FROM` makes a page no check has loaded (`->` answers SQL NULL) a condition.
  */
 const updateSql = (quotedSchema: string) => `
   UPDATE ${quotedSchema}.clients
-  SET canonical_pages = jsonb_set(coalesce(canonical_pages, '{}'::jsonb), ARRAY[$1], $2::jsonb, true),
+  SET ${mergeNamespaces({
+    pages: `jsonb_set(${storedNamespace('pages')}, ARRAY[$1], $2::jsonb, true)`,
+  })},
       canonical_next_verify_at = coalesce($3, canonical_next_verify_at),
       canonical_owned = CASE WHEN $4::boolean THEN false ELSE canonical_owned END
   WHERE id = $5
-    AND coalesce(canonical_pages, '{}'::jsonb) -> $1 IS NOT DISTINCT FROM $6::jsonb
+    AND ${namespaceValue('pages')} -> $1 IS NOT DISTINCT FROM $6::jsonb
 `
 
 /**
@@ -32,7 +35,7 @@ const updateSql = (quotedSchema: string) => `
 export async function persistMapPage(args: {
   req: PayloadRequest
   clientId: number
-  /** The page's `origin + pathname` key — what `canonical.pages` stores it under. */
+  /** The page's `origin + pathname` key — what `systemMeta.pages` stores it under. */
   key: string
   /** The stored record this outcome was folded from. */
   expect: MapPageRecord | null | undefined
@@ -83,7 +86,9 @@ export async function pruneMapPages(args: {
   const pool = getPgPool(req)
   if (!pool) throw new Error('pruneMapPages: Postgres pool unavailable')
   await pool.query(
-    `UPDATE ${quotedDbSchema(req)}.clients SET canonical_pages = canonical_pages - $1::text[] WHERE id = $2`,
+    `UPDATE ${quotedDbSchema(req)}.clients
+     SET ${mergeNamespaces({ pages: `${storedNamespace('pages')} - $1::text[]` })}
+     WHERE id = $2`,
     [[...stale], clientId],
   )
 }

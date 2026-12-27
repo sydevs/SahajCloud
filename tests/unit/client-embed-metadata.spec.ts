@@ -1,5 +1,5 @@
 import type { EmbedMetadata, EmbedMountObservation } from '../../src/lib/clients/embedMetadata'
-import type { Client } from '../../src/payload-types'
+import type { ClientSystemMeta } from '../../src/payload-types'
 
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
@@ -280,13 +280,13 @@ describe('mergeEmbedReport', () => {
 })
 
 describe('stored shape agrees with the generated type', () => {
-  // The field's JSON Schema is what Payload generates `Client['embedMetadata']`
+  // The namespace's JSON Schema is what Payload generates `ClientSystemMeta['embedMetadata']`
   // from, so this assignment fails to compile if the hand-written record type
   // and the schema ever drift apart. Verified by mutation: adding a field to
   // EmbedMountRecord that the schema does not declare breaks `pnpm typecheck`.
   it('is assignable in both directions', () => {
-    expectTypeOf<EmbedMetadata>().toExtend<NonNullable<Client['embedMetadata']>>()
-    expectTypeOf<NonNullable<Client['embedMetadata']>>().toExtend<EmbedMetadata>()
+    expectTypeOf<EmbedMetadata>().toExtend<NonNullable<ClientSystemMeta['embedMetadata']>>()
+    expectTypeOf<NonNullable<ClientSystemMeta['embedMetadata']>>().toExtend<EmbedMetadata>()
   })
 })
 
@@ -422,6 +422,6 @@ describe('the nominated shape agrees with the generated type', () => {
       entries: [{ key: 'https://sahajayoga.nl/nl/lessen', locale: 'nl' }],
       at: AT,
     })
-    expectTypeOf(pages).toExtend<NonNullable<Client['nominatedPages']>>()
+    expectTypeOf(pages).toExtend<NonNullable<ClientSystemMeta['nominatedPages']>>()
   })
 })

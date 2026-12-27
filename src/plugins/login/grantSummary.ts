@@ -575,10 +575,8 @@ function describeClient(client: Client): ItemDetails {
   const domain = client.site?.domain?.trim() || null
   const { problems, situation } = buildInstallModel({
     type: client.type,
-    embedMetadata: client.embedMetadata,
-    nominatedPages: client.nominatedPages,
+    systemMeta: client.systemMeta,
     site: mapSite(client),
-    pages: client.canonical?.pages,
     track: null,
   })
   const issues: InstallIssue[] =

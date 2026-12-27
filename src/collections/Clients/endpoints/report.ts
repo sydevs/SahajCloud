@@ -3,6 +3,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { z } from 'zod'
 
+import { mergeNamespaces, storedNamespace } from '@/lib/atomicWrites/systemMeta'
 import { homeRouteSchema, pageBaseSchema, ROUTING_MODES } from '@/lib/clients/canonical'
 import {
   EMBED_MODES,
@@ -22,19 +23,22 @@ import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
 import { getPgPool, isHostAllowed, quotedDbSchema } from '@/plugins/usage'
 
 /**
- * Merge one mount into `embed_metadata`, and the pages it named into `nominated_pages`, as one
- * autocommit statement, never `payload.update`: holding the row for this request's transaction
- * blocks the same page load's metered reads on `Lock: transactionid` (`docs/rules/clients.md`).
- * `||` merges server-side, closing the read-modify-write window; `- $2::text[]` caps for real.
+ * Merge one mount into `systemMeta.embedMetadata`, and the pages it named into
+ * `systemMeta.nominatedPages`, as one autocommit statement, never `payload.update`: holding the
+ * row for this request's transaction blocks the same page load's metered reads on
+ * `Lock: transactionid` (`docs/rules/clients.md`). `||` merges server-side, closing the
+ * read-modify-write window; `- $2::text[]` caps for real.
  *
- * **Both columns move in the one statement**, because one report decides both and two statements
- * would be two chances to land half a report. It skips their JSON Schema validators, safe because
- * every entry is built here from a Zod-validated body.
+ * **Both namespaces move in the one statement**, because one report decides both and two
+ * statements would be two chances to land half a report. It skips the column's JSON Schema
+ * validator, safe because every entry is built here from a Zod-validated body.
  */
 const embedMergeSql = (quotedSchema: string) => `
   UPDATE ${quotedSchema}.clients
-  SET embed_metadata = (COALESCE(embed_metadata, '{}'::jsonb) || $1::jsonb) - $2::text[],
-      nominated_pages = (COALESCE(nominated_pages, '{}'::jsonb) || $3::jsonb) - $4::text[]
+  SET ${mergeNamespaces({
+    embedMetadata: `(${storedNamespace('embedMetadata')} || $1::jsonb) - $2::text[]`,
+    nominatedPages: `(${storedNamespace('nominatedPages')} || $3::jsonb) - $4::text[]`,
+  })}
   WHERE id = $5
 `
 
@@ -210,7 +214,7 @@ const openapi = {
 /**
  * POST /api/clients/report
  *
- * The write path for `embedMetadata` (#633; `docs/rules/clients.md`): the widget reports the
+ * The write path for `systemMeta.embedMetadata` (#633; `docs/rules/clients.md`): the widget reports the
  * page it runs on, one entry per origin + pathname. **Canonical viability is automatic;
  * canonical *identity* is not** — a forged report asserts viability only for a chosen mount.
  *
@@ -242,7 +246,7 @@ export const clientEmbedReport: Endpoint = {
 
     // `req.user` is the full client doc — the API-key strategy loads it, which
     // is why origin enforcement reads the map's address off it too. Reading
-    // `embedMetadata` from there keeps the no-op path free of any query.
+    // `systemMeta` from there keeps the no-op path free of any query.
     const client = req.user as Client
     const hosts = siteHosts(mapSite(client).domain)
     if (!isHostAllowed(mount.host, hosts)) {
@@ -259,7 +263,7 @@ export const clientEmbedReport: Endpoint = {
 
     const at = new Date().toISOString()
     const { metadata, changed, evicted } = mergeEmbedReport({
-      stored: client.embedMetadata,
+      stored: client.systemMeta?.embedMetadata,
       key: mount.key,
       observation,
       at,
@@ -282,7 +286,11 @@ export const clientEmbedReport: Endpoint = {
       named.length,
     )
 
-    const nominations = mergeNominations({ stored: client.nominatedPages, entries: named, at })
+    const nominations = mergeNominations({
+      stored: client.systemMeta?.nominatedPages,
+      entries: named,
+      at,
+    })
 
     // Either half is news. A translation named on a page whose own observation has
     // not changed would otherwise never be stored, because this is the path almost

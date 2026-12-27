@@ -4,7 +4,7 @@
  * else its **nearest** owning ancestor — Greater London under `sahajayogalondon.co.uk`,
  * not `sahajayoga.org.uk`. The Install tab's claim sets that flag, VerifyEmbeds clears it.
  *
- * **Host, mount and routing shape come from the address's own record in `canonical.pages`
+ * **Host, mount and routing shape come from the address's own record in `systemMeta.pages`
  * and the `routingProbe` verdict beside it, never from what managers typed into `site`.**
  * Only the verification job writes `verified`, from the page it loaded, so neither a
  * manager nor a forged report can reshape a public URL.
@@ -102,7 +102,7 @@ export async function loadRegionClaims<Owner>(
     select: {
       region: true,
       canonical: true,
-      embedMetadata: true,
+      systemMeta: true,
       enabled: true,
       site: true,
       language: true,
@@ -217,7 +217,7 @@ export async function canonicalOwnerForClient(
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { canonical: true, embedMetadata: true, site: true, region: true, language: true },
+    select: { canonical: true, systemMeta: true, site: true, region: true, language: true },
     req,
   })
 
