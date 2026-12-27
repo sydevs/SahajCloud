@@ -21,7 +21,7 @@ function getCaller(req: PayloadRequest): Promise<ClientRow | null> {
       depth: 0,
       pagination: false,
       overrideAccess: true,
-      select: { region: true, site: true, language: true, embedMetadata: true, canonical: true },
+      select: { region: true, site: true, language: true, systemMeta: true, canonical: true },
       req,
     })
     return (docs[0] as ClientRow | undefined) ?? null

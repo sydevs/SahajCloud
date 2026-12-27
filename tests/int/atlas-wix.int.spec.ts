@@ -118,8 +118,8 @@ describe('atlas Wix endpoints', () => {
     // The router reads the primary page off the client (`site`), and the
     // canonical URLs off the verified snapshot beside it.
     const site = { domain: OWNER_DOMAIN, page: OWNER_MOUNT }
-    const canonical = {
-      owned: true,
+    const canonical = { owned: true }
+    const systemMeta = {
       pages: {
         [`https://${OWNER_DOMAIN}${OWNER_MOUNT}`]: {
           verified: {
@@ -142,6 +142,7 @@ describe('atlas Wix endpoints', () => {
       language: 'en',
       site,
       canonical,
+      systemMeta,
       enabled: true,
     } as never)
     owner = {

@@ -82,8 +82,8 @@ const verified = (overrides: Partial<MapPageRecord> = {}): MapPageRecord => ({
 
 /** The service's atlas address, and the one store its record lives in (#1396). */
 const SITE = { domain: 'sahajayoga.ca', page: '/free-classes' }
-const atPage = (record: MapPageRecord | null | undefined): ClientMapPages | null =>
-  record ? { 'https://sahajayoga.ca/free-classes': record } : null
+const atPage = (record: MapPageRecord | null | undefined): ClientMapPages | undefined =>
+  record ? { 'https://sahajayoga.ca/free-classes': record } : undefined
 
 /** `MapPageRecord` is generated, so these rows are the real `{ route, check, status, detail? }`. */
 const seo = (results: SeoCheckResult[]): MapPageRecord['seo'] => ({
@@ -166,17 +166,18 @@ describe('alreadyVerified', () => {
 
 describe('buildInstallModel — the situation', () => {
   const build = (args: {
-    embedMetadata?: EmbedMetadata | null
+    embedMetadata?: EmbedMetadata
     verification?: MapPageRecord | null
     busy?: boolean
   }) =>
     buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: TRACK,
-      embedMetadata: args.embedMetadata ?? null,
-      pages: atPage(args.verification ?? null),
       busy: args.busy,
+      systemMeta: {
+        embedMetadata: args.embedMetadata,
+        pages: atPage(args.verification),
+      },
     })
 
   it('waits while nothing has reported itself', () => {
@@ -263,13 +264,14 @@ describe('buildInstallModel — the situation', () => {
 describe('buildInstallModel — what each step says', () => {
   const build = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: TRACK,
-      embedMetadata: reported
-        ? mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
-        : null,
-      pages: atPage(verification),
+      systemMeta: {
+        embedMetadata: reported
+          ? mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
+          : undefined,
+        pages: atPage(verification),
+      },
     })
 
   it('leaves the report step unresolved until something reports', () => {
@@ -363,11 +365,12 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
 
   it('still finds the report with no track, and marks no step', () => {
     const model = buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: null,
-      embedMetadata,
-      pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
+      systemMeta: {
+        embedMetadata,
+        pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'fail' }]) })),
+      },
     })
     expect(model.candidate?.key).toBe('https://sahajayoga.ca/free-classes')
     expect(model.situation).toBe('live-search-problems')
@@ -379,11 +382,9 @@ describe('buildInstallModel — before the volunteer has chosen', () => {
     expect(reportedMountsFor(embedMetadata, { page: null })).toEqual([])
     expect(
       buildInstallModel({
-        nominatedPages: null,
         site: { ...SITE, page: null },
         track: TRACK,
-        embedMetadata,
-        pages: atPage(null),
+        systemMeta: { embedMetadata, pages: undefined },
       }).candidate,
     ).toBeNull()
   })
@@ -399,13 +400,14 @@ describe('buildMilestones', () => {
     worldwide?: boolean
     trackId?: 'iframe' | 'wix' | 'squarespace' | null
   }) => {
-    const verification = args.verification ?? null
+    const verification = args.verification
     const model = buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: TRACK,
-      embedMetadata: args.reported === false ? null : embedMetadata,
-      pages: atPage(verification),
+      systemMeta: {
+        embedMetadata: args.reported === false ? undefined : embedMetadata,
+        pages: atPage(verification),
+      },
     })
     return buildMilestones({
       model,
@@ -541,9 +543,7 @@ describe('buildMilestones', () => {
       model: buildInstallModel({
         site: SITE,
         track: TRACK,
-        embedMetadata,
-        nominatedPages: null,
-        pages: null,
+        systemMeta: { embedMetadata },
       }),
       owned: false,
       track: null,
@@ -557,9 +557,7 @@ describe('buildMilestones', () => {
       model: buildInstallModel({
         site: SITE,
         track: TRACK,
-        embedMetadata,
-        nominatedPages: null,
-        pages: null,
+        systemMeta: { embedMetadata },
       }),
       owned: false,
       track: null,
@@ -726,11 +724,12 @@ describe('buildInstallModel — steps a later confirmation implies', () => {
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const status = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: TRACK,
-      embedMetadata: reported ? embedMetadata : null,
-      pages: atPage(verification),
+      systemMeta: {
+        embedMetadata: reported ? embedMetadata : undefined,
+        pages: atPage(verification),
+      },
     }).stepStatus
 
   it('marks the router steps done once the map on the router page is detected', () => {
@@ -771,11 +770,9 @@ describe('buildInstallModel — class addresses on a custom site', () => {
     verified({ routingProbe: { at, verdict, failedAttempts: verdict === 'path' ? 0 : 1 } })
   const catchAll = (embedMetadata: EmbedMetadata, verification: MapPageRecord) =>
     buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: CUSTOM,
-      embedMetadata,
-      pages: atPage(verification),
+      systemMeta: { embedMetadata, pages: atPage(verification) },
     }).stepStatus['catch-all']
 
   it('confirms the step once the snippet asks for paths and the server answers them', () => {
@@ -798,11 +795,12 @@ describe('buildInstallModel — class addresses on a custom site', () => {
 
   it('infers nothing in the follow-on section, whose steps have no order', () => {
     const status = buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: CUSTOM,
-      embedMetadata: report('query'),
-      pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'pass' }]) })),
+      systemMeta: {
+        embedMetadata: report('query'),
+        pages: atPage(verified({ seo: seo([{ route: '/', check: 'title', status: 'pass' }]) })),
+      },
     }).stepStatus
     expect(status['render-seo']?.state).toBe('pass')
     expect(status['catch-all']).toBeUndefined()
@@ -824,11 +822,9 @@ describe('a track with no search listings', () => {
 
   it('ignores the search checks the CMS ran anyway, rather than calling it broken', () => {
     const model = buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: iframe,
-      embedMetadata,
-      pages: atPage(failing),
+      systemMeta: { embedMetadata, pages: atPage(failing) },
     })
     expect(model.situation).toBe('live-unlisted')
     expect(model.searchProblems).toBe(0)
@@ -839,11 +835,9 @@ describe('a track with no search listings', () => {
   // iframe's success promises nothing about search engines, because its checks say nothing.
   it('promises nothing about search engines in its live banner', () => {
     const model = buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: iframe,
-      embedMetadata,
-      pages: atPage(failing),
+      systemMeta: { embedMetadata, pages: atPage(failing) },
     })
     expect(model.situation).toBe('live-unlisted')
     const [banner, ...rest] = installBanners(model)
@@ -854,13 +848,11 @@ describe('a track with no search listings', () => {
 
   it('reads a stored iframe record as unlisted, whatever search results it holds', () => {
     const { model } = installForRecord({
-      nominatedPages: null,
       site: { ...SITE, track: 'iframe' },
-      embedMetadata,
       owned: false,
       region: ONTARIO,
       language: 'en',
-      pages: atPage(failing),
+      systemMeta: { embedMetadata, pages: atPage(failing) },
     })
     expect(model.situation).toBe('live-unlisted')
     expect(model.searchProblems).toBe(0)
@@ -882,11 +874,12 @@ describe('sectionConfirmed — when a section stops offering Check my site', () 
   const embedMetadata = mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z')
   const model = (verification: MapPageRecord | null, reported = true) =>
     buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: TRACK,
-      embedMetadata: reported ? embedMetadata : null,
-      pages: atPage(verification),
+      systemMeta: {
+        embedMetadata: reported ? embedMetadata : undefined,
+        pages: atPage(verification),
+      },
     })
   const step4 = TRACK.more?.steps ?? []
 
@@ -927,11 +920,12 @@ describe('buildInstallModel — an embed too small to browse in', () => {
 
   const build = (verification: MapPageRecord) =>
     buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: TRACK,
-      embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
-      pages: atPage(verification),
+      systemMeta: {
+        embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
+        pages: atPage(verification),
+      },
     })
 
   const narrow = (overrides: Partial<MapPageRecord> = {}) =>
@@ -1056,11 +1050,12 @@ describe('INSTALL_PROBLEMS — the banner order is the progress order', () => {
 describe('SITUATIONS[…].healthy — what a surface outside the tab raises', () => {
   const build = (verification: MapPageRecord | null) =>
     buildInstallModel({
-      nominatedPages: null,
       site: SITE,
       track: TRACK,
-      embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
-      pages: atPage(verification),
+      systemMeta: {
+        embedMetadata: mount('https://sahajayoga.ca/free-classes', '2026-10-01T00:00:00.000Z'),
+        pages: atPage(verification),
+      },
     })
 
   const healthy = (verification: MapPageRecord | null) =>
@@ -1092,13 +1087,11 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('counts nothing done for a service with no page yet', () => {
     const { milestones: list } = installForRecord({
-      nominatedPages: null,
       site: null,
-      embedMetadata: null,
       owned: false,
       region: ONTARIO,
       language: 'en',
-      pages: null,
+      systemMeta: {},
     })
     expect(list.find((m) => m.id === 'seen')?.state).toBe('todo')
     const { done, total } = installProgress(list)
@@ -1107,18 +1100,19 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('is complete when every row it can reach is done', () => {
     const { milestones: list } = installForRecord({
-      nominatedPages: null,
       site,
-      embedMetadata: reported,
       owned: true,
       region: ONTARIO,
       language: 'en',
-      pages: stored(
-        verified({
-          routingProbe: { at: '2026-10-02T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
-          seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
-        }),
-      ),
+      systemMeta: {
+        embedMetadata: reported,
+        pages: stored(
+          verified({
+            routingProbe: { at: '2026-10-02T00:00:00.000Z', verdict: 'path', failedAttempts: 0 },
+            seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
+          }),
+        ),
+      },
     })
     const { done, total } = installProgress(list)
     expect(done).toBe(total)
@@ -1128,15 +1122,16 @@ describe('installForRecord — what the stored record alone says', () => {
   // disagree about the same row.
   it('answers the banners and the progress table off one model', () => {
     const { model, milestones } = installForRecord({
-      nominatedPages: null,
       site,
-      embedMetadata: reported,
       owned: true,
       region: ONTARIO,
       language: 'en',
-      pages: stored(
-        verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } }),
-      ),
+      systemMeta: {
+        embedMetadata: reported,
+        pages: stored(
+          verified({ verified: { ...VERIFIED_EMBED, tooSmall: { width: 220, height: 640 } } }),
+        ),
+      },
     })
     expect(model.situation).toBe('live-no-room')
     expect(milestones.find((m) => m.id === 'room')?.state).toBe('failed')
@@ -1145,33 +1140,34 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('counts a map page that needs fixing among the search problems', () => {
     const { model, milestones } = installForRecord({
-      nominatedPages: null,
       site,
-      embedMetadata: reported,
       owned: true,
       region: ONTARIO,
       language: 'en',
-      pages: stored(
-        verified({
-          routingProbe: {
-            at: '2026-10-02T00:00:00.000Z',
-            verdict: 'path' as const,
-            failedAttempts: 0,
-          },
-          seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
-        }),
-        {
-          'https://sahajayoga.ca/fr/cours': verified({
-            verified: {
-              domain: 'sahajayoga.ca',
-              mount: '/fr/cours',
-              at: '2026-10-01T00:00:00.000Z',
-              locale: 'fr',
+      systemMeta: {
+        embedMetadata: reported,
+        pages: stored(
+          verified({
+            routingProbe: {
+              at: '2026-10-02T00:00:00.000Z',
+              verdict: 'path' as const,
+              failedAttempts: 0,
             },
-            failureCount: CANONICAL_FAILURE_LIMIT,
+            seo: seo([{ route: '/', check: 'title', status: 'pass' }]),
           }),
-        },
-      ),
+          {
+            'https://sahajayoga.ca/fr/cours': verified({
+              verified: {
+                domain: 'sahajayoga.ca',
+                mount: '/fr/cours',
+                at: '2026-10-01T00:00:00.000Z',
+                locale: 'fr',
+              },
+              failureCount: CANONICAL_FAILURE_LIMIT,
+            }),
+          },
+        ),
+      },
     })
     expect(model.mapPagesVerdict.problems).toHaveLength(1)
     expect(milestones.find((m) => m.id === 'search')?.state).toBe('failed')
@@ -1179,13 +1175,13 @@ describe('installForRecord — what the stored record alone says', () => {
 
   it('reads a reported page on another domain as not this site', () => {
     const { milestones: list } = installForRecord({
-      nominatedPages: null,
       site,
-      embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
       owned: false,
       region: ONTARIO,
       language: 'en',
-      pages: null,
+      systemMeta: {
+        embedMetadata: mount('https://elsewhere.example/free-classes', '2026-10-01T00:00:00.000Z'),
+      },
     })
     expect(list.find((m) => m.id === 'seen')?.state).toBe('todo')
   })

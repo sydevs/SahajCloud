@@ -91,7 +91,7 @@ describe('preview fixture coverage', () => {
   it('stores every verified mount as a path, as the verifier writes it', () => {
     const clients = FIXTURES.find((fixture) => fixture.slug === 'clients')
     const mounts = (clients?.entries ?? []).flatMap((entry) =>
-      Object.values((entry.data as Client).canonical?.pages ?? {}).flatMap((page) =>
+      Object.values((entry.data as Client).systemMeta?.pages ?? {}).flatMap((page) =>
         page.verified?.mount ? [page.verified.mount] : [],
       ),
     )

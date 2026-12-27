@@ -6,13 +6,16 @@ MCP topology.
 
 ## Active MCPs
 
-| Server            | Transport    | URL / Command                                    | Auth  | Purpose                                     |
-| ----------------- | ------------ | ------------------------------------------------ | ----- | ------------------------------------------- |
-| `payloadcms-docs` | (built-in)   | —                                                | None  | Search PayloadCMS 3.0 documentation         |
-| `cloudflare-docs` | stdio bridge | `mcp-remote https://docs.mcp.cloudflare.com/mcp` | None  | Search Cloudflare R2 / Stream / Images docs |
-| `playwright`      | stdio        | `@playwright/mcp@latest`                         | None  | Run headless-browser checks against the UI  |
-| `sentry`          | HTTP         | `https://mcp.sentry.dev/mcp`                     | OAuth | Query production error monitoring           |
-| `github`          | HTTP         | `https://api.githubcopilot.com/mcp/`             | OAuth | Search GitHub issues, PRs, and code         |
+| Server            | Transport | URL / Command                         | Auth      | Purpose                                                     |
+| ----------------- | --------- | ------------------------------------- | --------- | ----------------------------------------------------------- |
+| `payloadcms-docs` | stdio     | `uvx --from mcpdoc`                   | None      | Search PayloadCMS documentation (`payloadcms.com/llms.txt`) |
+| `cloudflare-docs` | HTTP      | `https://docs.mcp.cloudflare.com/mcp` | None      | Search Cloudflare R2 / Stream / Images docs                 |
+| `playwright`      | stdio     | `@playwright/mcp@latest`              | None      | Run headless-browser checks against the UI                  |
+| `sentry`          | HTTP      | `https://mcp.sentry.dev/mcp`          | OAuth     | Query production error monitoring                           |
+| `railway`         | stdio     | `railway mcp`                         | CLI login | Query Railway projects, deployments and logs                |
+
+GitHub has no server here: reach it with `gh api`
+(why: sydevs/claude-workflow docs/why.md#github-is-gh-api-rest).
 
 ## Playwright
 
@@ -23,9 +26,9 @@ same server.
 
 ## Authentication
 
-Sentry and GitHub both start their OAuth flow on the first tool call — a browser opens, and the
-token then persists locally. Claude Code stores both tokens outside the repo, so `.mcp.json`
-holds no secrets.
+Sentry starts its OAuth flow on the first tool call — a browser opens, and the token then
+persists locally. `railway` carries the Railway CLI's own login. Claude Code stores either
+credential outside the repo, so `.mcp.json` holds no secrets.
 
 ## Tool prefixes (for permission allow-lists)
 
@@ -36,7 +39,7 @@ holds no secrets.
   `browser_take_screenshot`, `browser_evaluate`, `browser_wait_for`, `browser_console_messages`,
   `browser_close`
 - `mcp__sentry__*`
-- `mcp__github__*`
+- `mcp__railway__*` — not allow-listed, so every call prompts
 
 ## When to use which MCP
 
@@ -45,6 +48,6 @@ holds no secrets.
 | How does PayloadCMS X work?                       | `mcp__payloadcms-docs__*`                                          |
 | How does Cloudflare X work?                       | `mcp__cloudflare-docs__*`                                          |
 | Did this code path error in production?           | `mcp__sentry__*`                                                   |
-| What is the state of PR #N? What issues are open? | `mcp__github__*`                                                   |
+| What is the state of PR #N? What issues are open? | `gh api`, or locally `gh pr` / `gh issue`                          |
 | Check a UI change in the running app              | `mcp__playwright__*`, after you start the dev server               |
 | Any other research                                | `WebFetch` / `WebSearch` — already allow-listed for common domains |

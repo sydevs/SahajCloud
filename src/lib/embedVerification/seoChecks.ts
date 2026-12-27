@@ -247,7 +247,9 @@ function loaderLocale(html: string): string | null {
     if (!src || !/\/auto\.js\b/i.test(src)) continue
     // WordPress escapes the `&` in an enqueued URL as `&#038;`.
     const url = URL.parse(decodeEntities(src), 'https://loader.invalid/')
-    return url?.searchParams.get('locale') || null
+    // A list (`locale=nl,en`, sydevs/SahajAtlasWeb#739) leads with the language of the page's head.
+    const listed = url?.searchParams.get('locale')?.split(',') ?? []
+    return listed.map((locale) => locale.trim()).find(Boolean) ?? null
   }
   return null
 }

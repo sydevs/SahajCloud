@@ -86,6 +86,7 @@ import * as migration_20261223_002108_events_sync_fields from './20261223_002108
 import * as migration_20261223_160651_atlas_drop_filters_place from './20261223_160651_atlas_drop_filters_place';
 import * as migration_20261223_195114_merge_snapshot_heal from './20261223_195114_merge_snapshot_heal';
 import * as migration_20261223_203102_merge_snapshot_heal from './20261223_203102_merge_snapshot_heal';
+import * as migration_20261226_212540_clients_system_meta from './20261226_212540_clients_system_meta';
 
 export const migrations = [
   {
@@ -526,6 +527,11 @@ export const migrations = [
   {
     up: migration_20261223_203102_merge_snapshot_heal.up,
     down: migration_20261223_203102_merge_snapshot_heal.down,
-    name: '20261223_203102_merge_snapshot_heal'
+    name: '20261223_203102_merge_snapshot_heal',
+  },
+  {
+    up: migration_20261226_212540_clients_system_meta.up,
+    down: migration_20261226_212540_clients_system_meta.down,
+    name: '20261226_212540_clients_system_meta'
   },
 ];

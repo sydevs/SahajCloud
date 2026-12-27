@@ -805,7 +805,7 @@ export const testData = {
     return { ...client, collection: 'clients' as const }
   },
 
-  /** One map page's record in `canonical.pages`, as a check that loaded it writes it. */
+  /** One map page's record in `systemMeta.pages`, as a check that loaded it writes it. */
   mapPageRecord(args: {
     domain: string
     mount: string

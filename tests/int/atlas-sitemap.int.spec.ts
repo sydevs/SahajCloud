@@ -139,7 +139,7 @@ describe('atlasSitemap endpoint', () => {
 
   /**
    * A canonical-owning client. The host/mount/routing a canonical is built
-   * from live on the atlas address's record in `canonical.pages` — job-written
+   * from live on the atlas address's record in `systemMeta.pages` — job-written
    * from what the CMS observed on the live page — so both halves have to be set
    * for a client to own anything (#633's trust boundary, consumed by #640).
    */
@@ -155,8 +155,8 @@ describe('atlasSitemap endpoint', () => {
       roles: ['sahaj-atlas-client'],
       region: args.regionId,
       site: { domain: args.domain, page: args.mount },
-      canonical: {
-        owned: true,
+      canonical: { owned: true },
+      systemMeta: {
         pages: { [`https://${args.domain}${args.mount}`]: testData.mapPageRecord(args) },
       },
       enabled: true,
@@ -564,7 +564,7 @@ describe('atlasSitemap endpoint', () => {
           collection: 'clients',
           id: Number(nlClient!.id),
           data: {
-            canonical: {
+            systemMeta: {
               pages: Object.fromEntries(
                 [{ mount: NL_MOUNT }, ...others].map((page) => [
                   `https://${NL_DOMAIN}${page.mount}`,

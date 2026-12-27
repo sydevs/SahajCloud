@@ -167,6 +167,11 @@ describe('pageLocale', () => {
     expect(pageLocale(`<html lang="en-US"><head>${loader('nl-NL')}</head></html>`)).toBe('nl')
   })
 
+  it('takes the first of a loader list, which leads with the language of the head', () => {
+    expect(pageLocale(`<html lang="nl"><head>${loader('fr,nl')}</head></html>`)).toBe('fr')
+    expect(pageLocale(`<html lang="nl"><head>${loader(' ,de-AT, fr')}</head></html>`)).toBe('de')
+  })
+
   it('resolves a loader locale as the plugin’s retries do, not as a language', () => {
     // Refused as `pt-PT` and as `pt`, the plugin asked with none and was served English.
     expect(pageLocale(`<html>${loader('pt-PT')}</html>`)).toBe('en')

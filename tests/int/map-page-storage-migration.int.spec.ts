@@ -95,7 +95,8 @@ describe('merging a service’s split map-page storage', () => {
     const merged = mergeMapPageStorage(LEGACY)
     await withSchema(payload, (tx) =>
       tx.execute(sql`
-        UPDATE clients SET canonical_pages = ${JSON.stringify(merged)}::jsonb WHERE id = ${client.id}
+        UPDATE clients SET system_meta = jsonb_build_object('pages', ${JSON.stringify(merged)}::jsonb)
+        WHERE id = ${client.id}
       `),
     )
 
@@ -144,7 +145,7 @@ describe('merging a service’s split map-page storage', () => {
     ])
 
     // The search results and the probe ride along on the atlas address's own record.
-    const stored = row.canonical?.pages?.[`https://${DOMAIN}${PAGE}`]
+    const stored = row.systemMeta?.pages?.[`https://${DOMAIN}${PAGE}`]
     expect(stored?.seo?.results).toEqual([{ route: '/', check: 'title', status: 'pass' }])
     expect(stored?.attempts).toEqual([{ at: '2026-11-01T00:00:00.000Z', status: 'verified' }])
   })

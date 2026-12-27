@@ -17,10 +17,6 @@
       "type": "http",
       "url": "https://mcp.sentry.dev/mcp"
     },
-    "github": {
-      "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/"
-    },
     "railway": {
       "type": "stdio",
       "command": "railway",

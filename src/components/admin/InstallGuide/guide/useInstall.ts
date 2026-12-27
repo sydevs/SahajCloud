@@ -10,7 +10,6 @@ import type { ClaimResult, VerifyEmbedResponse } from '@/collections/Clients/end
 import { payloadFetcher, sendJson } from '@/components/admin/helpers/payloadApi'
 import type { RegionLinks } from '@/components/admin/RegionOwnership/RegionOwnershipStatus'
 import type { Appearance } from '@/lib/clients/appearance'
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { DEFAULT_EMBED, type EmbedOptions } from '@/lib/clients/site'
 import {
   hasSearchListings,
@@ -35,10 +34,7 @@ const POLL_MS = 10_000
 const ADDRESS_SAVE_DELAY_MS = 800
 
 /** What `GET /api/clients/:id` gives the tab, narrowed to what it reads. */
-type PolledClient = Pick<
-  Client,
-  'embedMetadata' | 'nominatedPages' | 'canonical' | 'enabled' | 'site'
->
+type PolledClient = Pick<Client, 'systemMeta' | 'canonical' | 'enabled' | 'site'>
 
 /** Which Check button asked, so its answer shows beside it. */
 type CheckSource = 'sidebar' | 'section3' | 'section4'
@@ -85,12 +81,7 @@ export function useInstall(props: InstallGuideProps) {
   const [language, setLanguageState] = useState(props.initialLanguage)
   const [polled, setPolled] = useState(props.initial)
   const owned = useMemo(() => ownedHost(polled) !== null, [polled])
-  const embedMetadata = useMemo(
-    () => (polled.embedMetadata ?? null) as EmbedMetadata | null,
-    [polled],
-  )
-  const { nominatedPages } = polled
-  const mapPageRecords = useMemo(() => polled.canonical?.pages ?? null, [polled])
+  const { systemMeta } = polled
   const [pageChoices, setPageChoices] = useState(saved.languagePages ?? null)
   const { state: saveState, save, report } = useSiteSave(clientId)
   const [busy, setBusy] = useState(false)
@@ -140,18 +131,8 @@ export function useInstall(props: InstallGuideProps) {
     [saved, hasPage, address.host, atlasPath, track, pageChoices],
   )
   const model = useMemo(
-    () =>
-      buildInstallModel({
-        type,
-        embedMetadata,
-        nominatedPages,
-        site,
-        pages: mapPageRecords,
-        language,
-        track: activeTrack,
-        busy,
-      }),
-    [type, embedMetadata, nominatedPages, site, mapPageRecords, language, activeTrack, busy],
+    () => buildInstallModel({ type, systemMeta, site, language, track: activeTrack, busy }),
+    [type, systemMeta, site, language, activeTrack, busy],
   )
 
   const milestones = buildMilestones({
@@ -228,13 +209,13 @@ export function useInstall(props: InstallGuideProps) {
 
   /**
    * Re-read the record — the one thing that makes this tab live. A volunteer is told to leave it
-   * open, so it asks for the five fields the tab reads, and leaves state untouched when the answer
+   * open, so it asks for the four fields the tab reads, and leaves state untouched when the answer
    * is byte-for-byte the previous one.
    */
   const reread = useCallback(async (): Promise<PolledClient | null> => {
     try {
       const body = await payloadFetcher<PolledClient>(
-        `/api/clients/${clientId}?depth=0&select[embedMetadata]=true&select[nominatedPages]=true&select[canonical]=true&select[enabled]=true&select[site]=true`,
+        `/api/clients/${clientId}?depth=0&select[systemMeta]=true&select[canonical]=true&select[enabled]=true&select[site]=true`,
       )
       // The answer re-serialized, not its own bytes: Payload spells a given
       // document the same way every poll, so this compares what changed.
@@ -305,10 +286,10 @@ export function useInstall(props: InstallGuideProps) {
   const recheck = async (from: CheckSource): Promise<void> => {
     setResult(null)
     const fresh = await reread()
-    const candidate = reportedMountsFor(
-      (fresh?.embedMetadata ?? embedMetadata) as EmbedMetadata | null,
-      { domain: address.host, page: atlasPath },
-    )[0]
+    const candidate = reportedMountsFor((fresh?.systemMeta ?? systemMeta)?.embedMetadata, {
+      domain: address.host,
+      page: atlasPath,
+    })[0]
     // Marked as confirmed, so the poll's effect does not confirm it a second time.
     confirmedFor.current = candidate?.key ?? null
     const answers = candidate ? await confirm() : { claim: null, verify: null }

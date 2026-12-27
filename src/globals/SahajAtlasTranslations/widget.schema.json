@@ -365,11 +365,6 @@
               "default": "Filters",
               "description": "Heading of the filters panel, and the Filters button."
             },
-            "hide": {
-              "type": "string",
-              "default": "Hide",
-              "description": "Button on a computer that folds the filter panel away."
-            },
             "clear": {
               "type": "string",
               "default": "Clear filters",
@@ -458,11 +453,6 @@
               "maxLength": 12,
               "default": "Day",
               "description": "Heading of the day-of-week question."
-            },
-            "any": {
-              "type": "string",
-              "default": "Any day",
-              "description": "Shown in the day picker while no day is chosen."
             }
           },
           "additionalProperties": false

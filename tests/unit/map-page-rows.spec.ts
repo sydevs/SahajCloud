@@ -62,9 +62,9 @@ const rows = (input: {
   return mapPageRows({
     site: { ...site, languagePages: input.choices },
     language: 'en',
-    embedMetadata: input.embedMetadata,
-    // The atlas address's own record sits in the same store as every other page's.
-    canonical: {
+    systemMeta: {
+      embedMetadata: input.embedMetadata,
+      // The atlas address's own record sits in the same store as every other page's.
       pages: { [`https://${site.domain}${site.page}`]: page(site.page), ...input.pages },
     },
   })
@@ -148,9 +148,11 @@ describe('a page the site named', () => {
     const rows = mapPageRows({
       site: SITE,
       language: 'en',
-      embedMetadata: { 'https://sahajayoga.ca/classes': report('en') },
-      nominatedPages: {
-        'https://sahajayoga.ca/nl/lessen': { locale: 'nl', lastSeen: '2026-12-09' },
+      systemMeta: {
+        embedMetadata: { 'https://sahajayoga.ca/classes': report('en') },
+        nominatedPages: {
+          'https://sahajayoga.ca/nl/lessen': { locale: 'nl', lastSeen: '2026-12-09' },
+        },
       },
     })
     const dutch = rows.find(({ locale }) => locale === 'nl')
@@ -164,9 +166,11 @@ describe('a page the site named', () => {
     const rows = mapPageRows({
       site: SITE,
       language: 'en',
-      embedMetadata: { 'https://sahajayoga.ca/classes': report('en') },
-      nominatedPages: {
-        'https://sahajayoga.ca/nl/lessen': { locale: 'nl', lastSeen: '2026-12-09' },
+      systemMeta: {
+        embedMetadata: { 'https://sahajayoga.ca/classes': report('en') },
+        nominatedPages: {
+          'https://sahajayoga.ca/nl/lessen': { locale: 'nl', lastSeen: '2026-12-09' },
+        },
       },
     })
     expect(mapPagesVerdict(rows).problems).toEqual([])

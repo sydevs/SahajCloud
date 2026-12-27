@@ -738,18 +738,6 @@ export type ClientEmbedOptions = {
   height?: '640px' | '80vh' | '100vh';
   theme?: 'auto' | 'light' | 'dark';
 } | null;
-export type ClientNominatedPages = {
-  [k: string]: {
-    /**
-     * The language the site publishes this page in.
-     */
-    locale: string;
-    /**
-     * ISO 8601 stamp of the most recent report naming this page.
-     */
-    lastSeen: string;
-  };
-} | null;
 export type DigestWatermarks = {
   [k: string]: {
     /**
@@ -2847,12 +2835,10 @@ export interface Client {
   domain?: string | null;
   canonical?: {
     owned?: boolean | null;
-    pages?: ClientMapPages;
     nextVerifyAt?: string | null;
     embed?: string | null;
   };
-  embedMetadata?: ClientEmbedMetadata;
-  nominatedPages?: ClientNominatedPages;
+  systemMeta?: ClientSystemMeta;
   /**
    * Public identifier. Auto-generated, or the Atlas public key for an imported one.
    */
@@ -2899,6 +2885,14 @@ export interface ClientAbuseScore {
     current: number;
   };
 }
+export interface ClientSystemMeta {
+  pages?: ClientMapPages;
+  embedMetadata?: ClientEmbedMetadata;
+  nominatedPages?: ClientNominatedPages;
+}
+/**
+ * Every map page we loaded ourselves. “routingProbe” says whether addresses under the page work, which decides the shape of public links. None yet means “query”.
+ */
 export interface ClientMapPages {
   [k: string]: ClientMapPageRecord;
 }
@@ -2938,6 +2932,9 @@ export interface ClientMapPageRecord {
     reason?: 'dns' | 'http' | 'marker-absent' | 'not-configured' | 'provider-error' | 'quota' | 'bot-challenge';
   }[];
 }
+/**
+ * What the map said about each page it opened on. “routing” is what the embed asked for, so it can differ from our own check.
+ */
 export interface ClientEmbedMetadata {
   [k: string]: {
     mode: 'inline' | 'iframe';
@@ -2949,6 +2946,21 @@ export interface ClientEmbedMetadata {
     base?: string | null;
     home?: string | null;
     channel?: boolean;
+    lastSeen: string;
+  };
+}
+/**
+ * Pages the site named as translations of a page the map runs on, before anyone opened them. Each counts for its language once the nightly check has loaded it.
+ */
+export interface ClientNominatedPages {
+  [k: string]: {
+    /**
+     * The language the site publishes this page in.
+     */
+    locale: string;
+    /**
+     * ISO 8601 stamp of the most recent report naming this page.
+     */
     lastSeen: string;
   };
 }
@@ -5185,12 +5197,10 @@ export interface ClientsSelect<T extends boolean = true> {
     | T
     | {
         owned?: T;
-        pages?: T;
         nextVerifyAt?: T;
         embed?: T;
       };
-  embedMetadata?: T;
-  nominatedPages?: T;
+  systemMeta?: T;
   clientId?: T;
   legacyId?: T;
   legacyData?: T;
@@ -9474,10 +9484,6 @@ export interface SyAtlasTranslationsFiltersChromeStrings {
    */
   title?: string;
   /**
-   * Button on a computer that folds the filter panel away.
-   */
-  hide?: string;
-  /**
    * Button that removes every filter at once.
    */
   clear?: string;
@@ -9566,10 +9572,6 @@ export interface SyAtlasTranslationsFiltersDaysStrings {
    * Heading of the day-of-week question.
    */
   label?: string;
-  /**
-   * Shown in the day picker while no day is chosen.
-   */
-  any?: string;
   [k: string]: unknown;
 }
 export interface SyAtlasTranslationsFiltersTimeStrings {

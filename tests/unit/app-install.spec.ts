@@ -15,16 +15,19 @@ const read = (report: null | { channel?: boolean; lastSeen: string }) => {
   const model = buildInstallModel({
     type: 'app',
     site: mapSite({ type: 'app', site: { track: 'swift' } }),
-    nominatedPages: null,
-    embedMetadata: report && {
-      [new URL('/', process.env.SAHAJATLAS_URL).href]: {
-        mode: 'inline',
-        topLevel: true,
-        urlWritable: true,
-        paramPersisted: true,
-        routing: 'path',
-        ...report,
-      },
+    systemMeta: {
+      embedMetadata: report
+        ? {
+            [new URL('/', process.env.SAHAJATLAS_URL).href]: {
+              mode: 'inline',
+              topLevel: true,
+              urlWritable: true,
+              paramPersisted: true,
+              routing: 'path',
+              ...report,
+            },
+          }
+        : undefined,
     },
     track: null,
   })
