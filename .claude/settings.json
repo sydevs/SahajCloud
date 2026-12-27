@@ -65,6 +65,7 @@
       "Bash(gh pr edit:*)",
       "Bash(gh pr comment:*)",
       "Bash(gh pr close:*)",
+      "Bash(gh api:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(git push:*)",
@@ -99,7 +100,6 @@
       "mcp__payloadcms-docs__*",
       "mcp__cloudflare-docs__*",
       "mcp__sentry__*",
-      "mcp__github__*",
       "WebFetch(domain:mapi.nirmalavidya.org)",
       "mcp__playwright__browser_navigate",
       "mcp__playwright__browser_snapshot",
@@ -123,6 +123,12 @@
       "Write(AGENTS.md)",
       "Bash(python3 scripts/migrate-create-pty.py:*)",
       "Bash(pnpm test:unit *)"
+    ],
+    "ask": [
+      "Bash(gh api *pulls/*/merge*)",
+      "Bash(gh api *rulesets*)",
+      "Bash(gh api *branches/*/protection*)",
+      "Bash(gh api *git/refs*)"
     ]
   },
   "statusLine": {
