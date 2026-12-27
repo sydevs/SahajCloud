@@ -298,18 +298,18 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
   ] as const) {
     // Groups are written whole, or their other columns are cleared. A class's
     // site is read off the verified domain, so that one changes too.
-    const { canonical, site } = await payload.findByID({
+    const { systemMeta, site } = await payload.findByID({
       collection: 'clients',
       id,
       depth: 0,
       overrideAccess: true,
       req,
-      select: { canonical: true, site: true },
+      select: { systemMeta: true, site: true },
     })
     // One record per page, keyed by its address, so a new domain and page re-key the
     // atlas address's own record as well as re-stamping the host inside it.
     const pages = Object.fromEntries(
-      Object.entries(canonical?.pages ?? {}).map(([key, record]) => {
+      Object.entries(systemMeta?.pages ?? {}).map(([key, record]) => {
         const setup = key === primaryPageUrl(site)
         if (!setup) return [key, record]
         return [
@@ -324,7 +324,7 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
       title,
       label: title,
       site: { ...site, domain, page },
-      canonical: { ...canonical, pages },
+      systemMeta: { ...systemMeta, pages },
     })
   }
 
@@ -335,17 +335,17 @@ async function dressFixture(payload: Payload, req: PayloadRequest) {
     depth: 0,
     overrideAccess: true,
     req,
-    select: { canonical: true, site: true },
+    select: { systemMeta: true, site: true },
   })
   const narrowKey = primaryPageUrl(narrow.site)
-  const narrowPage = narrowKey ? narrow.canonical?.pages?.[narrowKey] : undefined
+  const narrowPage = narrowKey ? narrow.systemMeta?.pages?.[narrowKey] : undefined
   const seo = narrowPage?.seo
   if (narrowKey && narrowPage && seo) {
     await write('clients', CLIENT_IDS.tooSmall, {
-      canonical: {
-        ...narrow.canonical,
+      systemMeta: {
+        ...narrow.systemMeta,
         pages: {
-          ...narrow.canonical?.pages,
+          ...narrow.systemMeta?.pages,
           [narrowKey]: {
             ...narrowPage,
             seo: {

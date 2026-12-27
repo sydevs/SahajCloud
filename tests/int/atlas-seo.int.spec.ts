@@ -189,7 +189,7 @@ describe('atlasSeo endpoint', () => {
     })
 
     // The host/mount/routing a canonical is built from live on the atlas
-    // address's record in `canonical.pages` — job-written from what the CMS
+    // address's record in `systemMeta.pages` — job-written from what the CMS
     // observed on the live page — so both halves have to be set for a client to
     // own anything (#633's trust boundary, consumed by #640).
     const ownerDoc = await testData.createClient(payload, managerId, {
@@ -197,10 +197,8 @@ describe('atlasSeo endpoint', () => {
       roles: ['sahaj-atlas-client'],
       region: region.uk,
       site: { domain: OWNER_DOMAIN, page: OWNER_MOUNT },
-      canonical: {
-        owned: true,
-        pages: { [OWNER_KEY]: OWNER_PAGE },
-      },
+      canonical: { owned: true },
+      systemMeta: { pages: { [OWNER_KEY]: OWNER_PAGE } },
       enabled: true,
     } as never)
     owner = {
@@ -927,7 +925,7 @@ describe('atlasSeo endpoint', () => {
           collection: 'clients',
           id: owner!.id,
           data: {
-            canonical: {
+            systemMeta: {
               pages: {
                 [OWNER_KEY]: {
                   ...OWNER_PAGE,
@@ -998,8 +996,8 @@ describe('atlasSeo endpoint', () => {
           collection: 'clients',
           id: doc.id,
           data: {
-            canonical: {
-              owned: true,
+            canonical: { owned: true },
+            systemMeta: {
               pages: {
                 [`https://${DOMAIN}/atlas`]: {
                   verified: {
@@ -1082,9 +1080,7 @@ describe('atlasSeo endpoint', () => {
         collection: 'clients',
         id: owner!.id,
         data: {
-          canonical: {
-            pages: { [OWNER_KEY]: OWNER_PAGE, ...pages },
-          },
+          systemMeta: { pages: { [OWNER_KEY]: OWNER_PAGE, ...pages } },
         } as never,
         overrideAccess: true,
       })

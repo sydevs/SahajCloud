@@ -16,7 +16,7 @@ import {
 import type { MapPageRecord } from '@/lib/clients/verification'
 import { isAtFailureLimit } from '@/lib/clients/verification'
 import { formatShortDate } from '@/lib/datetime'
-import type { Client, ClientMapPages, ClientNominatedPages } from '@/payload-types'
+import type { Client, ClientSystemMeta } from '@/payload-types'
 
 import { sizeWarningFor } from './banners'
 import { mapPageRows, mapPagesVerdict } from './mapPageRows'
@@ -86,6 +86,21 @@ export interface InstallModel {
   problems: InstallProblem[]
 }
 
+/** What every surface reading this model supplies, tab or not. */
+interface InstallModelArgs {
+  type: Client['type']
+  /** `Clients.systemMeta` — the three records `docs/rules/clients.md` describes. */
+  systemMeta: ClientSystemMeta | null | undefined
+  /** Where the map runs (`mapSite`): as saved, or overlaid with what is being typed. */
+  site: MapPagesClient['site']
+  /** `Clients.language`, which names the atlas address's language until a check has. */
+  language?: string | null
+  /** `null` until the volunteer has chosen one; the situation needs none, the steps do. */
+  track: Track | null
+  /** True while the tab is running verification or the checks. */
+  busy?: boolean
+}
+
 /**
  * The whole tab's state, from the record and the chosen address.
  *
@@ -97,42 +112,20 @@ export interface InstallModel {
  * visible — a site that looks perfect to whoever installed it and is
  * unindexable.
  */
-export function buildInstallModel(args: {
-  type: Client['type']
-  embedMetadata: EmbedMetadata | null | undefined
-  /** `nominatedPages` — a page listed from the site naming it, before any visit to it. */
-  nominatedPages: ClientNominatedPages | undefined
-  /** Where the map runs (`mapSite`): as saved, or overlaid with what is being typed. */
-  site: MapPagesClient['site']
-  /** `canonical.pages` — every page's record, the atlas address's included. */
-  pages?: ClientMapPages | null
-  /** `Clients.language`, which names the atlas address's language until a check has. */
-  language?: string | null
-  /** `null` until the volunteer has chosen one; the situation needs none, the steps do. */
-  track: Track | null
-  /** True while the tab is running verification or the checks. */
-  busy?: boolean
-}): InstallModel {
-  const { embedMetadata, site, track, busy = false } = args
+export function buildInstallModel(args: InstallModelArgs): InstallModel {
+  const { systemMeta, site, track, busy = false } = args
+  const embedMetadata = systemMeta?.embedMetadata
   // The chosen track, else the stored one: a surface with no tab open has only the record.
   const searchListings = hasSearchListings(track?.id ?? site?.track)
   // One store, one lookup: the atlas address's record is whichever `site.page` names (#1396).
-  const verification = setupPageRecord({ site, canonical: { pages: args.pages } })
+  const verification = setupPageRecord({ site, systemMeta })
   const atlasUrl = site?.page ?? null
 
   const reported = reportedMountsFor(embedMetadata, { domain: site?.domain, page: atlasUrl })
   const candidate = reported[0] ?? null
   // A track with no search listings ignores any results stored from an earlier track.
   const results = searchListings ? (verification?.seo?.results ?? []) : []
-  const mapPages = searchListings
-    ? mapPageRows({
-        site,
-        language: args.language,
-        embedMetadata,
-        nominatedPages: args.nominatedPages,
-        canonical: { pages: args.pages },
-      })
-    : []
+  const mapPages = searchListings ? mapPageRows({ site, language: args.language, systemMeta }) : []
   const pages = mapPagesVerdict(mapPages)
   const searchProblems =
     results.filter((result) => result.status === 'fail').length + pages.problems.length
@@ -378,17 +371,7 @@ function appSituation(candidate: ReportedMount | null, busy: boolean): InstallSi
 }
 
 /** What the record alone says, for a surface that is not the tab. */
-interface RecordArgs {
-  type: Client['type']
-  /** Where the map runs (`mapSite`). */
-  site: Client['site'] | null | undefined
-  /** `Clients.language`, which names the atlas address's language until a check has. */
-  language: string | null | undefined
-  /** `canonical.pages`, what the checks found on every map page, the atlas address included. */
-  pages: ClientMapPages | null | undefined
-  embedMetadata: EmbedMetadata | null | undefined
-  /** `nominatedPages`, the pages the site named but nobody has opened yet. */
-  nominatedPages: ClientNominatedPages | undefined
+interface RecordArgs extends Omit<InstallModelArgs, 'track' | 'busy'> {
   owned: boolean
   region: RegionStanding
 }
@@ -408,16 +391,9 @@ export function installForRecord(args: RecordArgs): {
   model: InstallModel
   milestones: Milestone[]
 } {
-  const { type, site, embedMetadata, pages, owned, region } = args
-  const model = buildInstallModel({
-    type,
-    embedMetadata,
-    nominatedPages: args.nominatedPages,
-    site,
-    pages,
-    language: args.language,
-    track: null,
-  })
+  const { owned, region, ...client } = args
+  const model = buildInstallModel({ ...client, track: null })
+  const { type, site } = client
   return {
     model,
     milestones: buildMilestones({

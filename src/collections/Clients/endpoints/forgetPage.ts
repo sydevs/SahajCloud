@@ -2,6 +2,7 @@ import type { Endpoint } from 'payload'
 
 import { z } from 'zod'
 
+import { mergeNamespaces, storedNamespace } from '@/lib/atomicWrites/systemMeta'
 import { isPrimaryPage, sameMount, siteHosts } from '@/lib/clients/site'
 import { splitMountKey } from '@/lib/clients/verification'
 import { parseBody, requireManagedClient } from '@/lib/endpoints'
@@ -43,9 +44,9 @@ export function keysForPage(
  * Manager-only, gated like `verify-embed` through `requireManagedClient`: on `clients` the
  * document-manager path grants read and update together.
  *
- * ⚠ **Raw SQL, because all three columns are the system’s** (`persistMapPage`, the report
- * endpoint): they sit on the admin-locked Diagnostics tab, so no manager's PATCH reaches
- * them. `jsonb - text[]` deletes keys only, so a write landing meanwhile keeps the rest.
+ * ⚠ **Raw SQL, because all three records are the system’s** (`persistMapPage`, the report
+ * endpoint): `systemMeta` refuses every write but an `overrideAccess` one, so no manager's PATCH
+ * reaches them. `jsonb - text[]` deletes keys only, so a write landing meanwhile keeps the rest.
  */
 export const forgetMapPage: Endpoint = {
   path: '/:id/forget-page',
@@ -58,21 +59,20 @@ export const forgetMapPage: Endpoint = {
     const parsed = await parseBody(req, body)
     if (!parsed.ok) return parsed.response
 
-    const pages = keysForPage(client.canonical?.pages, parsed.data.page, client.site)
-    const reports = keysForPage(
-      client.embedMetadata as Record<string, unknown> | null,
-      parsed.data.page,
-      client.site,
-    )
-    const nominations = keysForPage(client.nominatedPages, parsed.data.page, client.site)
+    const { pages: stored, embedMetadata, nominatedPages } = client.systemMeta ?? {}
+    const pages = keysForPage(stored, parsed.data.page, client.site)
+    const reports = keysForPage(embedMetadata, parsed.data.page, client.site)
+    const nominations = keysForPage(nominatedPages, parsed.data.page, client.site)
     if (pages.length + reports.length + nominations.length > 0) {
       const pool = getPgPool(req)
       if (!pool) throw new Error('forget-page: Postgres pool unavailable')
       await pool.query(
         `UPDATE ${quotedDbSchema(req)}.clients
-         SET canonical_pages = canonical_pages - $1::text[],
-             embed_metadata = embed_metadata - $2::text[],
-             nominated_pages = nominated_pages - $3::text[]
+         SET ${mergeNamespaces({
+           pages: `${storedNamespace('pages')} - $1::text[]`,
+           embedMetadata: `${storedNamespace('embedMetadata')} - $2::text[]`,
+           nominatedPages: `${storedNamespace('nominatedPages')} - $3::text[]`,
+         })}
          WHERE id = $4`,
         [pages, reports, nominations, client.id],
       )

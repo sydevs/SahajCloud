@@ -1,4 +1,5 @@
 import type { EmbedMountObservation } from '../../src/lib/clients/embedMetadata'
+import type { ClientEmbedMetadata } from '../../src/payload-types'
 
 import { describe, expect, it } from 'vitest'
 
@@ -18,8 +19,20 @@ const reported = (observed: Partial<EmbedMountObservation>) => ({
   },
 })
 
-const claim = (client: Partial<Parameters<typeof regionClaim>[0]>) =>
-  regionClaim({ enabled: false, region: null, canonical: undefined, ...client })
+const claim = (
+  client: Partial<Parameters<typeof regionClaim>[0]> & {
+    embedMetadata?: ClientEmbedMetadata
+  },
+) => {
+  const { embedMetadata, ...rest } = client
+  return regionClaim({
+    enabled: false,
+    region: null,
+    canonical: undefined,
+    ...rest,
+    systemMeta: { embedMetadata },
+  })
+}
 
 describe('regionClaim', () => {
   it('is never for an iframe, reported or not', () => {

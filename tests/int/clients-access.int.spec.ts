@@ -535,13 +535,15 @@ describe('Clients access', () => {
       rest(`/api/clients/${writerClient.id}`, { method: 'PATCH', json, apiKey: WRITER_API_KEY })
 
     /** The committed row. `overrideAccess: true`, because the PATCH is the thing under test. */
-    const readWriter = async () =>
+    const readClient = async (id: number) =>
       (await payload.findByID({
         collection: 'clients',
-        id: writerClient.id,
+        id,
         depth: 0,
         overrideAccess: true,
       })) as Client
+    const readWriter = () => readClient(writerClient.id)
+    const readManaged = () => readClient(managedClient.id)
 
     /**
      * A forged snapshot of what the VerifyEmbeds job is the only writer of.
@@ -617,12 +619,13 @@ describe('Clients access', () => {
       // accepted the claim.
       await patchSelf({
         region: unownedRegion,
-        canonical: { owned: true, pages: FORGED_PAGES },
+        canonical: { owned: true },
+        systemMeta: { pages: FORGED_PAGES },
       })
 
       const after = await readWriter()
       expect(after.canonical?.owned).toBeFalsy()
-      expect(after.canonical?.pages ?? null).toBeNull()
+      expect(after.systemMeta?.pages ?? null).toBeNull()
 
       // The published consequence, not just the column: no owner resolves for
       // the region, so nothing points the public at the forged host.
@@ -650,15 +653,37 @@ describe('Clients access', () => {
 
       expect(status).toBe(200)
       expect(body).toMatchObject({ ok: true, updated: true })
-      expect(Object.keys((await readWriter()).embedMetadata ?? {})).toContain(
+      expect(Object.keys((await readWriter()).systemMeta?.embedMetadata ?? {})).toContain(
         'https://atlas-self-update.example/classes',
       )
     })
 
+    it('refuses even an admin the record only the checks write', async () => {
+      // `systemMeta` is the system's on every path, so this is the one field above that
+      // the admin counterpart below cannot write either — Payload strips it rather than
+      // erroring, so the readback is what says so.
+      const before = await readManaged()
+      await payload.update({
+        collection: 'clients',
+        id: managedClient.id,
+        data: { systemMeta: { pages: FORGED_PAGES } },
+        overrideAccess: false,
+        req: managerReq(adminManager),
+      })
+      expect((await readManaged()).systemMeta ?? null).toEqual(before.systemMeta ?? null)
+    })
+
     it('leaves an admin writing every one of those fields', async () => {
-      // The counterpart that keeps the refusals honest: the same claim, on an
-      // equally unclaimed region, lands and resolves an owner. Without it every
-      // `toBeUndefined` above would pass against a claim path that never worked.
+      // The counterpart that keeps the refusals honest: the same claim, on an equally
+      // unclaimed region, lands and resolves an owner. Without it every `toBeUndefined`
+      // above would pass against a claim path that never worked. Its snapshot is seeded
+      // the way `persistMapPage` writes it, since the case above is that nobody types it.
+      await payload.update({
+        collection: 'clients',
+        id: managedClient.id,
+        data: { systemMeta: { pages: FORGED_PAGES } },
+        overrideAccess: true,
+      })
       const updated = (await payload.update({
         collection: 'clients',
         id: managedClient.id,
@@ -668,7 +693,7 @@ describe('Clients access', () => {
           site: { domain: 'atlas-self-update.example', page: '/map' },
           region: managedRegion,
           usage: { highUsageDays: 0 },
-          canonical: { owned: true, pages: FORGED_PAGES },
+          canonical: { owned: true },
         },
         overrideAccess: false,
         req: managerReq(adminManager),

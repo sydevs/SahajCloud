@@ -55,6 +55,16 @@ function fromZod(shape: z.ZodType): JSONSchema4 {
   return emitted as JSONSchema4
 }
 
+/**
+ * A declared shape as the JSON Schema Payload reads.
+ *
+ * Exported for `systemMetaField`, which assembles its namespaces into one shape and so cannot
+ * hand each to `jsonField`. It answers a shape, never a field, so the rule below still holds.
+ */
+export function toJsonSchema(shape: JSONSchema4 | z.ZodType): JSONSchema4 {
+  return isZodType(shape) ? fromZod(shape) : shape
+}
+
 export type JsonFieldOptions = Omit<JSONField, 'jsonSchema' | 'type'> & {
   /**
    * The column's shape. A Zod type declares it inline at the field it belongs
@@ -86,7 +96,7 @@ export function jsonField({ schema, schemaTitle, ...field }: JsonFieldOptions): 
     throw new Error(`jsonField: a schemaTitle is required, got ${JSON.stringify(schemaTitle)}`)
 
   const uri = `${SCHEMA_URI_PREFIX}${slug}`
-  const body = isZodType(schema) ? fromZod(schema) : schema
+  const body = toJsonSchema(schema)
 
   return { ...field, type: 'json', jsonSchema: shared(uri, schemaTitle, body) }
 }

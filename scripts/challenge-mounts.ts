@@ -12,7 +12,7 @@ import { siteHosts } from '../src/lib/clients/site'
 import { originOf } from '../src/lib/utilities/url'
 import { normalizeHost } from '../src/plugins/usage/originEnforcement'
 
-export type AuditedClient = Pick<Client, 'id' | 'label' | 'enabled' | 'site' | 'embedMetadata'>
+export type AuditedClient = Pick<Client, 'id' | 'label' | 'enabled' | 'site' | 'systemMeta'>
 
 export interface StoredMount {
   client: AuditedClient
@@ -38,7 +38,7 @@ export interface RefusedMount extends StoredMount {
  */
 export function storedMounts(clients: readonly AuditedClient[]): StoredMount[] {
   return clients.flatMap((client) =>
-    Object.entries(client.embedMetadata ?? {}).map(([mount, record]) => ({
+    Object.entries(client.systemMeta?.embedMetadata ?? {}).map(([mount, record]) => ({
       client,
       mount,
       record,

@@ -77,6 +77,8 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
+      },
+      systemMeta: {
         // Every page the nightly check loaded (sydevs/SahajAtlasWeb#667), one in each state
         // "Your map pages" reports: English has a second page beside the atlas address, German
         // two (its first query-routed), so both offer a choice; French failed its last check but
@@ -194,95 +196,95 @@ export default fixture('clients', [
             routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
           },
         },
-      },
-      embedMetadata: {
-        'https://classes.fixture-vasanta.example.invalid/classes': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: false,
-          routing: 'path',
-          locale: 'en',
-          base: '/classes',
-          home: null,
-          lastSeen: at({ days: -1, hour: 9 }),
+        embedMetadata: {
+          'https://classes.fixture-vasanta.example.invalid/classes': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: false,
+            routing: 'path',
+            locale: 'en',
+            base: '/classes',
+            home: null,
+            lastSeen: at({ days: -1, hour: 9 }),
+          },
+          'https://classes.fixture-vasanta.example.invalid/fr/cours': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            locale: 'fr',
+            base: '/fr/cours',
+            home: null,
+            lastSeen: at({ days: -1, hour: 10 }),
+          },
+          'https://classes.fixture-vasanta.example.invalid/harbourton': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            locale: 'en',
+            base: '/harbourton',
+            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            lastSeen: at({ days: -1, hour: 8 }),
+          },
+          'https://classes.fixture-vasanta.example.invalid/de/kurse': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            locale: 'de',
+            base: '/de/kurse',
+            home: null,
+            lastSeen: at({ days: -1, hour: 11 }),
+          },
+          'https://classes.fixture-vasanta.example.invalid/de/hafenstadt': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            locale: 'de',
+            base: '/de/hafenstadt',
+            home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
+            lastSeen: at({ days: -1, hour: 12 }),
+          },
+          // Reported, not yet verified: the Install tab lists it as awaiting the overnight check.
+          'https://classes.fixture-vasanta.example.invalid/it/corsi': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            locale: 'it',
+            base: '/it/corsi',
+            home: null,
+            lastSeen: at({ days: 0, hour: 7 }),
+          },
+          'https://classes.fixture-vasanta.example.invalid/events': {
+            mode: 'iframe',
+            topLevel: false,
+            urlWritable: false,
+            paramPersisted: false,
+            routing: 'query',
+            lastSeen: at({ days: -6, hour: 14 }),
+          },
         },
-        'https://classes.fixture-vasanta.example.invalid/fr/cours': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'path',
-          locale: 'fr',
-          base: '/fr/cours',
-          home: null,
-          lastSeen: at({ days: -1, hour: 10 }),
-        },
-        'https://classes.fixture-vasanta.example.invalid/harbourton': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'path',
-          locale: 'en',
-          base: '/harbourton',
-          home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
-          lastSeen: at({ days: -1, hour: 8 }),
-        },
-        'https://classes.fixture-vasanta.example.invalid/de/kurse': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'path',
-          locale: 'de',
-          base: '/de/kurse',
-          home: null,
-          lastSeen: at({ days: -1, hour: 11 }),
-        },
-        'https://classes.fixture-vasanta.example.invalid/de/hafenstadt': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'path',
-          locale: 'de',
-          base: '/de/hafenstadt',
-          home: '/fixture-vasanta/fixture-northmarch/fixture-harbourton',
-          lastSeen: at({ days: -1, hour: 12 }),
-        },
-        // Reported, not yet verified: the Install tab lists it as awaiting the overnight check.
-        'https://classes.fixture-vasanta.example.invalid/it/corsi': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'path',
-          locale: 'it',
-          base: '/it/corsi',
-          home: null,
-          lastSeen: at({ days: 0, hour: 7 }),
-        },
-        'https://classes.fixture-vasanta.example.invalid/events': {
-          mode: 'iframe',
-          topLevel: false,
-          urlWritable: false,
-          paramPersisted: false,
-          routing: 'query',
-          lastSeen: at({ days: -6, hour: 14 }),
-        },
-      },
-      // Pages the site itself names, which nobody has opened (#1414). Dutch has no report
-      // at all, so "Your map pages" lists it as Pending from the nomination alone; German's
-      // page is also nominated and already verified, so it must still be listed once.
-      nominatedPages: {
-        'https://classes.fixture-vasanta.example.invalid/nl/lessen': {
-          locale: 'nl',
-          lastSeen: at({ days: 0, hour: 7 }),
-        },
-        'https://classes.fixture-vasanta.example.invalid/de/kurse': {
-          locale: 'de',
-          lastSeen: at({ days: 0, hour: 7 }),
+        // Pages the site itself names, which nobody has opened (#1414). Dutch has no report
+        // at all, so "Your map pages" lists it as Pending from the nomination alone; German's
+        // page is also nominated and already verified, so it must still be listed once.
+        nominatedPages: {
+          'https://classes.fixture-vasanta.example.invalid/nl/lessen': {
+            locale: 'nl',
+            lastSeen: at({ days: 0, hour: 7 }),
+          },
+          'https://classes.fixture-vasanta.example.invalid/de/kurse': {
+            locale: 'de',
+            lastSeen: at({ days: 0, hour: 7 }),
+          },
         },
       },
       usage: {
@@ -325,6 +327,8 @@ export default fixture('clients', [
       canonical: {
         owned: false,
         nextVerifyAt: at({ days: 0, hour: 3 }),
+      },
+      systemMeta: {
         pages: {
           'https://harbourton-centre.example.invalid/?p=42': {
             verified: null,
@@ -335,15 +339,15 @@ export default fixture('clients', [
             ],
           },
         },
-      },
-      embedMetadata: {
-        'https://harbourton-centre.example.invalid/?p=42': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'query',
-          lastSeen: at({ days: -3, hour: 15 }),
+        embedMetadata: {
+          'https://harbourton-centre.example.invalid/?p=42': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'query',
+            lastSeen: at({ days: -3, hour: 15 }),
+          },
         },
       },
       usage: { dailyRequests: 12, totalRequests: 310, firstRequestAt: at({ days: -9, hour: 15 }) },
@@ -377,6 +381,8 @@ export default fixture('clients', [
       canonical: {
         owned: false,
         nextVerifyAt: at({ days: 2, hour: 3 }),
+      },
+      systemMeta: {
         pages: {
           'https://saltmere-meditation.example.invalid/map': {
             verified: {
@@ -409,15 +415,15 @@ export default fixture('clients', [
             },
           },
         },
-      },
-      embedMetadata: {
-        'https://saltmere-meditation.example.invalid/map': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'query',
-          lastSeen: at({ days: -1, hour: 3 }),
+        embedMetadata: {
+          'https://saltmere-meditation.example.invalid/map': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'query',
+            lastSeen: at({ days: -1, hour: 3 }),
+          },
         },
       },
     },
@@ -528,6 +534,8 @@ export default fixture('clients', [
       canonical: {
         owned: true,
         nextVerifyAt: at({ days: 1, hour: 3 }),
+      },
+      systemMeta: {
         pages: {
           'https://narrowfield-classes.example.invalid/meditation-classes': {
             verified: {
@@ -551,15 +559,15 @@ export default fixture('clients', [
             },
           },
         },
-      },
-      embedMetadata: {
-        'https://narrowfield-classes.example.invalid/meditation-classes': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'path',
-          lastSeen: at({ days: 0, hour: 7 }),
+        embedMetadata: {
+          'https://narrowfield-classes.example.invalid/meditation-classes': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            lastSeen: at({ days: 0, hour: 7 }),
+          },
         },
       },
       usage: { dailyRequests: 31, totalRequests: 2400, firstRequestAt: at({ days: -40, hour: 9 }) },
@@ -611,6 +619,8 @@ export default fixture('clients', [
       canonical: {
         owned: false,
         nextVerifyAt: at({ days: 1, hour: 3 }),
+      },
+      systemMeta: {
         pages: {
           'https://new.fixture-vasanta.example.invalid/classes': {
             verified: {
@@ -636,18 +646,18 @@ export default fixture('clients', [
             routingProbe: { at: at({ days: -1, hour: 3 }), verdict: 'path', failedAttempts: 0 },
           },
         },
-      },
-      embedMetadata: {
-        'https://new.fixture-vasanta.example.invalid/classes': {
-          mode: 'inline',
-          topLevel: true,
-          urlWritable: true,
-          paramPersisted: true,
-          routing: 'path',
-          locale: 'en',
-          base: '/classes',
-          home: null,
-          lastSeen: at({ days: -1, hour: 9 }),
+        embedMetadata: {
+          'https://new.fixture-vasanta.example.invalid/classes': {
+            mode: 'inline',
+            topLevel: true,
+            urlWritable: true,
+            paramPersisted: true,
+            routing: 'path',
+            locale: 'en',
+            base: '/classes',
+            home: null,
+            lastSeen: at({ days: -1, hour: 9 }),
+          },
         },
       },
     },
@@ -668,7 +678,9 @@ export default fixture('clients', [
       supportEmail: 'hello@fixture-stillwater.invalid',
       color1: '#3B6B4F',
       site: { track: 'react-native' },
-      embedMetadata: appOpened(at({ days: -1, hour: 18 }), { channel: true }),
+      systemMeta: {
+        embedMetadata: appOpened(at({ days: -1, hour: 18 }), { channel: true }),
+      },
       usage: {
         dailyRequests: 310,
         totalRequests: 42000,
@@ -688,7 +700,9 @@ export default fixture('clients', [
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
       site: { track: 'kotlin' },
-      embedMetadata: appOpened(at({ days: -75, hour: 12 })),
+      systemMeta: {
+        embedMetadata: appOpened(at({ days: -75, hour: 12 })),
+      },
     },
   },
   // Its map opens, but Share and downloads are not connected.
@@ -703,7 +717,9 @@ export default fixture('clients', [
       roles: ['sahaj-atlas-client'],
       managers: [ID.managers.regionManager],
       site: { track: 'swift' },
-      embedMetadata: appOpened(at({ days: -2, hour: 10 })),
+      systemMeta: {
+        embedMetadata: appOpened(at({ days: -2, hour: 10 })),
+      },
     },
   },
   // Nobody has opened its map, and its framework is not chosen: the start of an app's Install tab.

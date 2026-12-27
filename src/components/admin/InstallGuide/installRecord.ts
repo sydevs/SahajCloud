@@ -3,7 +3,6 @@ import type { PayloadRequest } from 'payload'
 import { cache } from 'react'
 
 import { getCanonicalFallbackClientId } from '@/lib/atlas/regionOwners'
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { mapSite } from '@/lib/clients/mapSite'
 import { regionHolder } from '@/lib/clients/regionClaim'
 import { ownedHost } from '@/lib/clients/site'
@@ -19,15 +18,7 @@ import { readAsRequestUser } from '../helpers/readAsRequestUser'
 interface InstallRecord {
   client: Pick<
     Client,
-    | 'type'
-    | 'roles'
-    | 'enabled'
-    | 'site'
-    | 'region'
-    | 'canonical'
-    | 'embedMetadata'
-    | 'nominatedPages'
-    | 'language'
+    'type' | 'roles' | 'enabled' | 'site' | 'region' | 'canonical' | 'systemMeta' | 'language'
   >
   /** Whether the website or app has the atlas role, and so an install at all. */
   atlas: boolean
@@ -80,8 +71,7 @@ export const loadInstallRecord = cache(
         site: true,
         region: true,
         canonical: true,
-        embedMetadata: true,
-        nominatedPages: true,
+        systemMeta: true,
         language: true,
       },
       populate: { regions: { label: true } },
@@ -98,9 +88,7 @@ export const loadInstallRecord = cache(
       type: client.type,
       site: mapSite(client),
       language: client.language,
-      pages: client.canonical?.pages,
-      embedMetadata: (client.embedMetadata ?? null) as EmbedMetadata | null,
-      nominatedPages: client.nominatedPages,
+      systemMeta: client.systemMeta,
       owned,
       region,
     })

@@ -45,7 +45,7 @@ export const WORLD_ROUTE = `/${WORLD_SEGMENT}`
  * a crawler should follow is https, ours to state rather than an operator's to mistype.
  *
  * **The bare-host check is enforced here rather than assumed.** VerifyEmbeds persists
- * `canonical.pages` with a raw `pool.query`, dodging a lock on the row it is serving, so that
+ * `systemMeta.pages` with a raw `pool.query`, dodging a lock on the row it is serving, so that
  * column's JSON schema never runs — and `splitMountKey` keeps `url.host`'s port, so
  * `example.org:8080` clears the port-stripped origin check and would publish a port nobody
  * chose. Not dropped in `splitMountKey` either: that verifies `:8080` and publishes `:443`.

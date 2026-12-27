@@ -118,7 +118,7 @@ describe('slug charset', () => {
 
 /**
  * A verified host becomes a public origin only if it is a *bare* host, which
- * `CANONICAL_DOMAIN_PATTERN` and the `canonical.pages` JSON schema declare. The
+ * `CANONICAL_DOMAIN_PATTERN` and the `systemMeta.pages` JSON schema declare. The
  * VerifyEmbeds job writes that column with a raw `pool.query` the schema never runs
  * on, and `splitMountKey` keeps the port — and #634 made that value public.
  */

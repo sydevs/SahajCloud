@@ -187,8 +187,8 @@ const brandedClient: EmailClient = {
   logo: null, // no Cloudflare image locally: falls back to the Atlas icon
   enabled: true,
   site: { domain: 'www.sahajayogalondon.example', page: '/classes' },
-  canonical: {
-    owned: true,
+  canonical: { owned: true },
+  systemMeta: {
     pages: {
       'https://www.sahajayogalondon.example/classes': {
         verified: { domain: 'www.sahajayogalondon.example', mount: '/classes', at: '' },

@@ -425,7 +425,10 @@ describe('SendDigests job', () => {
         'admin',
       )
       const client = await testData.createClient(payload, managerId, {
-        canonical: {
+        label: 'Essonne Digest Site',
+        roles: ['sahaj-atlas-client'],
+        site: { domain: 'essonne-digest.example', page: '/carte', track: 'custom' },
+        systemMeta: {
           pages: {
             'https://essonne-digest.example/carte': {
               ...EMPTY_PAGE_RECORD,
@@ -450,14 +453,14 @@ describe('SendDigests job', () => {
             },
           },
         },
-        label: 'Essonne Digest Site',
-        roles: ['sahaj-atlas-client'],
-        site: { domain: 'essonne-digest.example', page: '/carte', track: 'custom' },
       })
 
       // Its map gone three nights running, after which the region was released.
       const missing = await testData.createClient(payload, managerId, {
-        canonical: {
+        label: 'Missing Digest Site',
+        roles: ['sahaj-atlas-client'],
+        site: { domain: 'missing-digest.example', page: '/carte', track: 'custom' },
+        systemMeta: {
           pages: {
             'https://missing-digest.example/carte': {
               ...EMPTY_PAGE_RECORD,
@@ -469,14 +472,14 @@ describe('SendDigests job', () => {
             },
           },
         },
-        label: 'Missing Digest Site',
-        roles: ['sahaj-atlas-client'],
-        site: { domain: 'missing-digest.example', page: '/carte', track: 'custom' },
       })
 
       // Confirmed, in a box too small to browse in.
       await testData.createClient(payload, managerId, {
-        canonical: {
+        label: 'Narrow Digest Site',
+        roles: ['sahaj-atlas-client'],
+        site: { domain: 'narrow-digest.example', page: '/carte', track: 'custom' },
+        systemMeta: {
           pages: {
             'https://narrow-digest.example/carte': {
               ...EMPTY_PAGE_RECORD,
@@ -490,9 +493,6 @@ describe('SendDigests job', () => {
             },
           },
         },
-        label: 'Narrow Digest Site',
-        roles: ['sahaj-atlas-client'],
-        site: { domain: 'narrow-digest.example', page: '/carte', track: 'custom' },
       })
 
       // Never confirmed and never missed: the admin's to follow up, and not the service's.
@@ -502,19 +502,21 @@ describe('SendDigests job', () => {
         site: { domain: 'uninstalled-digest.example', page: '/carte', track: 'custom' },
       })
       await testData.createClient(payload, managerId, {
-        embedMetadata: {
-          'https://reported-digest.example/carte': {
-            lastSeen: '2026-11-08T07:00:00.000Z',
-            mode: 'inline',
-            paramPersisted: true,
-            routing: 'query',
-            topLevel: true,
-            urlWritable: true,
-          },
-        },
         label: 'Reported Digest Site',
         roles: ['sahaj-atlas-client'],
         site: { domain: 'reported-digest.example', page: '/carte', track: 'custom' },
+        systemMeta: {
+          embedMetadata: {
+            'https://reported-digest.example/carte': {
+              lastSeen: '2026-11-08T07:00:00.000Z',
+              mode: 'inline',
+              paramPersisted: true,
+              routing: 'query',
+              topLevel: true,
+              urlWritable: true,
+            },
+          },
+        },
       })
 
       // A Monday, for the Weekly anchor.
@@ -559,18 +561,20 @@ describe('SendDigests job', () => {
       })
       const app = await testData.createClient(payload, managerId, {
         type: 'app',
-        embedMetadata: {
-          [new URL('/', process.env.SAHAJATLAS_URL).href]: {
-            mode: 'inline',
-            topLevel: true,
-            urlWritable: true,
-            paramPersisted: true,
-            routing: 'path',
-            lastSeen: '2026-08-01T07:00:00.000Z',
-          },
-        },
         label: 'Quiet Digest App',
         roles: ['sahaj-atlas-client'],
+        systemMeta: {
+          embedMetadata: {
+            [new URL('/', process.env.SAHAJATLAS_URL).href]: {
+              mode: 'inline',
+              topLevel: true,
+              urlWritable: true,
+              paramPersisted: true,
+              routing: 'path',
+              lastSeen: '2026-08-01T07:00:00.000Z',
+            },
+          },
+        },
       })
       // Never opened: the admin's to follow up, as a website never installed is.
       await testData.createClient(payload, managerId, {

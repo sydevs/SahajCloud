@@ -30,7 +30,7 @@ async function main(): Promise<void> {
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { label: true, enabled: true, site: { domain: true }, embedMetadata: true },
+    select: { label: true, enabled: true, site: { domain: true }, systemMeta: true },
   })
   const services = docs as AuditedClient[]
   const mounts = storedMounts(services)

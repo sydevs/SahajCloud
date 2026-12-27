@@ -2,7 +2,6 @@ import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 
 import { APIError } from 'payload'
 
-import type { EmbedMetadata } from '@/lib/clients/embedMetadata'
 import { languagePageCandidates } from '@/lib/clients/mapPages'
 import { regionHolder } from '@/lib/clients/regionClaim'
 import { primaryPageUrl } from '@/lib/clients/site'
@@ -33,10 +32,7 @@ import { getPgPool } from '@/plugins/usage'
  * Not `Client` — a selected read returns only what it asked for, and typing it as the full document
  * would let a later edit reach for a field this query never fetched.
  */
-type DueClient = Pick<
-  Client,
-  'id' | 'canonical' | 'site' | 'language' | 'embedMetadata' | 'nominatedPages' | 'region'
->
+type DueClient = Pick<Client, 'id' | 'canonical' | 'site' | 'language' | 'systemMeta' | 'region'>
 
 /** The task's output, off its `outputSchema` below. */
 type VerifyResult = TaskVerifyEmbeds['output']
@@ -70,10 +66,9 @@ async function dueClients(payload: Payload, req: PayloadRequest, now: Date): Pro
       region: true,
       // The SEO checks resolve expectations in it.
       language: true,
-      // The pages in other languages are found among the reports, and among the
-      // translations a reported page named (#1414).
-      embedMetadata: true,
-      nominatedPages: true,
+      // The map pages: what each check found, plus the reports and the translations a
+      // reported page named, which is where the other languages' pages come from (#1414).
+      systemMeta: true,
     },
     pagination: false,
     overrideAccess: true,
@@ -152,7 +147,7 @@ export async function runVerifyEmbeds(args: {
     if (!setupKey) continue
 
     result.processed++
-    const stored = client.canonical?.pages ?? {}
+    const stored = client.systemMeta?.pages ?? {}
     const current = stored[setupKey] ?? null
     // `inconclusive` changes nothing: our token lapsing or a bot challenge is no evidence
     // about their embed, so it advances the watermark an hour and leaves the counter and
@@ -278,11 +273,8 @@ async function verifyLanguagePages(args: {
   probe: (mount: string) => Promise<RoutingProbeResult>
 }): Promise<void> {
   const { req, client, setupKey, now, verify, probe } = args
-  const stored = client.canonical?.pages ?? {}
-  const candidates = languagePageCandidates({
-    ...client,
-    embedMetadata: client.embedMetadata as EmbedMetadata | null | undefined,
-  })
+  const stored = client.systemMeta?.pages ?? {}
+  const candidates = languagePageCandidates(client)
 
   for (const key of candidates) {
     const current: MapPageRecord | null = stored[key] ?? null
