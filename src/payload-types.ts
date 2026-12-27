@@ -1618,13 +1618,13 @@ export interface Region {
    */
   mapboxId: string;
   /**
-   * What editors call this place. The atlas shows the name on the atlas instead, where Mapbox has one.
+   * Only shown inside SahajCloud. Visitors see the Name below.
+   */
+  label?: string | null;
+  /**
+   * What visitors see in this language: Mapbox’s name, or the Internal Name where Mapbox has none. Choose another place to change it.
    */
   name?: string | null;
-  /**
-   * Mapbox’s name for this place in this language. Choose another place to change it.
-   */
-  placeName?: string | null;
   /**
    * An alternate name for this region, or the towns in this area, e.g. "Bangalore" or "Mississauga, Brampton".
    */
@@ -1655,7 +1655,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from name). Picking a country fills it with that country's code. Cannot be a route word such as "world", "search" or "calendar".
+   * Stable identifier for Atlas routing (auto-generated from label). Picking a country fills it with that country's code. Cannot be a route word such as "world", "search" or "calendar".
    */
   slug: string;
   /**
@@ -5314,8 +5314,8 @@ export interface RegionsSelect<T extends boolean = true> {
   parent?: T;
   managers?: T;
   mapboxId?: T;
+  label?: T;
   name?: T;
-  placeName?: T;
   subtitle?: T;
   latitude?: T;
   longitude?: T;

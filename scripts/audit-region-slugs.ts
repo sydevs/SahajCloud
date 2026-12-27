@@ -40,7 +40,7 @@ async function main(): Promise<void> {
     depth: 0,
     pagination: false,
     overrideAccess: true,
-    select: { name: true, slug: true, level: true, breadcrumbs: true },
+    select: { label: true, slug: true, level: true, breadcrumbs: true },
   })
   const rows = docs as RegionRow[]
 

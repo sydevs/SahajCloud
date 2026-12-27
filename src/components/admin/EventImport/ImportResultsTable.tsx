@@ -224,7 +224,7 @@ export const ImportResultsTable: React.FC<{
             {`Error: ${error.slice(0, -CREATE_IT.length)}`}
             <LinkButton
               onClick={() => {
-                setNewCity({ level: 'city', name: city.name, parent: targetId })
+                setNewCity({ level: 'city', label: city.name, parent: targetId })
                 openRegionDrawer()
               }}
             >

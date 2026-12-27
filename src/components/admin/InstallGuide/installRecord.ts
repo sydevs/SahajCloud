@@ -84,7 +84,7 @@ export const loadInstallRecord = cache(
         nominatedPages: true,
         language: true,
       },
-      populate: { regions: { name: true } },
+      populate: { regions: { label: true } },
       overrideAccess: true,
       disableErrors: true,
       req: localeIsolatedReq(req),
@@ -120,7 +120,7 @@ export const loadInstallRecord = cache(
 /** The region's name, `'Set'` when it cannot be read, `null` for a worldwide map. */
 function regionNameOf(region: Client['region']): string | null {
   if (relationId(region) == null) return null
-  return region && typeof region === 'object' ? (region.name ?? 'Set') : 'Set'
+  return region && typeof region === 'object' ? (region.label ?? 'Set') : 'Set'
 }
 
 /**

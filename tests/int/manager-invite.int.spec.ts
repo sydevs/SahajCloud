@@ -219,9 +219,9 @@ describe('responsibility email', () => {
 
       await runQueue()
       const [sent] = mailTo(manager.email)
-      expect(sent!.subject).toContain(region.name)
+      expect(sent!.subject).toContain(region.label)
       expect(sent!.from).toMatch(/^"?Anna Schmidt via Sahaj Atlas"? </)
-      expect(sent!.html).toContain(region.name)
+      expect(sent!.html).toContain(region.label)
       expect(linkTo(sent!.html, `/admin/collections/regions/${region.id}`)).not.toBeNull()
     })
 
@@ -285,7 +285,7 @@ describe('responsibility email', () => {
       await runQueue()
       const sent = mailTo(manager.email)
       expect(sent).toHaveLength(1)
-      expect(sent[0]!.html).toContain(region.name)
+      expect(sent[0]!.html).toContain(region.label)
       expect(sent[0]!.html).toContain(event.title)
     })
 
@@ -339,7 +339,7 @@ describe('responsibility email', () => {
       await runQueue()
       const sent = mailTo(manager.email)
       expect(sent).toHaveLength(1)
-      expect(sent[0]!.subject).toContain(region.name)
+      expect(sent[0]!.subject).toContain(region.label)
     })
 
     it('names an admin the assignment, not the full access they already had', async () => {
@@ -351,7 +351,7 @@ describe('responsibility email', () => {
       await runQueue()
       const sent = mailTo(manager.email)
       expect(sent).toHaveLength(1)
-      expect(sent[0]!.subject).toContain(region.name)
+      expect(sent[0]!.subject).toContain(region.label)
       expect(sent[0]!.html).not.toContain('full access')
     })
 
@@ -380,7 +380,7 @@ describe('responsibility email', () => {
       await runQueue()
       const sent = mailTo(manager.email)
       expect(sent).toHaveLength(2)
-      const atlas = sent.find((email) => email.subject.includes(region.name!))
+      const atlas = sent.find((email) => email.subject.includes(region.label!))
       const web = sent.find((email) => email.subject.includes(page.title))
       expect(atlas?.from).toMatch(/Sahaj Atlas"? </)
       expect(web?.from).toMatch(/WeMeditate Web"? </)
@@ -493,7 +493,7 @@ describe('responsibility email', () => {
 
       await runQueue()
       const [sent] = mailTo(manager.email)
-      expect(sent!.subject).toContain(region.name)
+      expect(sent!.subject).toContain(region.label)
       // Only what is new — not the role the first email already named.
       expect(sent!.html).not.toContain('lessons of the Path')
 

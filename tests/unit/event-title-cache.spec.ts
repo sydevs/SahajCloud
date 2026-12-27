@@ -171,7 +171,7 @@ describe('Event title memoization (#542 bulk-import stampede guard)', () => {
         expect.objectContaining({
           collection: 'regions',
           id: 42,
-          select: { name: true, placeName: true },
+          select: { name: true },
         }),
       )
     })

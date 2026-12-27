@@ -151,7 +151,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
     managerId = env.adminUser.id
 
     const country = await testData.createRegion(payload, {
-      name: 'Usageland',
+      label: 'Usageland',
       slug: 'usageland',
       level: 'country',
     })
@@ -345,7 +345,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
       const counted = await countedBy(() =>
         payload.find({
           collection: 'regions',
-          select: { name: true },
+          select: { label: true },
           depth: 0,
           req: clientReq(),
         }),
@@ -427,7 +427,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
         for (let i = 0; i < 3; i++) {
           await payload.find({
             collection: 'regions',
-            select: { name: true },
+            select: { label: true },
             depth: 0,
             req: clientReq(),
           })
@@ -471,7 +471,7 @@ describe('usage metering, per client-reachable route (#891)', () => {
         await expect(
           payload.find({
             collection: 'regions',
-            select: { name: true },
+            select: { label: true },
             depth: 0,
             req: clientReq({ domain: 'allowed.org', origin: 'https://evil.org' }),
           }),

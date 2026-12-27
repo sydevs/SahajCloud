@@ -79,7 +79,7 @@ describe('legacyData access (#1231)', () => {
       legacyData: importRow(),
     })
     region = await testData.createRegion(payload, {
-      name: 'Legacy City',
+      label: 'Legacy City',
       managers: [listed.id],
       legacyId: 9002,
       legacyData: importRow(),

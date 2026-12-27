@@ -58,7 +58,7 @@ describe('SendSessionReminders job', () => {
     configRef.current = payload.config
     ;({ unsubscribeAction } = await import('@/app/(frontend)/registrations/unsubscribe/actions'))
 
-    const region = await testData.createRegion(payload, { name: 'Rem City', slug: 'rem-city' })
+    const region = await testData.createRegion(payload, { label: 'Rem City', slug: 'rem-city' })
     regionId = region.id
     const manager = await testData.createManager(payload, { name: 'Rem Mgr' })
     managerId = manager.id

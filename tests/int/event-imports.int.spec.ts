@@ -120,13 +120,13 @@ describe('class imports', () => {
     cleanup = env.cleanup
     admin = await testData.createManager(payload, { name: 'Import Admin', type: 'admin' })
     const germany = await testData.createRegion(payload, {
-      name: 'Germany',
+      label: 'Germany',
       slug: 'de',
       level: 'country',
     })
     country = germany.id
     const city = await testData.createRegion(payload, {
-      name: 'Berlin',
+      label: 'Berlin',
       level: 'city',
       parent: country,
       mapboxId: 'place.berlin',
@@ -247,7 +247,7 @@ describe('class imports', () => {
     it('refuses a region outside a region manager’s subtree', async () => {
       const outsider = await testData.createManager(payload, { name: 'Other Country Manager' })
       await testData.createRegion(payload, {
-        name: 'Elsewhere',
+        label: 'Elsewhere',
         slug: 'ew',
         level: 'country',
         managers: [outsider.id],
@@ -334,7 +334,7 @@ describe('class imports', () => {
     it('creates the rows the uploader may write and refuses the rest, naming why', async () => {
       // Owns Germany at the upload — then, before the job runs, only Berlin.
       const hamburg = await testData.createRegion(payload, {
-        name: 'Hamburg',
+        label: 'Hamburg',
         level: 'city',
         parent: country,
         mapboxId: 'place.hamburg',
@@ -632,7 +632,7 @@ describe('class imports', () => {
     beforeAll(async () => {
       india = (
         await testData.createRegion(payload, {
-          name: 'India',
+          label: 'India',
           slug: 'india-import',
           level: 'country',
           mapboxId: 'country.in',
@@ -640,7 +640,7 @@ describe('class imports', () => {
       ).id
       karnataka = (
         await testData.createRegion(payload, {
-          name: 'Karnataka',
+          label: 'Karnataka',
           slug: 'karnataka-import',
           level: 'region',
           parent: india,
@@ -754,7 +754,7 @@ describe('class imports', () => {
 
     it('creates it as the uploader, qualifying a slug another region holds', async () => {
       await testData.createRegion(payload, {
-        name: 'Hampi',
+        label: 'Hampi',
         slug: 'hampi',
         level: 'country',
         mapboxId: 'country.hampi-namesake',
@@ -809,7 +809,7 @@ describe('class imports', () => {
 
     it('skips a town whose city is already held outside the target', async () => {
       await testData.createRegion(payload, {
-        name: 'Bidar',
+        label: 'Bidar',
         level: 'city',
         parent: country,
         mapboxId: 'place.bidar',
@@ -829,7 +829,7 @@ describe('class imports', () => {
   describe('an import that can no longer run', () => {
     it('fails as expected when its target region is gone', async () => {
       const gone = await testData.createRegion(payload, {
-        name: 'Gone Land',
+        label: 'Gone Land',
         slug: 'gone-land',
         level: 'country',
       })
@@ -910,7 +910,7 @@ describe('class imports', () => {
     it('lists Event Imports for a region manager, and refuses a manager who is listed nowhere', async () => {
       const lister = await testData.createManager(payload, { name: 'Lister' })
       await testData.createRegion(payload, {
-        name: 'Listerland',
+        label: 'Listerland',
         slug: 'll',
         level: 'country',
         managers: [lister.id],
@@ -928,7 +928,7 @@ describe('class imports', () => {
     it('shows a manager the imports into their regions, whoever uploaded them', async () => {
       const listed = await testData.createManager(payload, { name: 'Austria Manager' })
       const austria = await testData.createRegion(payload, {
-        name: 'Austria',
+        label: 'Austria',
         slug: 'at',
         level: 'country',
         managers: [listed.id],

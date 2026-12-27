@@ -97,7 +97,7 @@ describe('atlas Wix endpoints', () => {
           collection: 'regions',
           overrideAccess: true,
           data: {
-            name: args.name,
+            label: args.name,
             slug: args.slug,
             level: args.level,
             mapboxId: `wix-${args.slug}`,

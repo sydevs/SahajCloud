@@ -55,7 +55,7 @@ export async function createCity(
   if (held) {
     return {
       reasons: [
-        `the city region "${held.name ?? placeName}" already exists outside ${run.target.name} — import these rows into a region that contains it`,
+        `the city region "${held.label ?? placeName}" already exists outside ${run.target.name} — import these rows into a region that contains it`,
       ],
     }
   }

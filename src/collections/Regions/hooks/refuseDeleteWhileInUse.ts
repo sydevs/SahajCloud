@@ -90,11 +90,11 @@ async function readSubtree(
     pagination: false,
     overrideAccess: true,
     joins: false,
-    select: { name: true, slug: true, managers: true },
+    select: { label: true, slug: true, managers: true },
     req,
   })
   return new Map(
-    docs.map((doc) => [doc.id, { managed: !!doc.managers?.length, name: doc.name || doc.slug }]),
+    docs.map((doc) => [doc.id, { managed: !!doc.managers?.length, name: doc.label || doc.slug }]),
   )
 }
 

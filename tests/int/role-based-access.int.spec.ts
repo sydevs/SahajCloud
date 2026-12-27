@@ -510,7 +510,7 @@ describe('Role-Based Access Control', () => {
           collection: 'regions',
           data: createData<'regions'>({
             level: 'country',
-            name: 'Region',
+            label: 'Region',
             mapboxId: `place.${Math.random().toString(36).slice(2)}`,
             managers: [fillerManagerId],
             ...data,
@@ -520,22 +520,22 @@ describe('Role-Based Access Control', () => {
 
       it('an ancestor manager reaches every descendant but not a sibling branch', async () => {
         // Country → Region → City → Venue (the 4-level Atlas tree).
-        const country = await createRegion({ level: 'country', name: 'Atlasia' })
-        const region = await createRegion({ level: 'region', name: 'North', parent: country.id })
-        const city = await createRegion({ level: 'city', name: 'Capital', parent: region.id })
-        const venue = await createRegion({ level: 'venue', name: 'Downtown', parent: city.id })
+        const country = await createRegion({ level: 'country', label: 'Atlasia' })
+        const region = await createRegion({ level: 'region', label: 'North', parent: country.id })
+        const city = await createRegion({ level: 'city', label: 'Capital', parent: region.id })
+        const venue = await createRegion({ level: 'venue', label: 'Downtown', parent: city.id })
 
         // A separate branch the manager must NOT reach. (A venue nests only
         // under a city, so the branch goes country → city → venue.)
-        const otherCountry = await createRegion({ level: 'country', name: 'Otherland' })
+        const otherCountry = await createRegion({ level: 'country', label: 'Otherland' })
         const otherCity = await createRegion({
           level: 'city',
-          name: 'Far City',
+          label: 'Far City',
           parent: otherCountry.id,
         })
         const otherVenue = await createRegion({
           level: 'venue',
-          name: 'Far Venue',
+          label: 'Far Venue',
           parent: otherCity.id,
         })
 
@@ -615,7 +615,7 @@ describe('Role-Based Access Control', () => {
         collection: 'regions',
         data: createData<'regions'>({
           level: 'country',
-          name: 'Region',
+          label: 'Region',
           mapboxId: `place.${Math.random().toString(36).slice(2)}`,
           managers: [fillerId],
           ...data,
@@ -649,11 +649,11 @@ describe('Role-Based Access Control', () => {
 
       // country > region (owned) > city > venue, plus a separate branch.
       // Distinct names from the sibling describe block (slugs are unique).
-      const country = await createRegion({ level: 'country', name: 'AtlasMgr Country' })
+      const country = await createRegion({ level: 'country', label: 'AtlasMgr Country' })
       countryId = country.id
       const region = await createRegion({
         level: 'region',
-        name: 'AtlasMgr Region',
+        label: 'AtlasMgr Region',
         parent: countryId,
         managers: [listed.id],
       })
@@ -661,25 +661,25 @@ describe('Role-Based Access Control', () => {
       // `atlas-region-manager` is derived from that listing, so the user has to
       // be re-read once it exists — see `testData.authUser`.
       atlasManager = await testData.authUser(payload, listed)
-      const city = await createRegion({ level: 'city', name: 'AtlasMgr City', parent: regionId })
+      const city = await createRegion({ level: 'city', label: 'AtlasMgr City', parent: regionId })
       cityId = city.id
       const venue = await createRegion({
         level: 'venue',
-        name: 'AtlasMgr Venue',
+        label: 'AtlasMgr Venue',
         parent: cityId,
       })
       venueId = venue.id
 
-      const otherCountry = await createRegion({ level: 'country', name: 'AtlasMgr Otherland' })
+      const otherCountry = await createRegion({ level: 'country', label: 'AtlasMgr Otherland' })
       otherCountryId = otherCountry.id
       const otherCity = await createRegion({
         level: 'city',
-        name: 'AtlasMgr Far City',
+        label: 'AtlasMgr Far City',
         parent: otherCountryId,
       })
       const otherVenue = await createRegion({
         level: 'venue',
-        name: 'AtlasMgr Far Venue',
+        label: 'AtlasMgr Far Venue',
         parent: otherCity.id,
       })
       otherVenueId = otherVenue.id
@@ -847,14 +847,14 @@ describe('Role-Based Access Control', () => {
 
     it('creates a sub-region only beneath a region it owns', async () => {
       const created = await createRegion(
-        { level: 'city', name: 'AtlasMgr New City', parent: regionId },
+        { level: 'city', label: 'AtlasMgr New City', parent: regionId },
         atlasManager,
       )
       expect(created.id).toBeDefined()
 
       await expect(
         createRegion(
-          { level: 'city', name: 'AtlasMgr Nope', parent: otherCountryId },
+          { level: 'city', label: 'AtlasMgr Nope', parent: otherCountryId },
           atlasManager,
         ),
       ).rejects.toThrow()
@@ -864,7 +864,7 @@ describe('Role-Based Access Control', () => {
     // message rather than the field error it gives every other level.
     it('cannot create a root region (no parent) — only children of owned regions', async () => {
       await expect(
-        createRegion({ level: 'country', name: 'AtlasMgr Rogue Country' }, atlasManager),
+        createRegion({ level: 'country', label: 'AtlasMgr Rogue Country' }, atlasManager),
       ).rejects.toThrow(/inside your own area/)
     })
 
@@ -874,7 +874,7 @@ describe('Role-Based Access Control', () => {
         type: 'admin' as const,
       })
       const created = await createRegion(
-        { level: 'country', name: 'AtlasMgr Admin Country' },
+        { level: 'country', label: 'AtlasMgr Admin Country' },
         admin,
       )
       expect(created.id).toBeDefined()
@@ -886,13 +886,13 @@ describe('Role-Based Access Control', () => {
       const city = await createRegion({
         level: 'city',
         managers: [],
-        name: 'AtlasMgr Doomed',
+        label: 'AtlasMgr Doomed',
         parent: regionId,
       })
       const venue = await createRegion({
         level: 'venue',
         managers: [],
-        name: 'AtlasMgr Doomed Hall',
+        label: 'AtlasMgr Doomed Hall',
         parent: city.id,
       })
 
@@ -1061,18 +1061,18 @@ describe('Role-Based Access Control', () => {
       const listed = await testData.createManager(payload, { name: 'Country Manager', roles: [] })
       const country = await createRegion({
         level: 'country',
-        name: 'AtlasMgr Rootland',
+        label: 'AtlasMgr Rootland',
         managers: [listed.id],
       })
       const countryManager = await testData.authUser(payload, listed)
       const saved = await payload.update({
         collection: 'regions',
         id: country.id,
-        data: { parent: null, name: 'AtlasMgr Rootland Renamed' },
+        data: { parent: null, label: 'AtlasMgr Rootland Renamed' },
         user: managerUser(countryManager),
         overrideAccess: false,
       })
-      expect(saved.name).toBe('AtlasMgr Rootland Renamed')
+      expect(saved.label).toBe('AtlasMgr Rootland Renamed')
     })
 
     // A region is what a region manager's write access to an event reads, and
@@ -1117,13 +1117,13 @@ describe('Role-Based Access Control', () => {
     it('refuses a region, city or venue created with no parent, for an admin too', async () => {
       for (const user of [atlasManager, undefined]) {
         for (const level of ['region', 'city', 'venue'] as const) {
-          await expect(createRegion({ level, name: `Rootless ${level}` }, user)).rejects.toThrow(
+          await expect(createRegion({ level, label: `Rootless ${level}` }, user)).rejects.toThrow(
             /invalid: parent/,
           )
         }
       }
       // Non-vacuous: a country is still created with no parent, as the root is.
-      const root = await createRegion({ level: 'country', name: 'Rootful Country' })
+      const root = await createRegion({ level: 'country', label: 'Rootful Country' })
       expect(relationId(root.parent)).toBeNull()
     })
 
@@ -1148,15 +1148,15 @@ describe('Role-Based Access Control', () => {
     // Bookkeeping and job writes name no parent, and must still land on a row
     // stored before `requireParent` — production held one (city 1728, Kazan).
     it('lets a write that leaves parent out save an older parentless region', async () => {
-      const legacy = await createRegion({ level: 'city', name: 'Legacy City', parent: regionId })
+      const legacy = await createRegion({ level: 'city', label: 'Legacy City', parent: regionId })
       await payload.db.updateOne({ collection: 'regions', id: legacy.id, data: { parent: null } })
       const saved = await payload.update({
         collection: 'regions',
         id: legacy.id,
-        data: { name: 'Legacy City edited' },
+        data: { label: 'Legacy City edited' },
         overrideAccess: true,
       })
-      expect(saved.name).toBe('Legacy City edited')
+      expect(saved.label).toBe('Legacy City edited')
       expect(relationId(saved.parent)).toBeNull()
     })
 
@@ -1164,7 +1164,7 @@ describe('Role-Based Access Control', () => {
     // level change leaves `parent` out too, and would store the very row the
     // guard exists to refuse.
     it('refuses promoting a parentless country to a level that needs a parent', async () => {
-      const root = await createRegion({ level: 'country', name: 'Promotable Country' })
+      const root = await createRegion({ level: 'country', label: 'Promotable Country' })
       await expect(
         payload.update({
           collection: 'regions',
@@ -1345,19 +1345,19 @@ describe('Role-Based Access Control', () => {
           collection: 'regions',
           data: createData<'regions'>({
             level: 'country',
-            name: 'Derived Region',
+            label: 'Derived Region',
             mapboxId: `place.${Math.random().toString(36).slice(2)}`,
             ...data,
           }),
           depth: 0,
           overrideAccess: true,
         })
-      country = (await region({ level: 'country', name: 'Derivia' })).id
-      city = (await region({ level: 'city', name: 'Derivia City', parent: country })).id
+      country = (await region({ level: 'country', label: 'Derivia' })).id
+      city = (await region({ level: 'city', label: 'Derivia City', parent: country })).id
       // Outside Derivia's subtree, and under a country of its own: only a
       // country may be parentless (`requireParent`).
-      const farCountry = (await region({ level: 'country', name: 'Far Derivia' })).id
-      farCity = (await region({ level: 'city', name: 'Far Derivia City', parent: farCountry })).id
+      const farCountry = (await region({ level: 'country', label: 'Far Derivia' })).id
+      farCity = (await region({ level: 'city', label: 'Far Derivia City', parent: farCountry })).id
     })
 
     it('holds the region role in every locale with nothing stored, and drops it when unlisted', async () => {
@@ -1473,7 +1473,7 @@ describe('Role-Based Access Control', () => {
         collection: 'regions',
         data: createData<'regions'>({
           level: 'country',
-          name: 'Above Derivia',
+          label: 'Above Derivia',
           mapboxId: 'place.above-derivia',
         }),
         depth: 0,
@@ -1484,7 +1484,7 @@ describe('Role-Based Access Control', () => {
         collection: 'regions',
         data: createData<'regions'>({
           level: 'region',
-          name: 'Derivia State',
+          label: 'Derivia State',
           mapboxId: 'place.derivia-state',
           parent: parent.id,
           managers: [listed.id],
@@ -1551,10 +1551,8 @@ describe('Role-Based Access Control', () => {
           ]
         })
 
-      // An allowlist: `placeName` is Mapbox's, written beneath the hooks and closed to every write.
-      expect(localizedPaths(payload.collections.regions!.config.flattenedFields)).toEqual([
-        'placeName',
-      ])
+      // An allowlist: `name` is Mapbox's, written beneath the hooks and closed to every write.
+      expect(localizedPaths(payload.collections.regions!.config.flattenedFields)).toEqual(['name'])
       // An allowlist, so a third entry is the bug: these two are
       // `localizeEventAddress`'s to write, and a street a manager types over is
       // copied into every locale, so an admin locale of their own would only
@@ -1617,7 +1615,7 @@ describe('Role-Based Access Control', () => {
             collection: 'regions',
             data: createData<'regions'>({
               level: 'country',
-              name: 'Delegia',
+              label: 'Delegia',
               mapboxId: 'place.delegia',
               managers: [listed.id],
             }),
@@ -1630,7 +1628,7 @@ describe('Role-Based Access Control', () => {
             collection: 'regions',
             data: createData<'regions'>({
               level: 'country',
-              name: 'Outside Delegia',
+              label: 'Outside Delegia',
               mapboxId: 'place.outside-delegia',
             }),
             depth: 0,
@@ -1642,7 +1640,7 @@ describe('Role-Based Access Control', () => {
             collection: 'regions',
             data: createData<'regions'>({
               level: 'city',
-              name: 'Delegia City',
+              label: 'Delegia City',
               mapboxId: 'place.delegia-city',
               parent: inSubtree,
             }),
@@ -3124,7 +3122,7 @@ describe('Role-Based Access Control', () => {
           collection: 'regions',
           data: createData<'regions'>({
             level: 'country',
-            name: 'Region',
+            label: 'Region',
             mapboxId: `place.${Math.random().toString(36).slice(2)}`,
             managers: [filler.id],
             ...data,
@@ -3138,33 +3136,33 @@ describe('Role-Based Access Control', () => {
       // the `in` clause.
       const owned = await createRegion({
         level: 'country',
-        name: 'VersionHistory Country',
+        label: 'VersionHistory Country',
         managers: [listed.id],
       })
       // The listing is the role, so the user has to be re-read once it exists.
       const atlasManager = await testData.authUser(payload, listed)
       const ownedCity = await createRegion({
         level: 'city',
-        name: 'VersionHistory City',
+        label: 'VersionHistory City',
         parent: owned.id,
       })
       const ownedVenue = await createRegion({
         level: 'venue',
-        name: 'VersionHistory Venue',
+        label: 'VersionHistory Venue',
         parent: ownedCity.id,
       })
       const otherCountry = await createRegion({
         level: 'country',
-        name: 'VersionHistory Otherland',
+        label: 'VersionHistory Otherland',
       })
       const otherCity = await createRegion({
         level: 'city',
-        name: 'VersionHistory Far City',
+        label: 'VersionHistory Far City',
         parent: otherCountry.id,
       })
       const otherVenue = await createRegion({
         level: 'venue',
-        name: 'VersionHistory Far Venue',
+        label: 'VersionHistory Far Venue',
         parent: otherCity.id,
       })
 

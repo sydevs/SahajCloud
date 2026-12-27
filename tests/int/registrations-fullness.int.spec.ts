@@ -105,7 +105,7 @@ describe('registrationsFull signal (#599)', () => {
       collection: 'regions',
       overrideAccess: true,
       data: {
-        name: 'Full City',
+        label: 'Full City',
         level: 'city',
         mapboxId: 'full-city',
         slug: 'full-city',

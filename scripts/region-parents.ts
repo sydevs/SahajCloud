@@ -12,12 +12,12 @@ import { relationId } from '../src/plugins/access/documentManagers'
 /**
  * The columns the audit selects.
  *
- * ⚠ **`level` and `parent` stay loose, where `id` and `name` are the generated ones.** A stored row
+ * ⚠ **`level` and `parent` stay loose, where `id` and `label` are the generated ones.** A stored row
  * can carry a level this build no longer declares, which is the case the audit must forgive rather
  * than fail to type, and `parent` arrives as an id, a numeric string or a populated row depending
  * on the read — `relationId` is what narrows it.
  */
-export type RegionParentRow = Pick<Region, 'id' | 'name'> & {
+export type RegionParentRow = Pick<Region, 'id' | 'label'> & {
   level?: string | null
   parent?: unknown
 }

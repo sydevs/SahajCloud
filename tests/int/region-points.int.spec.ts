@@ -118,7 +118,7 @@ describe('Regions fillRegionPoint', () => {
     const region = await create(id)
     lookup.calls = []
 
-    await payload.update({ collection: 'regions', id: region.id, data: { name: 'Renamed' } })
+    await payload.update({ collection: 'regions', id: region.id, data: { label: 'Renamed' } })
     expect(lookup.calls).toEqual([])
 
     lookup.outcome = found()
@@ -211,7 +211,7 @@ describe('Regions fillRegionPoint', () => {
       lookup.outcome = found()
       const region = await create(`mbx-box-none-${++seq}`)
       lookup.calls = []
-      await payload.update({ collection: 'regions', id: region.id, data: { name: 'Again' } })
+      await payload.update({ collection: 'regions', id: region.id, data: { label: 'Again' } })
       expect(lookup.calls).toEqual([])
     })
 
@@ -231,7 +231,7 @@ describe('Regions fillRegionPoint', () => {
     lookup.outcome = { status: 'unavailable' }
     const region = await create(`mbx-late-${++seq}`)
     lookup.outcome = found({ latitude: 3, longitude: 4 })
-    await payload.update({ collection: 'regions', id: region.id, data: { name: 'Again' } })
+    await payload.update({ collection: 'regions', id: region.id, data: { label: 'Again' } })
     expect(await stored(region.id)).toEqual({ latitude: 3, longitude: 4 })
   })
 })

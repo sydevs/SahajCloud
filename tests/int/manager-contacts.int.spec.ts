@@ -82,7 +82,7 @@ describe('Manager contacts (#908)', () => {
     const countryRow = await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name: 'Contacts Country',
+        label: 'Contacts Country',
         level: 'country',
         mapboxId: 'country.contacts',
         managers: [country.id],
@@ -91,7 +91,7 @@ describe('Manager contacts (#908)', () => {
     const regionRow = await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name: 'Contacts Region',
+        label: 'Contacts Region',
         level: 'region',
         parent: countryRow.id,
         mapboxId: 'region.contacts',
@@ -102,7 +102,7 @@ describe('Manager contacts (#908)', () => {
     const cityRow = await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name: 'Contacts City',
+        label: 'Contacts City',
         level: 'city',
         parent: regionRow.id,
         mapboxId: 'city.contacts',
@@ -113,7 +113,7 @@ describe('Manager contacts (#908)', () => {
     await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name: 'Elsewhere',
+        label: 'Elsewhere',
         level: 'country',
         mapboxId: 'country.elsewhere',
         managers: [outside.id],

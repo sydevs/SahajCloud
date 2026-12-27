@@ -101,11 +101,11 @@ describe('Managers access (#821)', () => {
     })
 
     region = await testData.createRegion(payload, {
-      name: 'Managed City',
+      label: 'Managed City',
       managers: [listedOnRegion.id],
     })
     await testData.createRegion(payload, {
-      name: 'Another Managed City',
+      label: 'Another Managed City',
       managers: [listedElsewhere.id],
     })
     // Both Atlas roles are derived from these joins, so each user has to be
@@ -120,7 +120,7 @@ describe('Managers access (#821)', () => {
       contactEmail: PUBLIC_EMAIL,
       _status: 'published',
     })
-    const unowned = await testData.createRegion(payload, { name: 'Unowned City' })
+    const unowned = await testData.createRegion(payload, { label: 'Unowned City' })
     assignedEvent = await testData.createEvent(payload, {
       title: 'Assigned Event',
       manager: assignedOnly.id,
@@ -217,7 +217,7 @@ describe('Managers access (#821)', () => {
     it('gets bare ids, not managers, from a region at depth 1', async () => {
       const { docs } = await payload.find({
         collection: 'regions',
-        select: { name: true, managers: true },
+        select: { label: true, managers: true },
         depth: 1,
         overrideAccess: false,
         req: clientReq(),

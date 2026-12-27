@@ -94,7 +94,7 @@ describe('atlasSeo endpoint', () => {
         collection: 'regions',
         overrideAccess: true,
         data: {
-          name: args.name,
+          label: args.name,
           slug: args.slug,
           level: args.level,
           mapboxId: `seo-${args.slug}`,
@@ -287,10 +287,10 @@ describe('atlasSeo endpoint', () => {
       )
     })
 
-    it("names a region by its atlas name in the page's locale, else by its own", async () => {
+    it("names a region in the page's locale, else in English", async () => {
       await withSchema(payload, (tx) =>
         tx.execute(
-          sql`UPDATE "regions_locales" SET "place_name" = 'Grand Londres' WHERE "_locale" = 'fr' AND "_parent_id" = ${region.london}`,
+          sql`UPDATE "regions_locales" SET "name" = 'Grand Londres' WHERE "_locale" = 'fr' AND "_parent_id" = ${region.london}`,
         ),
       )
       try {
@@ -305,7 +305,7 @@ describe('atlasSeo endpoint', () => {
       } finally {
         await withSchema(payload, (tx) =>
           tx.execute(
-            sql`UPDATE "regions_locales" SET "place_name" = NULL WHERE "_parent_id" = ${region.london}`,
+            sql`UPDATE "regions_locales" SET "name" = NULL WHERE "_locale" = 'fr' AND "_parent_id" = ${region.london}`,
           ),
         )
       }
@@ -1048,15 +1048,15 @@ describe('atlasSeo endpoint', () => {
       const old = await payload.db.create({
         collection: 'regions',
         data: {
-          name: 'Old Preview',
+          label: 'Old Preview',
           slug: 'preview',
           level: 'country',
           mapboxId: 'seo-old',
         } as never,
       })
       await expect(
-        payload.update({ collection: 'regions', id: old.id, data: { name: 'Renamed' } }),
-      ).resolves.toMatchObject({ name: 'Renamed' })
+        payload.update({ collection: 'regions', id: old.id, data: { label: 'Renamed' } }),
+      ).resolves.toMatchObject({ label: 'Renamed' })
       await expect(
         payload.update({ collection: 'regions', id: old.id, data: { slug: 'events' } }),
       ).rejects.toThrow()

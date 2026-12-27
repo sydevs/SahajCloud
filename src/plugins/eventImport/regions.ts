@@ -30,14 +30,14 @@ export async function loadTarget(req: PayloadRequest, id: number): Promise<Impor
     depth: 0,
     overrideAccess: true,
     disableErrors: true,
-    select: { level: true, name: true, slug: true, mapboxId: true },
+    select: { level: true, label: true, slug: true, mapboxId: true },
     req,
   })) as Region | null
   if (!region) return null
   return {
     id: region.id,
     level: region.level,
-    name: region.name?.trim() || region.slug,
+    name: region.label?.trim() || region.slug,
     mapboxId: region.mapboxId,
   }
 }
@@ -51,7 +51,7 @@ export function regionsWhere(req: PayloadRequest, where: Where): Promise<Region[
       depth: 0,
       pagination: false,
       overrideAccess: true,
-      select: { mapboxId: true, name: true, slug: true },
+      select: { mapboxId: true, label: true, slug: true },
       req,
     })
     .then(({ docs }) => docs as Region[])
@@ -90,13 +90,13 @@ function statesWhere(req: PayloadRequest, where: Where): Promise<StateRegion[]> 
       depth: 0,
       pagination: false,
       overrideAccess: true,
-      select: { name: true, slug: true, isoCode: true, mapboxId: true, managers: true },
+      select: { label: true, slug: true, isoCode: true, mapboxId: true, managers: true },
       req,
     })
     .then(({ docs }) =>
       (docs as Region[]).map((region) => ({
         id: region.id,
-        name: region.name?.trim() || region.slug,
+        name: region.label?.trim() || region.slug,
         isoCode: region.isoCode ?? null,
         mapboxId: region.mapboxId,
         managed: (region.managers?.length ?? 0) > 0,
@@ -141,7 +141,7 @@ export async function countryRegion(
   if (!country) {
     throw new Error(`No country region with ISO code ${isoCode}, so no class can be filed`)
   }
-  return { id: country.id, name: country.name?.trim() || country.slug }
+  return { id: country.id, name: country.label?.trim() || country.slug }
 }
 
 /** The city region holding a Mapbox place, remembered in `cities` so a run reads it once. */
@@ -182,12 +182,12 @@ export async function createRegion(
       level: args.level,
       parent: args.parent.id,
       mapboxId: args.mapboxId,
-      name: args.name,
+      label: args.name,
       slug: await freeSlug(req, args.name, args.parent.name),
       ...(args.isoCode ? { isoCode: args.isoCode } : {}),
     },
     depth: 0,
-    select: { name: true },
+    select: { label: true },
     ...(actor
       ? { user: actor.user, overrideAccess: false, locale: actor.locale as never }
       : { overrideAccess: true, locale: 'en' as never }),

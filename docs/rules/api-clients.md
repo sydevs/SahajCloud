@@ -84,12 +84,12 @@ A client may `select` `latitude` and `longitude` on `regions` and read the regio
 
 `[west, south, east, north]`: Mapbox's box for its `mapboxId`, or the box round a manual region's circle, grown to a floor so a search is never scoped to a dot. The atlas narrows its place search to it; a venue's page takes its city's. ⚠ It is the box of the place the `mapboxId` names, so a grouping that carries a wider place's id ("North of England" carries England's) has that place's box. ⚠ A missing box alone asks Mapbox nothing on a save — an address has none, and a cascade would look up a whole country's subtree — so null means "none yet or none at all", and a reader falls back to a wider scope.
 
-## A region's name on the atlas is `placeName`, read before `name`
+## A region's `name` is what visitors see; its `label` is the editors' own
 
-`placeName` is Mapbox's name for the region's place in the requested locale, English included, and
-null for a venue, a manual place or a place Mapbox has no name for; `name` is the editors' own label
-and stands in there. A client showing a place reads `placeName || name`. Nobody writes `placeName`:
-a save that gives a region a new place, or makes or unmakes a venue, writes it beneath the hooks.
+`name` is Mapbox's name for the region's place in the requested locale, English included. Where
+Mapbox has none — a venue, a manual place — English is the `label`, and every other locale reads
+English. Nobody writes `name`: a save giving a region a new place, making or unmaking a venue, or
+relabelling a place Mapbox does not name writes it beneath the hooks. A client shows `name`.
 
 ## A global read is a client read (#710)
 

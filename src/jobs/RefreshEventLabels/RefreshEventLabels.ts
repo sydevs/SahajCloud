@@ -7,7 +7,7 @@ import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidatio
  * whose name changed. An online class, or one with no venue or street, is
  * labelled with its auto-title "…at <region>", and only a save restamps it.
  *
- * Queued by the Regions `fillPlaceName` hook. The write is an empty
+ * Queued by the Regions `fillName` hook. The write is an empty
  * update, so `stampEventLabel` recomputes from the stored row.
  *
  * ⚠ **A draft is left alone**, as `LocalizeEventAddress` leaves it: the write

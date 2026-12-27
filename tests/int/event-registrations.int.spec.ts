@@ -49,7 +49,7 @@ describe('Event registrations', () => {
     const country = await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name: 'Dashboard Country',
+        label: 'Dashboard Country',
         level: 'country',
         mapboxId: 'country.dashboard',
       }),
@@ -57,7 +57,7 @@ describe('Event registrations', () => {
     const city = await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name: 'Dashboard City',
+        label: 'Dashboard City',
         level: 'city',
         parent: country.id,
         managers: [listed.id],
@@ -71,7 +71,7 @@ describe('Event registrations', () => {
     const otherCity = await payload.create({
       collection: 'regions',
       data: createData<'regions'>({
-        name: 'Other City',
+        label: 'Other City',
         level: 'city',
         parent: country.id,
         mapboxId: 'city.other-dashboard',
@@ -160,7 +160,7 @@ describe('Event registrations', () => {
       await payload.create({
         collection: 'regions',
         data: createData<'regions'>({
-          name: 'Stranger Country',
+          label: 'Stranger Country',
           level: 'country',
           managers: [unrelated.id],
           mapboxId: 'country.stranger',

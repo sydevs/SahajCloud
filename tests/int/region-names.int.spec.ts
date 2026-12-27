@@ -38,7 +38,7 @@ function mapboxAnswer(url: string) {
   }
 }
 
-describe('region names on the atlas', () => {
+describe('region names', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
 
@@ -73,7 +73,7 @@ describe('region names on the atlas', () => {
       })
     ).totalDocs
 
-  const placeNameIn = async (id: number, locale: 'en' | 'en-AU' | 'fr' | 'kn') =>
+  const nameIn = async (id: number, locale: 'en' | 'en-AU' | 'fr' | 'kn') =>
     (
       (await payload.findByID({
         collection: 'regions',
@@ -82,26 +82,26 @@ describe('region names on the atlas', () => {
         fallbackLocale: false,
         depth: 0,
       })) as Region
-    ).placeName ?? null
+    ).name ?? null
 
-  it("names a new region on the atlas in every locale from the save's one lookup", async () => {
+  it("names a new region in every locale from the save's one lookup", async () => {
     const parent = await testData.createRegion(payload, { level: 'country' })
     vi.mocked(fetch).mockClear()
     const region = await testData.createRegion(payload, {
-      name: 'Karwar Town',
+      label: 'Karwar Town',
       mapboxId: karwarId(),
       parent: parent.id,
     })
     // The point and the names come from one request.
     expect(fetch).toHaveBeenCalledTimes(1)
 
-    expect(await placeNameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
-    expect(await placeNameIn(region.id, 'en')).toBe('Karwar')
-    expect(await placeNameIn(region.id, 'en-AU')).toBe('Karwar')
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+    expect(await nameIn(region.id, 'en')).toBe('Karwar')
+    expect(await nameIn(region.id, 'en-AU')).toBe('Karwar')
     // No French name at Mapbox: a read falls back to English.
-    expect(await placeNameIn(region.id, 'fr')).toBeNull()
+    expect(await nameIn(region.id, 'fr')).toBeNull()
     const after = await payload.findByID({ collection: 'regions', id: region.id, depth: 0 })
-    expect(after.name).toBe('Karwar Town')
+    expect(after.label).toBe('Karwar Town')
     // The adapter's own write would have emptied the breadcrumbs, and the path with them.
     expect(after.breadcrumbs).toHaveLength(2)
   })
@@ -109,7 +109,7 @@ describe('region names on the atlas', () => {
   it('keeps the names through a level change Mapbox is down for', async () => {
     const parent = await testData.createRegion(payload, { level: 'country' })
     const region = await testData.createRegion(payload, {
-      name: named('Karwar'),
+      label: named('Karwar'),
       level: 'city',
       mapboxId: karwarId(),
       parent: parent.id,
@@ -118,45 +118,53 @@ describe('region names on the atlas', () => {
     const queuedAtStart = await refreshes()
 
     await payload.update({ collection: 'regions', id: region.id, data: { level: 'region' } })
-    expect(await placeNameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
-    // Its name on the atlas did not change, so no class label needs restamping.
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+    // Its name did not change, so no class label needs restamping.
     expect(await refreshes()).toBe(queuedAtStart)
   })
 
-  it('leaves a manual place unnamed, asking Mapbox nothing, and names a new place, restamping labels', async () => {
+  it('names a manual place by its label, asking Mapbox nothing, and names a new place, restamping labels', async () => {
     vi.mocked(fetch).mockClear()
-    const region = await testData.createRegion(payload, { name: 'Hand Placed' })
+    const region = await testData.createRegion(payload, { label: 'Hand Placed' })
     expect(fetch).not.toHaveBeenCalled()
-    expect(await placeNameIn(region.id, 'kn')).toBeNull()
+    expect(await nameIn(region.id, 'en')).toBe('Hand Placed')
+    expect(await nameIn(region.id, 'kn')).toBeNull()
+
+    await payload.update({
+      collection: 'regions',
+      id: region.id,
+      data: { label: 'Placed By Hand' },
+    })
+    expect(await nameIn(region.id, 'en')).toBe('Placed By Hand')
 
     const queuedAtStart = await refreshes()
     await payload.update({ collection: 'regions', id: region.id, data: { mapboxId: karwarId() } })
-    expect(await placeNameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
     expect(await refreshes()).toBe(queuedAtStart + 1)
   })
 
-  it('keeps the atlas name through a rename, and refreshes the labels it titles', async () => {
+  it("keeps Mapbox's names through a new label, and refreshes the class labels it titles", async () => {
     const region = await testData.createRegion(payload, {
-      name: named('Karwar Town'),
+      label: named('Karwar Town'),
       mapboxId: karwarId(),
     })
     const queuedAtStart = await refreshes()
 
-    await payload.update({ collection: 'regions', id: region.id, data: { name: named('Karwar') } })
+    await payload.update({ collection: 'regions', id: region.id, data: { label: named('Karwar') } })
     expect(await refreshes()).toBe(queuedAtStart + 1)
-    expect(await placeNameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
   })
 
-  it("titles an online class with the region's atlas name, else its own name", async () => {
+  it("titles an online class with the region's name, Mapbox's or else its label", async () => {
     const region = await testData.createRegion(payload, {
-      name: named('Karwar Town'),
+      label: named('Karwar Town'),
       mapboxId: karwarId(),
     })
-    const manual = await testData.createRegion(payload, { name: named('Hand Placed') })
+    const manual = await testData.createRegion(payload, { label: named('Hand Placed') })
     const req = await createLocalReq({}, payload)
     expect(await autoEventTitle({ region: region.id, req, locale: 'kn' })).toContain('ಕಾರವಾರ')
-    // French falls back to Mapbox's English name, never the region's own.
+    // French falls back to Mapbox's English name, never the label.
     expect(await autoEventTitle({ region: region.id, req, locale: 'fr' })).toMatch(/Karwar$/)
-    expect(await autoEventTitle({ region: manual.id, req, locale: 'kn' })).toContain(manual.name)
+    expect(await autoEventTitle({ region: manual.id, req, locale: 'kn' })).toContain(manual.label)
   })
 })

@@ -12,26 +12,26 @@ import type { Region } from '@/payload-types'
 import { quotedDbSchema } from '@/plugins/usage'
 
 /**
- * afterChange: fill `placeName`, the region's name on the atlas, from Mapbox on a create, a new
- * place, or a level change into or out of venue (`nameRegion`). That or a rename of `name` then
- * queues `refreshEventLabels`, since a class auto-titled from the region keeps a stored label.
+ * afterChange: fill `name`, what visitors see, on a create, a new place, a level change into or
+ * out of venue, or a new `label` where Mapbox names nothing (`nameRegion`). Any of those queues
+ * `refreshEventLabels`, since a class auto-titled from the region keeps a stored label.
  */
-export const fillPlaceName: CollectionAfterChangeHook<Region> = async ({
+export const fillName: CollectionAfterChangeHook<Region> = async ({
   data,
   doc,
   operation,
   previousDoc,
   req,
 }) => {
-  // Any other level change leaves the names alone, so one saved while Mapbox is down cannot
-  // clear them. A new venue or manual place has no name on the atlas to write.
+  // Any other change leaves the names alone, so a save while Mapbox is down cannot clear them.
   const placeChanged = data.mapboxId !== undefined && data.mapboxId !== previousDoc?.mapboxId
   const venueChanged = !!previousDoc && namedFromMapbox(previousDoc) !== namedFromMapbox(doc)
-  const renamesPlace = operation === 'create' ? namedFromMapbox(doc) : placeChanged || venueChanged
-  if (renamesPlace) await nameRegion({ req, region: doc })
+  const labelChanged = previousDoc?.label !== doc.label && !namedFromMapbox(doc)
+  const renames = operation === 'create' || placeChanged || venueChanged || labelChanged
+  if (renames) await nameRegion({ req, region: doc })
 
   if (operation !== 'update' || req.context?.fixture) return doc
-  if (!renamesPlace && previousDoc?.name === doc.name) return doc
+  if (!renames && previousDoc?.label === doc.label) return doc
   await req.payload.jobs.queue({
     task: 'refreshEventLabels',
     input: { regionId: Number(doc.id) },
@@ -41,7 +41,7 @@ export const fillPlaceName: CollectionAfterChangeHook<Region> = async ({
   runQueueSoon({
     payload: req.payload,
     queue: 'default',
-    label: 'fillPlaceName',
+    label: 'fillName',
     context: { regionId: doc.id },
     afterCommit: true,
   })
@@ -65,10 +65,10 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
 }
 
 /**
- * Write a region's `placeName` in every locale: Mapbox's name for its place in that locale's
- * language, else null, which a read falls back from to English and then to `name`. A venue, a
- * manual place and a place Mapbox does not answer for are nulled everywhere. Answers whether
- * Mapbox named it, so the backfill can retry one it did not.
+ * Write a region's `name` in every locale: Mapbox's name for its place in that locale's language,
+ * else null, which a read falls back from to English. English is the `label` where Mapbox gives
+ * none — a venue, a manual place, or a place Mapbox does not answer for. Answers whether Mapbox
+ * named it, so the backfill can retry one it did not.
  *
  * ⚠ **Written in SQL, beneath the collection's hooks and the adapter's own write.** A localized
  * field sends the adapter down its full write, which rewrites every array the data leaves out as
@@ -76,22 +76,23 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
  */
 export async function nameRegion(args: {
   req: PayloadRequest
-  region: Pick<Region, 'id' | 'level' | 'mapboxId'>
+  region: Pick<Region, 'id' | 'label' | 'level' | 'mapboxId'>
 }): Promise<boolean> {
   const { req, region } = args
   const answer = namedFromMapbox(region) ? await lookupRegionPlace(req, region.mapboxId) : null
   const found = answer?.status === 'found' ? answer.names : {}
+  const names: Record<string, string | undefined> = { ...found, en: found.en ?? region.label }
 
   const schema = quotedDbSchema(req.payload)
   const executor = await session(req.payload, req)
   await executor.execute(sql`
-    INSERT INTO ${sql.raw(`${schema}."regions_locales"`)} ("place_name", "_locale", "_parent_id")
+    INSERT INTO ${sql.raw(`${schema}."regions_locales"`)} ("name", "_locale", "_parent_id")
     SELECT v."name", v."locale"::${sql.raw(`${schema}."_locales"`)}, ${region.id}::integer
     FROM (VALUES ${sql.join(
-      LOCALES.map(({ code }) => sql`(${code}, ${found[baseLanguage(code)] ?? null}::varchar)`),
+      LOCALES.map(({ code }) => sql`(${code}, ${names[baseLanguage(code)] ?? null}::varchar)`),
       sql`, `,
     )}) AS v("locale", "name")
-    ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "place_name" = excluded."place_name"
+    ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "name" = excluded."name"
   `)
 
   return Object.keys(found).length > 0

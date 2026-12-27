@@ -43,7 +43,7 @@ describe('client canonical ownership + embed metadata', () => {
     payload.create({
       collection: 'regions',
       overrideAccess: true,
-      data: createData<'regions'>({ name: slug, level, mapboxId: `mb-${slug}`, slug, parent }),
+      data: createData<'regions'>({ label: slug, level, mapboxId: `mb-${slug}`, slug, parent }),
     })
 
   const createClient = async (label: string, overrides: FixtureOverrides<Client> = {}) =>

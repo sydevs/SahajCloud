@@ -36,7 +36,7 @@ describe('Atlas sidebar data builder', () => {
         collection: 'regions',
         data: createData<'regions'>({
           level: 'country',
-          name: 'Region',
+          label: 'Region',
           mapboxId: `place.${Math.random().toString(36).slice(2)}`,
           ...data,
         }),
@@ -45,15 +45,15 @@ describe('Atlas sidebar data builder', () => {
 
     // country > region (owned by manager) > city. The manager owns `region`,
     // so the subtree is { region, city } and excludes `country`.
-    const country = await createRegion({ level: 'country', name: 'Sidebaria' })
+    const country = await createRegion({ level: 'country', label: 'Sidebaria' })
     const region = await createRegion({
       level: 'region',
-      name: 'Owned North',
+      label: 'Owned North',
       parent: country.id,
       managers: [managerId],
     })
     regionName = 'Owned North'
-    const city = await createRegion({ level: 'city', name: 'Owned Capital', parent: region.id })
+    const city = await createRegion({ level: 'city', label: 'Owned Capital', parent: region.id })
     cityName = 'Owned Capital'
 
     const createEvent = (data: Record<string, unknown>) =>

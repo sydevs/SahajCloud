@@ -105,7 +105,7 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
     searchTypes?: string
     /** Also fill the sibling address fields from the result; off for id-only use. */
     populateAddress?: boolean
-    /** Also name the sibling `name` field after the place picked. */
+    /** Also fill the sibling `label` field with the place picked. */
     populateName?: boolean
     /**
      * Write a picked country's ISO code to the sibling `slug`, over any value there,
@@ -176,7 +176,7 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
     }
     // Regions: adopt the selected place's name (only if not already filled).
     if (config.populateName) {
-      setSibling('name', picked.name)
+      setSibling('label', picked.name)
     }
     // Overwritten, not skip-if-populated: a re-picked country must not keep the
     // previous country's code. A state's code carries a hyphen, so only a bare

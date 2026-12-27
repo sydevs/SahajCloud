@@ -99,7 +99,7 @@ describe('atlasSitemap endpoint', () => {
         collection: 'regions',
         overrideAccess: true,
         data: {
-          name: args.name,
+          label: args.name,
           slug: args.slug,
           level: args.level,
           mapboxId: `sitemap-${args.slug}`,

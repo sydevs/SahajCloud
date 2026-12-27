@@ -87,12 +87,12 @@ async function resolveTitlePlace(
         collection: 'regions',
         id,
         depth: 0,
-        // The atlas names a region per locale, so the English `label` names it in English.
+        // A region's `name` is per locale; one the reader's locale lacks reads English.
         locale: isValidLocale(locale) ? locale : DEFAULT_LOCALE,
-        select: { name: true, placeName: true },
+        select: { name: true },
         overrideAccess: true,
       })
-      return (doc.placeName || doc.name || '').trim()
+      return (doc.name ?? '').trim()
     } catch (error) {
       req.payload.logger.debug({ msg: 'Failed to read the event’s region name', error })
       return ''

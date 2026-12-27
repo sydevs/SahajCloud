@@ -154,7 +154,7 @@ function placeOf(
       tree.levelById.get(regionId) === 'venue'
         ? (tree.chainById.get(regionId)?.at(-2) ?? regionId)
         : regionId
-    const name = tree.nameById.get(id)?.trim()
+    const name = tree.labelById.get(id)?.trim()
     if (name) return name
   }
   return doc.address?.city?.trim() || null
