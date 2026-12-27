@@ -85,8 +85,8 @@ import * as migration_20261222_164838_clients_site_embed_options from './2026122
 import * as migration_20261223_002108_events_sync_fields from './20261223_002108_events_sync_fields';
 import * as migration_20261223_160651_atlas_drop_filters_place from './20261223_160651_atlas_drop_filters_place';
 import * as migration_20261223_195114_merge_snapshot_heal from './20261223_195114_merge_snapshot_heal';
-import * as migration_20261223_203102_merge_snapshot_heal from './20261223_203102_merge_snapshot_heal';
 import * as migration_20261226_212540_clients_system_meta from './20261226_212540_clients_system_meta';
+import * as migration_20261227_184146_merge_snapshot_heal from './20261227_184146_merge_snapshot_heal';
 
 export const migrations = [
   {
@@ -525,13 +525,13 @@ export const migrations = [
     name: '20261223_195114_merge_snapshot_heal',
   },
   {
-    up: migration_20261223_203102_merge_snapshot_heal.up,
-    down: migration_20261223_203102_merge_snapshot_heal.down,
-    name: '20261223_203102_merge_snapshot_heal',
-  },
-  {
     up: migration_20261226_212540_clients_system_meta.up,
     down: migration_20261226_212540_clients_system_meta.down,
-    name: '20261226_212540_clients_system_meta'
+    name: '20261226_212540_clients_system_meta',
+  },
+  {
+    up: migration_20261227_184146_merge_snapshot_heal.up,
+    down: migration_20261227_184146_merge_snapshot_heal.down,
+    name: '20261227_184146_merge_snapshot_heal'
   },
 ];

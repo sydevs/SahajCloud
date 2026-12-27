@@ -7915,26 +7915,14 @@
           "notNull": false,
           "default": false
         },
-        "canonical_pages": {
-          "name": "canonical_pages",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "canonical_next_verify_at": {
           "name": "canonical_next_verify_at",
           "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
         },
-        "embed_metadata": {
-          "name": "embed_metadata",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nominated_pages": {
-          "name": "nominated_pages",
+        "system_meta": {
+          "name": "system_meta",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -31353,6 +31341,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "88f955b5-0e98-4ce6-a216-d19a361bd66a",
+  "id": "2cd9d7ea-a506-4a97-a36c-9149b697ad8c",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
