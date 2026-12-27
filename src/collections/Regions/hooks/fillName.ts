@@ -23,15 +23,19 @@ export const fillName: CollectionAfterChangeHook<Region> = async ({
   previousDoc,
   req,
 }) => {
+  // ⚠ Read from `data` over `previousDoc`, never `doc`: Payload narrows `doc` to the caller's
+  // `select` first, so the importer's `select: { label: true }` leaves it no place (#1093).
+  const region = { ...previousDoc, ...data, id: doc.id } as Region
   // Any other change leaves the names alone, so a save while Mapbox is down cannot clear them.
   const placeChanged = data.mapboxId !== undefined && data.mapboxId !== previousDoc?.mapboxId
-  const venueChanged = !!previousDoc && namedFromMapbox(previousDoc) !== namedFromMapbox(doc)
-  const labelChanged = previousDoc?.label !== doc.label && !namedFromMapbox(doc)
+  const venueChanged =
+    operation === 'update' && namedFromMapbox(previousDoc) !== namedFromMapbox(region)
+  const labelChanged = previousDoc?.label !== region.label && !namedFromMapbox(region)
   const renames = operation === 'create' || placeChanged || venueChanged || labelChanged
-  if (renames) await nameRegion({ req, region: doc })
+  if (renames) await nameRegion({ req, region })
 
   if (operation !== 'update' || req.context?.fixture) return doc
-  if (!renames && previousDoc?.label === doc.label) return doc
+  if (!renames && previousDoc?.label === region.label) return doc
   await req.payload.jobs.queue({
     task: 'refreshEventLabels',
     input: { regionId: Number(doc.id) },

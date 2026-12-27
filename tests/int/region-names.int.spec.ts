@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { autoEventTitle } from '@/lib/eventTitle/autoTitle'
 import type { Region } from '@/payload-types'
 
-import { testData } from '../utils/testData'
+import { createData, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 const KARWAR = 'dXJuOm1ieHBsYzpBVHVJYXc'
@@ -104,6 +104,21 @@ describe('region names', () => {
     expect(after.label).toBe('Karwar Town')
     // The adapter's own write would have emptied the breadcrumbs, and the path with them.
     expect(after.breadcrumbs).toHaveLength(2)
+  })
+
+  it('names a region created with a narrow select, as the class import creates a city', async () => {
+    const parent = await testData.createRegion(payload, { level: 'country' })
+    const region = await payload.create({
+      collection: 'regions',
+      data: createData<'regions'>({
+        label: named('Karwar'),
+        level: 'city',
+        mapboxId: karwarId(),
+        parent: parent.id,
+      }),
+      select: { label: true },
+    })
+    expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
   })
 
   it('keeps the names through a level change Mapbox is down for', async () => {
