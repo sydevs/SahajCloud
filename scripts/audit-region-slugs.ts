@@ -21,7 +21,7 @@ import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 interface RegionRow {
   id: number
-  name?: string | null
+  label?: string | null
   slug?: string | null
   level?: string | null
   breadcrumbs?: Array<{ doc?: unknown }> | null
@@ -87,7 +87,7 @@ async function main(): Promise<void> {
   console.log(`${blank.length} of ${rows.length} regions have a blank slug:\n`)
   for (const row of blank) {
     console.log(
-      `  regions#${row.id}  level=${row.level ?? '?'}  name=${JSON.stringify(row.name ?? '')}` +
+      `  regions#${row.id}  level=${row.level ?? '?'}  label=${JSON.stringify(row.label ?? '')}` +
         `  events=${eventsByRegion.get(row.id) ?? 0}`,
     )
   }
@@ -97,7 +97,7 @@ async function main(): Promise<void> {
     `\n${collateral} further region(s) inherit the gap and resolve no canonical URL either,` +
       ` and ${eventDocs.length} event(s) sit somewhere in the affected set.`,
   )
-  console.log('Fix: give each region above a name (or set its slug) in the admin panel.')
+  console.log('Fix: give each region above an Internal Name (or set its slug) in the admin panel.')
   process.exit(0)
 }
 
