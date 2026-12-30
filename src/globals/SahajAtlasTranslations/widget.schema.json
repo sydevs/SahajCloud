@@ -66,6 +66,11 @@
               "default": "See other classes nearby",
               "description": "Link to other classes near this one, e.g. when a class can no longer be joined."
             },
+            "display_language": {
+              "type": "string",
+              "default": "Display language",
+              "description": "Hint on the button that switches the atlas’s own language, shown before the current language’s name (“Display language: Deutsch”). It is the language the atlas is shown in, never a class’s language."
+            },
             "widget_label": {
               "type": "string",
               "reader": "sahajcloud",
@@ -375,6 +380,11 @@
               "default": "Clear",
               "description": "Small button that clears one question’s answer."
             },
+            "remove": {
+              "type": "string",
+              "default": "Remove %{label}",
+              "description": "Hint and screen-reader name of the × on an active-filter chip. %{label} = the filter’s own label, e.g. “Sunday”."
+            },
             "any_time": {
               "type": "string",
               "default": "Any time",
@@ -621,6 +631,16 @@
           "type": "string",
           "default": "List",
           "description": "Button that leaves the calendar for the list of classes."
+        },
+        "previous": {
+          "type": "string",
+          "default": "Previous",
+          "description": "Hint on the arrow button that steps the calendar back one month or week."
+        },
+        "next": {
+          "type": "string",
+          "default": "Next",
+          "description": "Hint on the arrow button that steps the calendar forward one month or week."
         },
         "times_note": {
           "type": "string",
@@ -2301,6 +2321,16 @@
               "type": "string",
               "default": "Browse all countries",
               "description": "Link to the list of all countries."
+            },
+            "call_named": {
+              "type": "string",
+              "default": "Call %{name} (%{phone})",
+              "description": "Link that phones a class’s organiser, shown when the class cannot be joined online. %{name} = the organiser’s name, %{phone} = their phone number."
+            },
+            "call": {
+              "type": "string",
+              "default": "Call %{phone}",
+              "description": "The same link when the organiser’s name is not known. %{phone} = their phone number."
             },
             "search_label": {
               "type": "string",
