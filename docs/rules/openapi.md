@@ -101,7 +101,7 @@ payload-oapi documents a Payload endpoint — on a collection, a global or the c
 | `GET /api/meditations/{id}/related-lectures` | `Meditations/endpoints/lectures.ts`                | `#/components/schemas/LecturePlayerData` (hand-authored)                                       |
 | `GET /api/lectures/{id}/related-meditations` | `Lectures/endpoints/relatedMeditations.ts`         | `#/components/schemas/MeditationCardData` (hand-authored)                                      |
 | `GET /api/events/geojson`                    | `Events/endpoints/geojson.ts`                      | `#/components/schemas/EventFeatureCollection` (hand-authored)                                  |
-| `GET /api/events/calendar/{file}`            | `Events/endpoints/calendarFeed.ts`                 | `text/calendar` as `{ type: 'string' }` — no schema entry; **no API key accepted**, see below  |
+| `GET /api/events/calendar/{file}?locale=…`   | `Events/endpoints/calendarFeed.ts`                 | `text/calendar` as `{ type: 'string' }` — no schema entry; **no API key accepted**, see below  |
 | `GET /api/atlas/seo`                         | `src/endpoints/atlas/seo/` (root endpoint)         | `#/components/schemas/AtlasSeoResponse` (hand-authored)                                        |
 | `GET /api/atlas/sitemap`                     | `src/endpoints/atlas/sitemap/` (root endpoint)     | `#/components/schemas/AtlasSitemapResponse` (hand-authored)                                    |
 | `GET /api/atlas/wix/route`                   | `src/endpoints/atlas/wix/route/` (root endpoint)   | `#/components/schemas/AtlasWixRouteResponse` (from Zod)                                        |
@@ -114,7 +114,9 @@ The two `/api/atlas/wix/*` paths are Wix-shaped serializers over the same resolu
 
 `POST /api/clients/report` is the one custom endpoint deliberately hidden from `/api/docs`: its operation declares `'x-internal': true` itself, which no project tier can clear. That is intended — it is the first-party Atlas widget's telemetry channel, not a third-party integration surface, and advertising it only invites forged reports. It still appears in `/api/openapi-raw.json`, and a pinned test case in `tests/unit/openapi-custom-endpoints.spec.ts` stops a future filter change from publishing it by accident.
 
-`GET /api/events/calendar/{file}` is documented despite taking no API key, and that is the distinction: it serves a machine-readable document at a stable URL to third-party calendar services, which is an integration surface whoever subscribes needs to be able to read about. Its signed path token is the whole access control, so the entry says so rather than leaving a reader to infer a missing gate. `{file}` is the token plus `.ics`: the endpoint matches `:file` and splits the extension itself. `registrationsCsv` stays out because it is admin-panel only.
+`GET /api/events/calendar/{file}` is documented despite taking no API key, and that is the distinction: it serves a machine-readable document at a stable URL to third-party calendar services, which is an integration surface whoever subscribes needs to be able to read about. Its signed path token is the whole access control, so the entry says so rather than leaving a reader to infer a missing gate. `{file}` is the token plus `.ics`: the endpoint matches `:file` and splits the extension itself.
+`locale` names the class's own language and is clamped to one, never `all` — the maps a `locale=all`
+read answers have no spelling in a calendar document. `registrationsCsv` stays out because it is admin-panel only.
 
 `GET /api/atlas/challenge` (`src/endpoints/atlas/challenge/`, #1072) carries no `custom.openapi`, so it is absent from the document rather than `x-internal`: it answers HTML to a frame navigation, takes no API key, and its only consumer is the Atlas widget, whose `use-turnstile.ts` hook (sydevs/SahajAtlasWeb) holds the other half of the protocol.
 

@@ -122,16 +122,19 @@ those emails are a year old (2027-11-14)` (#1157).
 
 The follow-up email once shipped missing four of these, which is why they're written down. Every registrant template and sender does all six:
 
-| #   | What                                                           | Why it isn't optional                                                                                        |
-| --- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 1   | `getSeekerEmailBrand(client)`, the client `null` where none    | Registrant mail is branded per **website or app**, and as We Meditate where it has nothing of its own.       |
-| 2   | `resolveEmailStrings({ payload, locale, req })`                | The registration stores a `locale` for this. Hardcoded English JSX ships English to every locale.            |
-| 3   | `from:` the brand's name on `USER_EMAIL_FROM`                  | Resend verifies senders per domain, so mail can't send _as_ the client — the display name carries the brand. |
-| 4   | `replyTo: client.supportEmail` when set                        | Otherwise a reply reaches nobody who can answer.                                                             |
-| 5   | `subject: stripNewlines(...)`                                  | An event title is manager-authored free text. A CR/LF starts a second header.                                |
-| 6   | `...(await renderEmail(element))` — `html` and `text` together | A message with no plain-text part scores worse with spam filters and renders as nothing in a text client.    |
+| #   | What                                                           | Why it isn't optional                                                                                                            |
+| --- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `getSeekerEmailBrand(client)`, the client `null` where none    | Registrant mail is branded per **website or app**, and as We Meditate where it has nothing of its own.                           |
+| 2   | `resolveEmailStrings({ payload, locale, req })`                | The registration stores a `locale` for this. Hardcoded English JSX ships English to every locale.                                |
+| 3   | `from:` the brand's name on `USER_EMAIL_FROM`                  | Resend verifies senders per domain, so mail can't send _as_ the client — the display name carries the brand.                     |
+| 4   | `replyTo: client.supportEmail` when set                        | Otherwise a reply reaches nobody who can answer.                                                                                 |
+| 5   | `subject: stripNewlines(...)`                                  | An event title is manager-authored free text. A CR/LF starts a second header.                                                    |
+| 6   | `...(await renderEmail(element))` — `html` and `text` together | A message with no plain-text part scores worse with spam filters and renders as nothing in a text client.                        |
+| 7   | the class read at that `locale` (`readEventForLocale`)         | Its name, text, venue and address are stored per offered language too, so a read naming none names the class in the default one. |
 
-`sendSessionReminder` is the reference implementation — copy its shape, not a template's.
+`sendSessionReminder` is the reference implementation — copy its shape, not a template's. Row 7 is
+its caller's, not the sender's: the senders take the class as a document — a preview script hands
+them one that was never stored — so whoever loads it owns the language it is loaded in.
 
 ### Manager mail vs registrant mail
 
