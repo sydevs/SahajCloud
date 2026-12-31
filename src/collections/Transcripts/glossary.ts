@@ -5,10 +5,10 @@
  *
  * The list is `spellings` in `@/lib/glossary/glossary.json` — plain data, no code around
  * it, so anyone with a GitHub account can propose a change (#897). The machine translator
- * reads the same entries through `@/lib/glossary/spellings`, so a spelling settled here is
+ * reads the same entries through `@/lib/glossary`, so a spelling settled here is
  * kept in every translation too.
  */
-import { GLOSSARY } from '@/lib/glossary/spellings'
+import { GLOSSARY } from '@/lib/glossary'
 import type { BaseLanguage, LocaleCode } from '@/lib/locales'
 import { baseLanguage } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
