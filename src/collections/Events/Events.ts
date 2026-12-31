@@ -199,9 +199,10 @@ export const Events: CollectionConfig = {
     // on, and names the writer the stage column's own guard then judges. The stamping hooks
     // follow because `stampEventQuality`'s skip rules and `stampPublicStatus` read the stage.
     beforeChange: [
-      // Ahead of all of them, so each reads the row Payload will store.
-      clearRestoredDeletedAt,
       syncVerificationOnSave,
+      // Below the sync, whose `restored` test reads the restored version's own `deletedAt`, and
+      // ahead of every stamp, so each of those reads the row Payload will store.
+      clearRestoredDeletedAt,
       syncEventFullness,
       stampEventLabel,
       stampEventQuality,
