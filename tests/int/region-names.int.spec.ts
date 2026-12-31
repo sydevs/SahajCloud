@@ -191,6 +191,29 @@ describe('region names', () => {
     expect(await nameIn(region.id, 'kn')).toBe('ಕಾರವಾರ')
   })
 
+  it('dates the page when a name a visitor reads changes, and not for a label nobody sees', async () => {
+    const country = await testData.createRegion(payload, { level: 'country' })
+    const city = await testData.createRegion(payload, { level: 'city', parent: country.id })
+    const region = await testData.createRegion(payload, {
+      label: 'Karwar',
+      level: 'city',
+      mapboxId: karwarId(),
+      parent: country.id,
+    })
+    const dateAfter = async (data: Partial<Region>) => {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      await payload.update({ collection: 'regions', id: region.id, data })
+      const after = await payload.findByID({ collection: 'regions', id: region.id, depth: 0 })
+      return after.contentChangedAt!
+    }
+    const asVenue = await dateAfter({ level: 'venue', parent: city.id })
+    const renamed = await dateAfter({ label: named('Karwar Hall') })
+    expect(renamed > asVenue).toBe(true)
+
+    const asCity = await dateAfter({ level: 'city', parent: country.id })
+    expect(await dateAfter({ label: named('Internal') })).toBe(asCity)
+  })
+
   it('names a region saved while Mapbox was down on its next save', async () => {
     const parent = await testData.createRegion(payload, { level: 'country' })
     vi.mocked(fetch).mockRejectedValue(new Error('Mapbox is down'))

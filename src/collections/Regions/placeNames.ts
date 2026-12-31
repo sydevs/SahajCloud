@@ -38,7 +38,8 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
  * Write a region's `name`: Mapbox's name for its place in each locale's language, and no row
  * where it has none, which a read falls back from to English. English is the `label` where
  * Mapbox gives none — a venue, a manual place, or a place Mapbox does not answer for.
- * Answers whether the English name changed, which the class labels titled from it read.
+ * Answers whether any name a visitor reads changed, and whether the English one did, which the
+ * class labels titled from it read.
  *
  * ⚠ **Written in SQL, beneath the collection's hooks and the adapter's own write.** A localized
  * field sends the adapter down its full write, which rewrites every array the data leaves out as
@@ -47,7 +48,7 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
 export async function nameRegion(args: {
   req: PayloadRequest
   region: Pick<Region, 'id' | 'label' | 'level' | 'mapboxId'>
-}): Promise<boolean> {
+}): Promise<{ changed: boolean; englishChanged: boolean }> {
   const { req, region } = args
   const answer = namedFromMapbox(region) ? await lookupRegionPlace(req, region.mapboxId) : null
   const found = answer?.status === 'found' ? answer.names : {}
@@ -65,7 +66,8 @@ export async function nameRegion(args: {
           named.map((code) => sql`${code}`),
           sql`, `,
         )})
-    )
+      RETURNING "_locale", "name"
+    ), "written" AS (
     INSERT INTO ${table} ("name", "_locale", "_parent_id")
     SELECT v."name", v."locale"::${locales}, ${region.id}::integer
     FROM (VALUES ${sql.join(
@@ -75,7 +77,13 @@ export async function nameRegion(args: {
     ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "name" = excluded."name"
       WHERE ${table}."name" IS DISTINCT FROM excluded."name"
     RETURNING "_locale"
+    )
+    SELECT "_locale" FROM "written"
+    UNION ALL SELECT "_locale" FROM "unnamed" WHERE "name" IS NOT NULL
   `)
   const rows = (result as { rows?: { _locale: string }[] }).rows ?? []
-  return rows.some((row) => row._locale === DEFAULT_LOCALE)
+  return {
+    changed: rows.length > 0,
+    englishChanged: rows.some((row) => row._locale === DEFAULT_LOCALE),
+  }
 }

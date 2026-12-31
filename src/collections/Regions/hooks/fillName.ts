@@ -1,5 +1,6 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
+import { stampRegions } from '@/lib/atlas/stampRegionDates'
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
 import type { Region } from '@/payload-types'
 
@@ -9,7 +10,8 @@ import { namedFromMapbox, nameRegion, placeFound } from '../placeNames'
  * afterChange: fill `name`, what visitors see, on a create, a new place, a new `label` where
  * Mapbox names nothing, or a save whose own lookup found the place (`nameRegion`) — which a level
  * change makes, so a region becoming a venue takes its label. A new English name queues
- * `refreshEventLabels`, since a class auto-titled from the region keeps a stored label.
+ * `refreshEventLabels`, since a class auto-titled from the region keeps a stored label. A new
+ * name in any language dates the page, which `stampContentChange` ran too early to see.
  */
 export const fillName: CollectionAfterChangeHook<Region> = async ({
   data,
@@ -29,7 +31,8 @@ export const fillName: CollectionAfterChangeHook<Region> = async ({
   if (!(operation === 'create' || placeChanged || labelChanged || found)) {
     return doc
   }
-  const englishChanged = await nameRegion({ req, region })
+  const { changed, englishChanged } = await nameRegion({ req, region })
+  if (operation === 'update' && changed) await stampRegions(req, [Number(doc.id)])
 
   if (operation !== 'update' || req.context?.fixture || !englishChanged) return doc
   await req.payload.jobs.queue({

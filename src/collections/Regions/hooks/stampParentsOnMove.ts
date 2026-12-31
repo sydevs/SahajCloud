@@ -1,6 +1,6 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
-import { stampRegionChains } from '@/lib/atlas/stampRegionChains'
+import { stampRegionChains } from '@/lib/atlas/stampRegionDates'
 import { relationId } from '@/lib/utilities/relationId'
 
 /**
