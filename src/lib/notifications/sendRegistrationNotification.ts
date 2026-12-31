@@ -25,7 +25,7 @@ import { pageLinkUrl } from '@/plugins/login'
 export async function sendRegistrationNotification(args: {
   payload: Payload
   recipient: RegistrationRecipient
-  event: Pick<Event, 'id' | 'title'>
+  event: Pick<Event, 'id' | 'label' | 'title'>
   registrantName: string
   registrantEmail: string
   /** Start of the session the registrant chose (ISO), when supplied. */
@@ -62,7 +62,10 @@ export async function sendRegistrationNotification(args: {
   }
 
   const brand = getEmailBrand('sahaj-atlas')
-  const eventTitle = typeof event.title === 'string' ? event.title : `Event #${event.id}`
+  // `label` is the name the admin lists, sorts and searches the class by, whatever language
+  // the registrant read it in; `title` is computed per reader.
+  const eventTitle =
+    event.label || (typeof event.title === 'string' ? event.title : `Event #${event.id}`)
   const startDate = startingAt ? formatLongDate(startingAt, timeZone) || null : null
 
   await payload.sendEmail({

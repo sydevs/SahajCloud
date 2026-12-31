@@ -6,7 +6,6 @@ import {
   submissionLocale,
 } from '@/collections/UserSubmissions/submissionData'
 import { asLog, hasLogEntryType } from '@/fields'
-import { DEFAULT_LOCALE } from '@/lib/locales'
 import { readEventForLocale } from '@/lib/notifications/eventDetails'
 import { notificationFrequency } from '@/lib/notifications/preferences'
 import { managerDisplayName, pickChannel } from '@/lib/notifications/recipients'
@@ -120,15 +119,10 @@ async function notifyManager(args: {
     const { channel, destination } = pickChannel(manager, 'event_registration')
     if (!destination) return
 
-    // A manager reads the class under the name the admin lists it by, whatever language the
-    // registrant read it in — and whatever locale the run itself holds, since the Jobs UI
-    // hands a task the triggering admin's. Read here, so a notice nobody gets costs nothing.
-    const listedEvent = (await readEventForLocale(req, event.id, DEFAULT_LOCALE)) ?? event
-
     await sendRegistrationNotification({
       payload: req.payload,
       recipient: { channel, destination, managerId: manager.id, name: managerDisplayName(manager) },
-      event: listedEvent,
+      event,
       registrantName,
       registrantEmail,
       startingAt: submission.startingAt,

@@ -84,6 +84,7 @@ describe('deliverRegistration', () => {
   const EVENT = {
     id: 42,
     title: 'Tuesday Evening Meditation',
+    label: 'Tuesday Evening Meditation',
     eventType: 'offline',
     manager: MANAGER.id,
     schedule: { firstDate: '2027-01-06T10:00:00.000Z', firstDate_tz: 'Europe/London' },
@@ -167,10 +168,10 @@ describe('deliverRegistration', () => {
   /**
    * The registrant's own language, and only theirs. `title` is stored per offered
    * language, so the language the read names decides the name of the class in the
-   * subject, the body and `invite.ics` — while the manager's notice beside it keeps
-   * the default language, which is the one the admin lists the class under.
+   * subject, the body and `invite.ics` — while the manager's notice beside it names
+   * the class by `label`, the unlocalized name the admin lists it under.
    */
-  it('reads the class in the registrant’s language, and the manager’s in the default', async () => {
+  it('names the class in the registrant’s language, and the manager’s by its label', async () => {
     const { payload, sendEmail } = stubEmailPayload()
     const locales: (string | undefined)[] = []
     const req = {
