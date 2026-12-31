@@ -45,8 +45,8 @@ interface ReminderResult {
 
 /**
  * Real occurrence starts (ISO) inside the window. `buildRRuleTemporal` is the ICS
- * attachment's own source, so `exclusions` apply for free; `all()` on an unbounded
- * recurring rule never terminates, so only a one-off takes it. `between` is inclusive,
+ * attachment's own source, so `exclusions` apply for free; `all()` throws on an
+ * unbounded recurring rule, so only a one-off takes it. `between` is inclusive,
  * so `withinReminderWindow` re-applies the bounds, as `reminderWindow.ts` does in SQL.
  */
 function upcomingOccurrences(schedule: Event['schedule'], window: ReminderWindow): string[] {

@@ -26,7 +26,7 @@ One **stored** derived column, recomputed on every write (#603):
     re-derived from the sub-fields, so it can't drift from
     `buildRRuleTemporal`'s conditions (a positive `count`, a parseable
     `untilDate`). An open-ended rule returns `null` _before_ `all()` is
-    called — `all()` on an infinite rule would run to its iteration cap.
+    called — `all()` on an infinite rule throws rather than returning.
   - **The partial-update trap.** A field `beforeChange` hook receives only
     the incoming patch, and Payload materializes an empty `{}` for a
     group the patch omits — so computing from `siblingData` alone would
