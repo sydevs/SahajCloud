@@ -43,11 +43,7 @@ an offered language missing a title or description that another has (`translatio
 
 `GET /api/events/geojson` and `POST /api/user-submissions` back the Sahaj Atlas widget. A finished event stays published but drops off the feeds (#603/#604). `ExpireEvents` marks it `finished` without unpublishing, so `GET /api/events/:id` still renders an "Ended" panel. The public feeds exclude it via `excludeFinishedEvents`, keyed on `schedule.lastDate`. Registration is gated server-side (#599) on the unified intake: a `POST /api/user-submissions` with `type: registration` refuses external-mode, ended, started-course or full events with a `409` and a stable `code` at `errors[].data.code`. A denormalized `registrationsFull` boolean lets the widget show "Full" without a live count, from the `user-submissions` registration rows.
 
-⚠ **The subscribable calendar address carries the language it was read in.** A calendar server
-fetches the feed for its subscriber with no locale of its own, so `calendarFeedUrl` appends the
-reader's `?locale=`, and an address minted before that existed still answers in the default
-language. A manager who copies the address off the admin page pins the language they were reading
-it in — the field's description says so.
+⚠ **The subscribable calendar address carries the language it was read in.**
 
 ## `publicStatus` says whether a class is public, and why not
 
