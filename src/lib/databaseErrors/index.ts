@@ -1,5 +1,5 @@
 /**
- * Recognising a Postgres cast failure, and deciding what to answer for it.
+ * Recognising a Postgres error by its SQLSTATE, and deciding what to answer for a cast failure.
  *
  * A value Postgres cannot cast to a column's type raises SQLSTATE **`22P02`** (an enum asked for
  * `path`, an integer id asked for `"NaN"`), and each one surfaced as a `500` before this module.
@@ -7,8 +7,10 @@
  * Pure by design: no Payload types, no request, no logging. `@/plugins/databaseErrors` answers
  * with it on Payload's own REST routes, `@/plugins/sentry` asks it whether an error is a caller's
  * mistake before reporting an incident, and a custom endpoint that catches its own errors calls
- * it directly. Why the error is matched rather than the query pre-validated, and what the seam
- * reaches, is in `src/plugins/sentry/AGENTS.md`; `lesson` (not `Path`) is on sydevs/SahajCloud#670.
+ * it directly. A caller with nothing to answer takes {@link findPostgresError} alone —
+ * `src/fixture/load.ts` ends a load on `LOCK_NOT_AVAILABLE` that way. Why the error is matched
+ * rather than the query pre-validated, and what the seam reaches, is in
+ * `src/plugins/sentry/AGENTS.md`; `lesson` (not `Path`) is on sydevs/SahajCloud#670.
  */
 
 /** SQLSTATE `22P02` — `invalid_text_representation`. */
