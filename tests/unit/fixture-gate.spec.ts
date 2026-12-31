@@ -1,8 +1,17 @@
 import { ValidationError } from 'payload'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { at } from '@/fixture/at'
-import { fixtureGate, refusalLine, type FixtureGateInput } from '@/fixture/gate'
+import {
+  bootForFixture,
+  fixtureGate,
+  fixtureRefusals,
+  fixtureStatus,
+  refusalLine,
+  type FixtureGateInput,
+  type FixtureRefusal,
+  type FixtureStatus,
+} from '@/fixture/gate'
 import { entryHash } from '@/fixture/load'
 import type { FixtureEntry } from '@/fixture/types'
 
@@ -29,6 +38,46 @@ describe('fixtureGate', () => {
     ['an E2E run', { e2e: true }],
   ])('never loads in %s', (_name, patch) => {
     expect(fixtureGate({ ...PREVIEW, ...patch })).toBe(false)
+  })
+})
+
+describe('bootForFixture', () => {
+  // The gate's own state, which `onInit` is the other writer of. A spec seeds it
+  // to stand in for a boot that got that far.
+  const state = globalThis as {
+    __sahajFixture?: { status?: FixtureStatus; refused: FixtureRefusal[] }
+  }
+
+  beforeEach(() => {
+    delete state.__sahajFixture
+  })
+
+  // Before this, the route swallowed the boot error and answered `loading` with
+  // nothing beside it, for as long as the preview lived (#1434).
+  it('publishes what a boot threw, so /api/health says why it is still loading', async () => {
+    await bootForFixture(() => Promise.reject(new Error('connect ECONNREFUSED 10.0.0.1:5432')))
+
+    expect(fixtureRefusals()).toEqual([
+      { slug: 'payload-boot', id: null, message: 'connect ECONNREFUSED 10.0.0.1:5432' },
+    ])
+  })
+
+  // `startFixtureLoad` returns early on any status, and Payload drops a failed
+  // init's cache entry — so a `failed` written here would pin the preview
+  // dataless, where the next poll re-boots and can still reach `loaded`.
+  it('writes no status, so a later boot still starts the load', async () => {
+    await bootForFixture(() => Promise.reject(new Error('boot refused')))
+
+    expect(fixtureStatus()).toBeUndefined()
+  })
+
+  it('records nothing when the boot succeeds, leaving the loader the only writer', async () => {
+    state.__sahajFixture = { status: 'loading', refused: [] }
+
+    await bootForFixture(() => Promise.resolve('booted'))
+
+    expect(fixtureStatus()).toBe('loading')
+    expect(fixtureRefusals()).toEqual([])
   })
 })
 

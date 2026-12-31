@@ -397,6 +397,35 @@ describe('pollFixture', () => {
     await expect(run([new Error('HTTP 502')]).outcome).resolves.toBe('silent')
   })
 
+  // A boot that threw never leaves `loading`, so the deadline is the only way
+  // out of it — and its row is the whole diagnosis. Returning none sent the
+  // reader to a deploy log no cloud session can open (#1434).
+  it('keeps the rows the last answer named, where the load never ends', async () => {
+    const rows = [{ slug: 'payload-boot', id: null, message: 'connect ECONNREFUSED' }]
+    const { outcome, refused } = await run([
+      { commit: HEAD_SHA, fixture: 'loading', fixtureRefused: rows },
+    ]).result
+
+    expect(outcome).toBe('loading')
+    expect(refused).toEqual(rows)
+    expect(fixtureError('loading', refused)).toContain('payload-boot — connect ECONNREFUSED')
+  })
+
+  // Another build's rows describe another build's fixture, so they must not be
+  // printed under an outcome this commit never answered.
+  it('keeps no row from a build serving another commit', async () => {
+    const { outcome, refused } = await run([
+      {
+        commit: EARLIER_SHA,
+        fixture: 'loading',
+        fixtureRefused: [{ slug: 'regions', id: 1, message: 'old' }],
+      },
+    ]).result
+
+    expect(outcome).toBe('behind')
+    expect(refused).toEqual([])
+  })
+
   // The refused rows are what a session fired on this failure has to read
   // (#1368), and an ::error annotation ends at its first newline.
   it('carries every row a failed answer named, flattened and cut to one line', async () => {

@@ -143,6 +143,55 @@ describe('preview fixture loader', () => {
       expect(report).toMatchObject({ created: 0, updated: 0, deleted: 0 })
     }, 300_000)
   })
+  // Unbounded, one holder wedged a preview at `fixture: loading` past the ten
+  // minutes CI waits, and the annotation could only point at a deploy log no
+  // cloud session can open (#1434, #1430).
+  describe('the advisory lock', () => {
+    it('gives up on a holder that never lets go, and says so', async () => {
+      const holder = await payload.db.pool.connect()
+      try {
+        await holder.query('SELECT pg_advisory_lock(hashtext($1))', ['sahaj-fixture'])
+
+        const started = Date.now()
+        const report = await loadFixture(
+          payload,
+          narrators([[1_906_900, 'Fixture Wait']]),
+          [],
+          new Date(),
+          1_000,
+        )
+        const waited = Date.now() - started
+
+        expect(report).toMatchObject({ created: 0, updated: 0, deleted: 0, unchanged: 0 })
+        expect(report.errors.map(describe_)).toEqual([
+          expect.stringContaining('sahaj-fixture: another boot held this advisory lock'),
+        ])
+        // The point is that it ENDS. A generous ceiling: the assertion above is
+        // meaningless if the wait was never bounded at all.
+        expect(waited).toBeLessThan(30_000)
+        expect(await read(1_906_900)).toBeNull()
+      } finally {
+        await holder.query('SELECT pg_advisory_unlock(hashtext($1))', ['sahaj-fixture'])
+        holder.release()
+      }
+    }, 120_000)
+
+    it('leaves the bound on no connection it gives back to the pool', async () => {
+      // Nothing to write: this case is about the connection, not the rows.
+      await loadFixture(payload, [], [], new Date(), 1_000)
+
+      // A pooled client carries whatever the last borrower set. Every connection
+      // the pool holds must read the default back, or an unrelated query inherits
+      // a one-second lock timeout.
+      const client = await payload.db.pool.connect()
+      try {
+        expect((await client.query('SHOW lock_timeout')).rows[0]).toEqual({ lock_timeout: '0' })
+      } finally {
+        client.release()
+      }
+    }, 120_000)
+  })
+
   /**
    * What the stored hash cannot see: a writer other than this loader. A boot has to undo it,
    * because the next change to the entry — or, for a dated one, the first boot of a new day — is
