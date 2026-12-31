@@ -328,6 +328,10 @@ export const SendSessionReminders: TaskConfig<'sendSessionReminders'> = {
         depth: 0,
         limit: PAGINATION_LIMIT,
         page,
+        // The Jobs UI hands a task the triggering admin's locale, `all` included, which
+        // would read every localized field back as a `{ locale: value }` map. This is the
+        // language the sweep's own copy is in, and what the per-locale cache is keyed on.
+        locale: requestLocale(req),
         overrideAccess: true,
         req,
       })
