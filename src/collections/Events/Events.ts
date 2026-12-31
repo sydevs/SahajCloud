@@ -70,10 +70,11 @@ import { computeEventQualityReport, stampEventQuality } from './hooks/eventQuali
 import { eventTitleFallback, eventTitleValidate, stampEventLabel } from './hooks/eventTitle'
 import { excludeFinishedEvents } from './hooks/excludeFinishedEvents'
 import { keepRegionInSubtree } from './hooks/keepRegionInSubtree'
+import { clearRestoredDeletedAt, noteEventWrite } from './hooks/noteEventWrite'
 import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
-import { noteDraftSave, stampPublicStatus } from './hooks/stampPublicStatus'
+import { stampPublicStatus } from './hooks/stampPublicStatus'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
@@ -189,16 +190,19 @@ export const Events: CollectionConfig = {
     // their pages resolve, but should not be listed. See excludeFinishedEvents.
     // The `select` repair in front of it is `virtualFieldsPlugin`'s, built from
     // the inputs this collection's own computed fields declare.
-    beforeOperation: [excludeFinishedEvents, noteDraftSave],
+    beforeOperation: [excludeFinishedEvents, noteEventWrite],
     // A class that repeats one already listed is refused before anything else
     // runs, drafts included — see refuseDuplicateClass. `keepRegionInSubtree`
     // goes first: it refuses for less, and the restore and proposal-accept
     // writes reach no other region check.
     beforeValidate: [keepRegionInSubtree, refuseDuplicateClass],
-    // syncVerificationOnSave must run first: it decides the stage this save lands on,
-    // and names the writer the stage column's own guard then judges. The stamping hooks
-    // follow because `stampEventQuality`'s skip rules and `stampPublicStatus` read the stage.
+    // clearRestoredDeletedAt runs first, so every hook below reads the row Payload will
+    // store rather than a restored version's columns. syncVerificationOnSave comes next: it
+    // decides the stage this save lands on, and names the writer the stage column's own guard
+    // then judges. The stamping hooks follow because `stampEventQuality`'s skip rules and
+    // `stampPublicStatus` read the stage.
     beforeChange: [
+      clearRestoredDeletedAt,
       syncVerificationOnSave,
       syncEventFullness,
       stampEventLabel,
