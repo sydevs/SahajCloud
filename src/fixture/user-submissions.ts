@@ -73,6 +73,17 @@ export default fixture('user-submissions', [
   registration(1_026_006, 'fixture-reg-006', EVENT_IDS.thursday, USER_IDS.fiora, 'confirmed_spam', {
     screeningResult: screened('repeat_sender', -30, ['Sent the same answers to many classes.']),
   }),
+  // A Spanish-reading registrant on the bilingual class: their confirmation, reminder and
+  // follow-up name the class, its hall and its street in Spanish.
+  registration(1_026_014, 'fixture-reg-014', EVENT_IDS.bilingual, ID.users.chen, 'accepted', {
+    startingAt: at({ days: 5, hour: 11 }),
+    submissionData: answers(
+      ['name', 'Elena Carranza'],
+      ['locale', 'es'],
+      ['experience', 'Llevo unos meses practicando.'],
+    ),
+    screeningResult: screened('ok', -1),
+  }),
   // The online class sits at its limit of two; the third attempt failed to deliver.
   registration(1_026_007, 'fixture-reg-007', EVENT_IDS.onlineDaily, ID.users.amara, 'accepted', {
     startingAt: at({ days: 1, hour: 7 }),
