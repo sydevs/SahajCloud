@@ -639,6 +639,25 @@ describe('Role-Based Access Control', () => {
         ...(user ? { user: managerUser(user), overrideAccess: false } : { overrideAccess: true }),
       })
 
+    /** A published event moved into the subtree, and the version still naming a region outside it. */
+    const eventWithOutsideVersion = async () => {
+      const event = await testData.createEvent(payload, {
+        region: otherVenueId,
+        manager: fillerId,
+        _status: 'published',
+      })
+      await payload.update({ collection: 'events', id: event.id, data: { region: cityId } })
+      const { docs } = await payload.findVersions({
+        collection: 'events',
+        where: { parent: { equals: event.id } },
+        sort: 'createdAt',
+        depth: 0,
+      })
+      const outside = docs.find((v) => relationId(v.version.region) === otherVenueId)
+      expect(outside).toBeDefined()
+      return { eventId: event.id, versionId: outside!.id }
+    }
+
     beforeAll(async () => {
       const filler = await testData.createManager(payload, { name: 'Atlas Filler', roles: [] })
       fillerId = filler.id
@@ -1198,33 +1217,39 @@ describe('Role-Based Access Control', () => {
       expect(saved.region ?? null).toBeNull()
     })
 
-    // Restore runs update access with `{ _status }` alone, then writes the old
-    // version's region (`keepRegionInSubtree`).
-    it('refuses restoring a version that would move an event out of its subtree', async () => {
-      const event = await testData.createEvent(payload, {
-        region: otherVenueId,
-        manager: fillerId,
-        _status: 'published',
-      })
-      await payload.update({ collection: 'events', id: event.id, data: { region: cityId } })
-      const { docs } = await payload.findVersions({
-        collection: 'events',
-        where: { parent: { equals: event.id } },
-        sort: 'createdAt',
-        depth: 0,
-      })
-      const outsideVersion = docs.find((v) => relationId(v.version.region) === otherVenueId)
-      expect(outsideVersion).toBeDefined()
+    // Restoring reads the selected version first, under `readVersions` derived from
+    // `update`. That `Where` names neither an owned region nor this manager, so the
+    // read matches nothing and Payload refuses before any collection hook runs.
+    it('refuses restoring a version outside the subtree, at the version read', async () => {
+      const { eventId, versionId } = await eventWithOutsideVersion()
 
       await expect(
         payload.restoreVersion({
           collection: 'events',
-          id: outsideVersion!.id,
+          id: versionId,
           user: managerUser(atlasManager),
           overrideAccess: false,
         }),
+      ).rejects.toThrow('You are not allowed to perform this action.')
+      const stored = await payload.findByID({ collection: 'events', id: eventId, depth: 0 })
+      expect(relationId(stored.region)).toBe(cityId)
+    })
+
+    // `overrideAccess` skips the update-access call and the version read alike, so the
+    // write reaches the hooks. Restore runs update access with `{ _status }` alone and
+    // then writes the old version's region, which is `keepRegionInSubtree`'s to judge.
+    it('refuses a restore that skips access but names a region outside its subtree', async () => {
+      const { eventId, versionId } = await eventWithOutsideVersion()
+
+      await expect(
+        payload.restoreVersion({
+          collection: 'events',
+          id: versionId,
+          user: managerUser(atlasManager),
+          overrideAccess: true,
+        }),
       ).rejects.toThrow(/inside your own area/)
-      const stored = await payload.findByID({ collection: 'events', id: event.id, depth: 0 })
+      const stored = await payload.findByID({ collection: 'events', id: eventId, depth: 0 })
       expect(relationId(stored.region)).toBe(cityId)
     })
 
