@@ -1,9 +1,8 @@
 import type { DeliveryContext, DeliveryOutcome } from './types'
 
-import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
+import { readSubmissionValue, submissionLocale } from '@/collections/UserSubmissions/submissionData'
 import type { UserMessageRow } from '@/emails/UserMessageEmail'
 import { CONTACT_EMAIL } from '@/lib/contact'
-import { DEFAULT_LOCALE, isValidLocale, type LocaleCode } from '@/lib/locales'
 import { sendUserMessage } from '@/lib/notifications/sendUserMessage'
 import { relationId } from '@/lib/utilities/relationId'
 
@@ -51,20 +50,6 @@ export async function deliverContact({
 }
 
 /**
- * Which language the recipient reads the questions in.
- *
- * Localized labels show the manager the question as the visitor was asked it. Safe
- * only because `buildPayloadLocales` sets `fallbackLocale: 'en'` (`src/lib/locales`):
- * otherwise an untranslated label arrives empty and the raw field name shows instead.
- */
-function submissionLocale(submissionData: unknown): LocaleCode {
-  const locale = readSubmissionValue(submissionData, 'locale')?.trim()
-  // ⚠ **Gated through `isValidLocale`, not optionally.** Submitter-chosen text,
-  // exempt from the URL scan, reaching the database layer as a query parameter.
-  return locale != null && isValidLocale(locale) ? locale : DEFAULT_LOCALE
-}
-
-/**
  * The two things the named form decides: who reads the message, and what it asked.
  *
  * Drops `req`: a nested read joining the caller's transaction takes the whole operation
@@ -95,6 +80,9 @@ async function formDelivery(
     // *slug*, so the narrow form enumerates all nine, and a block type added
     // upstream would be dropped silently, losing its answers.
     select: { recipient: true, fields: true },
+    // Localized labels show the manager the question as the visitor was asked it. Safe
+    // only because `buildPayloadLocales` sets `fallbackLocale: 'en'` (`src/lib/locales`):
+    // otherwise an untranslated label arrives empty and the raw field name shows instead.
     locale: submissionLocale(submission.submissionData),
     overrideAccess: true,
     disableErrors: true,

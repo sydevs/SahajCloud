@@ -1,7 +1,7 @@
 import type { ReminderWindow } from './reminderWindow'
 import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 
-import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
+import { readSubmissionValue, submissionLocale } from '@/collections/UserSubmissions/submissionData'
 import { asLog, hasLogEntry } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { formatDateTime } from '@/lib/datetime'
@@ -10,6 +10,7 @@ import type { LocaleCode } from '@/lib/locales'
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
+import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
@@ -102,6 +103,34 @@ async function loadClient(
   return client
 }
 
+/**
+ * The class as a registrant reading `locale` sees it, once per language in play — the
+ * reminder names the class, its venue and its address, each stored per offered language.
+ */
+async function loadEventForLocale(
+  payload: Payload,
+  req: PayloadRequest,
+  event: Event,
+  locale: LocaleCode,
+  cache: Map<LocaleCode, Event>,
+): Promise<Event> {
+  const cached = cache.get(locale)
+  if (cached) return cached
+  const read = ((await payload.findByID({
+    collection: 'events',
+    id: event.id,
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    locale,
+    // Not this run's own locale, and `createLocalReq` assigns onto the request it is
+    // given, so a copy — the ledger write below runs on `req` after this.
+    req: localeIsolatedReq(req),
+  })) ?? event) as Event
+  cache.set(locale, read)
+  return read
+}
+
 /** One registration with reminders due this run, resolved to bare ids. */
 interface DueRegistration {
   submissionId: number
@@ -109,7 +138,7 @@ interface DueRegistration {
   email: string | null
   name: string | null
   clientId: number | null
-  locale: LocaleCode | null
+  locale: LocaleCode
   /** Occurrences due (in window, matching startingAt, not already reminded). */
   due: string[]
 }
@@ -183,8 +212,7 @@ async function remindForEvent(args: {
         email: registration.senderEmail?.trim() || null,
         name: readSubmissionValue(registration.submissionData, 'name') ?? null,
         clientId: relationId(registration.client),
-        locale: (readSubmissionValue(registration.submissionData, 'locale') ??
-          null) as LocaleCode | null,
+        locale: submissionLocale(registration.submissionData),
         due,
       })
     }
@@ -194,6 +222,7 @@ async function remindForEvent(args: {
   }
   if (pending.length === 0) return
 
+  const eventByLocale = new Map<LocaleCode, Event>()
   for (const item of pending) {
     const registrantEmail = item.email
     if (!registrantEmail) {
@@ -210,11 +239,18 @@ async function remindForEvent(args: {
     }
     const registrantName = item.name?.trim() || registrantEmail
     const client = item.clientId ? await loadClient(payload, req, item.clientId, clientCache) : null
+    const registrantEvent = await loadEventForLocale(
+      payload,
+      req,
+      event,
+      item.locale,
+      eventByLocale,
+    )
 
     for (const occurrence of item.due) {
       await sendSessionReminder({
         payload,
-        event,
+        event: registrantEvent,
         client,
         registrantName,
         registrantEmail,

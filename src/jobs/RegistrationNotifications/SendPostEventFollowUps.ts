@@ -2,7 +2,7 @@ import type { Payload, PayloadRequest, TaskConfig, Where } from 'payload'
 
 import { createElement } from 'react'
 
-import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
+import { readSubmissionValue, submissionLocale } from '@/collections/UserSubmissions/submissionData'
 import type { FollowUpSection } from '@/emails/PostEventFollowUpEmail'
 import { PostEventFollowUpEmail } from '@/emails/PostEventFollowUpEmail'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
@@ -14,6 +14,7 @@ import { buildFeedbackEmailLink, signFeedbackToken } from '@/lib/registrations/f
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
+import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import type { Event, UserSubmission } from '@/payload-types'
 import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
 
@@ -95,8 +96,7 @@ async function sendFollowUp(
     payload,
     // `locale` is a submission pair now, not a column — `deliverRegistration`
     // reads it the same way. Do not add a column for it.
-    locale: (readSubmissionValue(registration.submissionData, 'locale') ??
-      null) as LocaleCode | null,
+    locale: submissionLocale(registration.submissionData),
     req,
   })
 
@@ -186,7 +186,7 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
 
     let page = 1
     let hasNextPage = true
-    const dueIds: number[] = []
+    const due: { id: number; locale: LocaleCode }[] = []
     while (hasNextPage) {
       const batch = await payload.find({
         collection: 'user-submissions',
@@ -197,20 +197,31 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
         overrideAccess: true,
         req,
       })
-      dueIds.push(...batch.docs.map((doc) => doc.id))
+      due.push(
+        ...batch.docs.map((doc) => ({
+          id: doc.id,
+          locale: submissionLocale(doc.submissionData),
+        })),
+      )
       hasNextPage = batch.hasNextPage
       page++
     }
 
-    for (const id of dueIds) {
+    for (const { id, locale } of due) {
       result.scanned++
       try {
         const registration = (await payload.findByID({
           collection: 'user-submissions',
           id,
+          // Depth 1 populates the class at this read's own locale, so the follow-up names
+          // it as the registrant reads it. `user-submissions` has no localized field of its
+          // own, so nothing else about the row changes with the language.
+          locale,
           depth: 1,
           overrideAccess: true,
-          req,
+          // Not this run's own locale, and `createLocalReq` assigns onto the request it is
+          // given, so a copy — the ledger writes below run on `req` after this.
+          req: localeIsolatedReq(req),
         })) as UserSubmission
         if (await sendFollowUp(payload, req, registration, now)) result.sent++
       } catch (error) {

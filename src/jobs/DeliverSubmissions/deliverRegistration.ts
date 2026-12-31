@@ -3,9 +3,9 @@ import type { DeliveryContext, DeliveryOutcome } from './types'
 import {
   readSubmissionValue,
   registrationAnswers,
+  submissionLocale,
 } from '@/collections/UserSubmissions/submissionData'
 import { asLog, hasLogEntryType } from '@/fields'
-import type { LocaleCode } from '@/lib/locales'
 import { notificationFrequency } from '@/lib/notifications/preferences'
 import { managerDisplayName, pickChannel } from '@/lib/notifications/recipients'
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
@@ -13,6 +13,7 @@ import { EMAIL_CLIENT_SELECT } from '@/lib/notifications/sendRegistrationConfirm
 import { sendRegistrationConfirmation } from '@/lib/notifications/sendRegistrationConfirmation'
 import { sendRegistrationNotification } from '@/lib/notifications/sendRegistrationNotification'
 import { REGISTRATION_UPDATE_LOG_TYPE } from '@/lib/registrations/activityLog'
+import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -60,13 +61,27 @@ export async function deliverRegistration({
   }
 
   const registrantName = readSubmissionValue(submission.submissionData, 'name') ?? email
-  const locale = (readSubmissionValue(submission.submissionData, 'locale') ??
-    null) as LocaleCode | null
+  const locale = submissionLocale(submission.submissionData)
+
+  // The class as the registrant reads it. A second read rather than one at their locale:
+  // `notifyManager` below names the class in the default language, which is the one the
+  // admin lists it under.
+  const registrantEvent = ((await req.payload.findByID({
+    collection: 'events',
+    id: eventId,
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    locale,
+    // Not this job's own locale, and `createLocalReq` assigns onto the request it is
+    // given, so a copy — the manager notice and the delivery log run on `req` after this.
+    req: localeIsolatedReq(req),
+  })) ?? event) as Event
 
   try {
     await sendRegistrationConfirmation({
       payload: req.payload,
-      event,
+      event: registrantEvent,
       client: await loadEmailClient(req, relationId(submission.client)),
       registrantName,
       registrantEmail: email,
