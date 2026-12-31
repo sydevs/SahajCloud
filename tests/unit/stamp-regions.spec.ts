@@ -2,12 +2,15 @@ import type { PayloadRequest } from 'payload'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { stampRegionLeft, stampRegionOnDelete } from '@/collections/Events/hooks/stampRegions'
+import {
+  stampRegionsOnDelete,
+  stampRegionsOnListing,
+} from '@/collections/Events/hooks/stampRegions'
 import { stampMovedRegion } from '@/collections/Regions/hooks/stampMovedRegion'
 
 /**
- * Which regions a write dates beneath the hooks (#1427): the one whose list a class left, and both
- * ends of a region's move, each with its ancestors. A write that empties no list reads nothing.
+ * Which regions a write dates beneath the hooks (#1427): both ends of a class's or a region's move,
+ * each with its ancestors. A write that changes no list reads nothing.
  */
 const request = (stored?: Record<string, unknown>) => {
   // Region 3 is in country 1. Every other id stands alone.
@@ -36,16 +39,14 @@ const listed = (region: number, extra: Record<string, unknown> = {}) => ({
 })
 const unlisted = (region: number) => listed(region, { publicStatus: 'draft' })
 
-describe('stampRegionLeft', () => {
+describe('stampRegionsOnListing', () => {
   /** `doc` is `{ id }`, as a caller's narrow `select` leaves it. */
   const save = (req: PayloadRequest, previousDoc: object, data: object) =>
-    stampRegionLeft({ data, doc: { id: 7 }, previousDoc, req } as never)
+    stampRegionsOnListing({ data, doc: { id: 7 }, previousDoc, req } as never)
 
   it.each([
     ['a listed class that stays on its list', listed(3), listed(3, { qualityOpenCount: 2 })],
     ['an unlisted class that moves', unlisted(3), unlisted(4)],
-    ['a class that joins a list', unlisted(3), listed(3)],
-    ['a class created on a list', {}, listed(3)],
     // `restoreVersion` narrows `data` too.
     ['a save whose `data` names neither field', listed(3), { id: 7 }],
   ])('reads and writes nothing for %s', async (_name, previousDoc, data) => {
@@ -56,30 +57,35 @@ describe('stampRegionLeft', () => {
   })
 
   it.each([
-    ['moves to another region', listed(4)],
-    ['is unpublished', listed(3, { publicStatus: 'draft' })],
-    ['is trashed', listed(3, { publicStatus: 'trashed' })],
-    ['ends', listed(3, { publicStatus: 'finished' })],
-  ])('dates the region and its ancestors when a class on its list %s', async (_name, data) => {
-    const { req, stamped, updateMany } = request()
-    await save(req, listed(3), data)
-    expect(stamped()).toEqual([[1, 3]])
-    // `updatedAt` stays, or an open region form reports a newer copy.
-    expect(updateMany.mock.calls[0]![0].data).toEqual({
-      contentChangedAt: expect.any(String),
-      updatedAt: null,
-    })
-  })
+    ['is created on its list', {}, listed(3), [1, 3]],
+    ['is published', unlisted(3), listed(3), [1, 3]],
+    ['is unpublished', listed(3), unlisted(3), [1, 3]],
+    ['is trashed', listed(3), listed(3, { publicStatus: 'trashed' }), [1, 3]],
+    ['ends', listed(3), listed(3, { publicStatus: 'finished' }), [1, 3]],
+    ['moves to another region', listed(3), listed(4), [1, 3, 4]],
+  ])(
+    'dates the region and its ancestors when a class %s',
+    async (_name, previousDoc, data, ids) => {
+      const { req, stamped, updateMany } = request()
+      await save(req, previousDoc, data)
+      expect(stamped()).toEqual([ids])
+      // `updatedAt` stays, or an open region form reports a newer copy.
+      expect(updateMany.mock.calls[0]![0].data).toEqual({
+        contentChangedAt: expect.any(String),
+        updatedAt: null,
+      })
+    },
+  )
 })
 
-describe('stampRegionOnDelete', () => {
+describe('stampRegionsOnDelete', () => {
   it('dates the region of a listed class deleted for good, and not of an unlisted one', async () => {
     const onList = request(listed(3))
-    await stampRegionOnDelete({ id: 7, req: onList.req } as never)
+    await stampRegionsOnDelete({ id: 7, req: onList.req } as never)
     expect(onList.stamped()).toEqual([[1, 3]])
 
     const offList = request(unlisted(3))
-    await stampRegionOnDelete({ id: 7, req: offList.req } as never)
+    await stampRegionsOnDelete({ id: 7, req: offList.req } as never)
     expect(offList.updateMany).not.toHaveBeenCalled()
   })
 })

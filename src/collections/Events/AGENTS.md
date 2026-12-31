@@ -47,7 +47,7 @@ an offered language missing a title or description that another has (`translatio
 
 The admin's "Status" column replaces `_status` in every table of classes, and is for people reading
 the admin: no access rule or feed gates on it. `stampPublicStatus` derives it on every save, and
-`hooks/stampRegions.ts` reads it to date a region's page when a class leaves its list.
+`hooks/stampRegions.ts` reads it to date a region's page when a class joins or leaves its list.
 
 ⚠ **A write beneath the hooks (`payload.db`, SQL) that moves `_status`, `verificationStage` or
 `deletedAt` must write `publicStatus` too**, on the row and on its latest version: the next draft

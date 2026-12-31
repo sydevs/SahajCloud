@@ -160,7 +160,7 @@ export async function resolveAtlasSitemap(args: {
     list({
       webPath: doc.webPath,
       // Its page lists the classes beneath it, so it changes when one does. A class leaving the
-      // list stamps it, so the date never falls on a write (`stampRegions.ts`).
+      // list dates the region, so its date never falls on a write (`stampRegions.ts`).
       lastmod: newestOf([doc, ...held]),
       owner: ownerOf(doc.id),
       languages: languagesOf(held),

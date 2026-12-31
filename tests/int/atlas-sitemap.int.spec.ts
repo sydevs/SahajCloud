@@ -997,7 +997,7 @@ describe('atlasSitemap endpoint', () => {
       for (const [route, url] of rows) expect(url.lastmod, route).toEqual(expect.any(String))
     })
 
-    describe('a write that takes a class off a region’s list', () => {
+    describe('a class leaving or joining a region’s list', () => {
       let a: number
       let b: number
       let mover: number
@@ -1014,19 +1014,18 @@ describe('atlasSitemap endpoint', () => {
         mover = await createEvent({ title: 'Mover', region: a })
       })
 
-      it('dates the region a class left, and the class dates the one it joined', async () => {
+      it('dates the region a class moved from, the one it moved to, and those above', async () => {
+        const updatedAtOf = async () =>
+          (await payload.findByID({ collection: 'regions', id: a, depth: 0 })).updatedAt
+        const updatedAt = await updatedAtOf()
         const before = await regionDates()
-        const { updatedAt } = await payload.findByID({ collection: 'regions', id: a, depth: 0 })
         await editEvent(mover, { region: b })
         const after = await regionDates()
         expect(after.a! > before.a!).toBe(true)
+        expect(after.b! > before.b!).toBe(true)
         expect(after.country! > before.country!).toBe(true)
-        expect(after.b).toBe(before.b)
-        const joined = (await rowsOf()).get('/netherlands/move-b')
-        expect(joined?.lastmod).toBe(await dateOf('events', mover))
         // An open region form reads a moved `updatedAt` as somebody else's save.
-        const left = await payload.findByID({ collection: 'regions', id: a, depth: 0 })
-        expect(left.updatedAt).toBe(updatedAt)
+        expect(await updatedAtOf()).toBe(updatedAt)
       })
 
       it('does not lower a region’s date when its newest class is unpublished', async () => {
@@ -1082,12 +1081,13 @@ describe('atlasSitemap endpoint', () => {
         expect(await regionDates()).toEqual(finished)
       })
 
-      it('dates the region a draft takes a class from when the draft is saved', async () => {
+      it('dates both regions of a draft that moves a class when the draft is saved', async () => {
         const id = await createEvent({ title: 'Moved in a draft', region: a })
         const before = await regionDates()
         await editEvent(id, { region: b }, { draft: true })
         const drafted = await regionDates()
         expect(drafted.a! > before.a!).toBe(true)
+        expect(drafted.b! > before.b!).toBe(true)
         await editEvent(id, { _status: 'published' })
         expect(await regionDates()).toEqual(drafted)
       })
