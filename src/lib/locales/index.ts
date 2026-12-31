@@ -115,7 +115,7 @@ export function matchLocale(lang: string | null | undefined): LocaleCode | null 
  * answers every `localized` field as a `{ locale: value }` map — which any consumer
  * expecting text mishandles, often by calling a string method on an object.
  */
-export function requestLocale(req: Pick<PayloadRequest, 'locale'>): LocaleCode {
+export function localeForRead(req: Pick<PayloadRequest, 'locale'>): LocaleCode {
   return req.locale && isValidLocale(req.locale) ? req.locale : DEFAULT_LOCALE
 }
 

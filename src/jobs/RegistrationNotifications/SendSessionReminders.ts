@@ -6,7 +6,7 @@ import { asLog, hasLogEntry } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { formatDateTime } from '@/lib/datetime'
 import { runClock } from '@/lib/jobs/runClock'
-import { type LocaleCode, requestLocale } from '@/lib/locales'
+import { type LocaleCode, localeForRead } from '@/lib/locales'
 import { readEventForLocale } from '@/lib/notifications/eventDetails'
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
@@ -314,7 +314,7 @@ export const SendSessionReminders: TaskConfig<'sendSessionReminders'> = {
         // The Jobs UI hands a task the triggering admin's locale, `all` included, which
         // would read every localized field back as a `{ locale: value }` map — and this copy
         // is what a registrant is mailed from when their own read finds the class gone.
-        locale: requestLocale(req),
+        locale: localeForRead(req),
         overrideAccess: true,
         req,
       })

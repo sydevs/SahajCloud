@@ -2,7 +2,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { isPublished } from '@/fields/publicUrlFields'
-import { requestLocale } from '@/lib/locales'
+import { localeForRead } from '@/lib/locales'
 import { addressOneLine } from '@/lib/notifications/eventDetails'
 import { singleLocaleParameter } from '@/lib/openapi/clientReadParametersDocs'
 import { errorResponseDoc } from '@/lib/openapi/operations'
@@ -212,7 +212,7 @@ export const eventCalendarFeed: Endpoint = {
     if (verified.status !== 'valid') return notFound()
 
     // Read before the find, which assigns the clamped value onto `req.locale`.
-    const locale = requestLocale(req)
+    const locale = localeForRead(req)
 
     // ⚠ `overrideAccess` drops every `Where` the collection would have applied, so
     // `calendarFeedAnswer` applies the visibility rules instead. The token is a grant

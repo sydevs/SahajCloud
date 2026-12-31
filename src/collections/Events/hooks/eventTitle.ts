@@ -5,7 +5,7 @@ import { text as textFieldValidation } from 'payload/shared'
 
 import { URL_RE } from '@/lib/eventQuality'
 import { autoEventTitle } from '@/lib/eventTitle/autoTitle'
-import { DEFAULT_LOCALE, requestLocale } from '@/lib/locales'
+import { DEFAULT_LOCALE, localeForRead } from '@/lib/locales'
 import {
   isEmptyText,
   pickTranslation,
@@ -25,7 +25,7 @@ export const eventTitleFallback = ({ data, req }: TranslationFallbackArgs) =>
     schedule: data.schedule,
     languages: data.languages as string[] | undefined,
     req,
-    locale: requestLocale(req),
+    locale: localeForRead(req),
   })
 
 /**

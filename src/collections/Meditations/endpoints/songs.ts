@@ -2,7 +2,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { emptyPaginatedResponse, requireActiveClient } from '@/lib/endpoints'
-import { requestLocale } from '@/lib/locales'
+import { localeForRead } from '@/lib/locales'
 import { selectParameter } from '@/lib/openapi/clientReadParametersDocs'
 import {
   CLIENT_FORBIDDEN,
@@ -145,7 +145,7 @@ export const meditationSongs: Endpoint = {
       select: findSelect,
       depth: 0,
       limit: SONG_LIMIT,
-      locale: requestLocale(req),
+      locale: localeForRead(req),
       req: asTrustedReq(req),
     })
 

@@ -12,7 +12,7 @@ import {
   shapeLecture,
   type LecturePlayerData,
 } from '@/lib/lectures/lectureShape'
-import { requestLocale } from '@/lib/locales'
+import { localeForRead } from '@/lib/locales'
 import { recomputeWeightsForMeditation } from '@/lib/meditations/nodeWeights'
 import {
   audiencesIdsParam,
@@ -205,7 +205,7 @@ export const meditationLectures: Endpoint = {
       pagination: false,
       select: CANDIDATE_SELECT,
       populate: LECTURE_FEED_POPULATE,
-      locale: requestLocale(req),
+      locale: localeForRead(req),
       req: asTrustedReq(req),
     })
 
@@ -294,7 +294,7 @@ export const meditationLectures: Endpoint = {
         pagination: false,
         select: CANDIDATE_SELECT,
         populate: LECTURE_FEED_POPULATE,
-        locale: requestLocale(req),
+        locale: localeForRead(req),
         req: asTrustedReq(req),
       })
       return fallbackDocs as Lecture[]

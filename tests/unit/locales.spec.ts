@@ -12,7 +12,7 @@ import {
   buildPayloadLocales,
   localeForLanguage,
   matchLocale,
-  requestLocale,
+  localeForRead,
   LOCALES,
 } from '../../src/lib/locales'
 
@@ -116,10 +116,10 @@ describe('localeForLanguage', () => {
   })
 })
 
-describe('requestLocale', () => {
+describe('localeForRead', () => {
   it('takes the locale the request names', () => {
-    expect(requestLocale({ locale: 'es' })).toBe('es')
-    expect(requestLocale({ locale: 'pt-BR' })).toBe('pt-BR')
+    expect(localeForRead({ locale: 'es' })).toBe('es')
+    expect(localeForRead({ locale: 'pt-BR' })).toBe('pt-BR')
   })
 
   /**
@@ -128,11 +128,11 @@ describe('requestLocale', () => {
    * calling a string method on an object. Payload keeps it verbatim on `req.locale`.
    */
   it('answers the default for `all`, which names no single language', () => {
-    expect(requestLocale({ locale: 'all' })).toBe('en')
+    expect(localeForRead({ locale: 'all' })).toBe('en')
   })
 
   it('answers the default for a code that is no locale, and for none at all', () => {
-    expect(requestLocale({ locale: 'zz' })).toBe('en')
-    expect(requestLocale({ locale: undefined })).toBe('en')
+    expect(localeForRead({ locale: 'zz' })).toBe('en')
+    expect(localeForRead({ locale: undefined })).toBe('en')
   })
 })

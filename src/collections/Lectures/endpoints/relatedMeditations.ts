@@ -4,7 +4,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 import { z } from 'zod'
 
 import { commaSeparatedIntIds, parseQuery, requireActiveClient } from '@/lib/endpoints'
-import { requestLocale } from '@/lib/locales'
+import { localeForRead } from '@/lib/locales'
 import {
   MEDITATION_CARD_POPULATE,
   MEDITATION_CARD_SELECT,
@@ -149,7 +149,7 @@ export const lectureRelatedMeditations: Endpoint = {
       }
     }
 
-    const locale = requestLocale(req)
+    const locale = localeForRead(req)
     const logger = req.payload.logger
 
     // Fetched once for relevance ranking and reused by the recency fallback below,
