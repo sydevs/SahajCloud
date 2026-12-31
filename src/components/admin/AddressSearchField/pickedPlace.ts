@@ -7,7 +7,7 @@
  */
 
 import { getRegionOptions } from '@/lib/geography'
-import { type MapboxContextLayer, type MapboxFeature, ownIsoCode } from '@/lib/mapbox/feature'
+import { type MapboxContextLayer, mapboxFeatureSchema, ownIsoCode } from '@/lib/mapbox/feature'
 
 /** The sibling address fields a picked feature fills, by field name. */
 interface PickedAddress {
@@ -54,7 +54,8 @@ function resolveRegionCode(
 }
 
 /**
- * Read a picked feature into the values the field writes.
+ * Read a picked feature into the values the field writes, or null where Mapbox
+ * answered with a shape this app does not know.
  *
  * ⚠ **The street is the `address` context layer, not a property of its own.**
  * Search Box answered with `properties.address`; v6 has no such key, and a
@@ -62,22 +63,29 @@ function resolveRegionCode(
  * feature's own `name` is what stands in, which for a street or a town is that
  * street or town.
  */
-export function readPickedPlace(feature: MapboxFeature): PickedPlace {
+export function readPickedPlace(picked: unknown): PickedPlace | null {
+  // ⚠ **`unknown`, because the browser geocoder's answer is as unchecked as the
+  // server's.** The library types `onRetrieve` with a `GeocodingFeature` it never
+  // validates, so taking that type here would assert the shape rather than read it.
+  const parsed = mapboxFeatureSchema.safeParse(picked)
+  if (!parsed.success) return null
+
+  const feature = parsed.data
   const properties = feature.properties
-  const context = properties?.context
+  const context = properties.context
   const coordinates = feature.geometry?.coordinates
   const countryCode = context?.country?.country_code
   return {
     address: {
-      street: context?.address?.name ?? properties?.name,
+      street: context?.address?.name ?? properties.name,
       city: context?.place?.name,
       region: resolveRegionCode(context?.region, countryCode),
       country: countryCode,
       postCode: context?.postcode?.name,
       ...(coordinates ? { longitude: coordinates[0], latitude: coordinates[1] } : {}),
     },
-    name: properties?.name,
-    mapboxId: properties?.mapbox_id,
+    name: properties.name,
+    mapboxId: properties.mapbox_id,
     isoCode: ownIsoCode(feature),
   }
 }
