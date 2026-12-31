@@ -121,9 +121,7 @@ on `req.context.fixture`** — mail, a queued job, a vendor call:
 | `Lectures/hooks/populateFromNirmalaVidya.ts`                             | fetch the lecture from Nirmala Vidya    |
 
 **A new hook with an outside effect owes the same early return.** An image still uploads through
-the app, with the `preview-` prefix, so the nightly sweep can reap it. The sitemap date
-stamps (`src/lib/atlas/`) stand down too: a load records no change, so `contentChangedAt` is what
-an entry names, or empty.
+the app, with the `preview-` prefix, so the nightly sweep can reap it.
 
 **`direct`** writes a row beneath every hook with `payload.db`, for a state only a paid or external
 path reaches — a Cloudflare Stream clip (`stream.ts`), a vendor's verdict. Say which in its

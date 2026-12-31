@@ -1,15 +1,16 @@
-import type { PayloadRequest, SelectType } from 'payload'
+import type { PayloadRequest } from 'payload'
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 
 /**
- * `contentChangedAt` (#1427): stamped only for a change a visitor can see, and read against the
- * live row where `originalDoc` is a pending draft. The database half is in
- * `tests/int/atlas-sitemap.int.spec.ts`.
+ * `contentChangedAt` (#1427): dated now by a change a visitor can see, read against the live row
+ * where `originalDoc` is a pending draft, and otherwise left out of the write, so the stored date
+ * stands. The database half is in `tests/int/atlas-sitemap.int.spec.ts`.
  */
 const STORED = '2026-12-01T00:00:00.000Z'
+const NOW = '2026-12-31T12:00:00.000Z'
 
 const collection = (drafts: boolean) =>
   ({
@@ -17,9 +18,16 @@ const collection = (drafts: boolean) =>
     versions: drafts ? { drafts: true } : false,
     flattenedFields: [
       { name: 'title', type: 'text', virtual: true },
-      { name: 'titleTranslations', type: 'array', flattenedFields: [] },
+      {
+        name: 'titleTranslations',
+        type: 'array',
+        custom: { translationRowsOf: 'title' },
+        flattenedFields: [],
+      },
       { name: 'website', type: 'text' },
       { name: 'label', type: 'text' },
+      { name: 'qualityOpenCount', type: 'number' },
+      { name: 'publicStatus', type: 'select' },
       {
         name: 'schedule',
         type: 'group',
@@ -31,7 +39,14 @@ const collection = (drafts: boolean) =>
     ],
   }) as never
 
-const PAGE: SelectType = { title: true, website: true, schedule: true }
+const WATCHED = {
+  title: true,
+  website: true,
+  schedule: true,
+  publicStatus: true,
+  // Off, as the Regions mount leaves `name` to `nameRegion`.
+  label: false,
+}
 
 const row = (extra: Record<string, unknown> = {}) => ({
   id: 7,
@@ -44,29 +59,24 @@ const row = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
-const run = async (args: {
+/** One save, whose `data` is the stored document with the write laid over it, as Payload has it. */
+const save = async (args: {
   data: Record<string, unknown>
   originalDoc?: Record<string, unknown>
   operation?: 'create' | 'update'
   drafts?: boolean
-  user?: { collection: string } | null
-  published?: Record<string, unknown>
-  context?: Record<string, unknown>
+  live?: Record<string, unknown>
 }) => {
-  const findByID = vi.fn().mockResolvedValue(args.published)
-  const req = {
-    context: args.context ?? {},
-    user: args.user ?? null,
-    payload: { findByID },
-  } as unknown as PayloadRequest
-  const result = await stampContentChange(PAGE)({
+  const findByID = vi.fn().mockResolvedValue(args.live)
+  const req = { context: {}, user: { collection: 'managers' }, payload: { findByID } }
+  const result = await stampContentChange(WATCHED)({
     collection: collection(args.drafts ?? true),
     data: args.data,
     operation: args.operation ?? 'update',
-    originalDoc: args.originalDoc,
-    req,
+    originalDoc: args.originalDoc ?? {},
+    req: req as unknown as PayloadRequest,
   } as never)
-  return { result: result as Record<string, unknown>, findByID }
+  return { date: (result as { contentChangedAt?: unknown }).contentChangedAt, findByID }
 }
 
 describe('contentChangedAtField', () => {
@@ -78,99 +88,71 @@ describe('contentChangedAtField', () => {
 })
 
 describe('stampContentChange', () => {
-  it('stamps a page created published, and not a draft', async () => {
-    const created = await run({ data: { _status: 'published' }, operation: 'create' })
-    expect(created.result.contentChangedAt).toEqual(expect.any(String))
-    const drafted = await run({ data: { _status: 'draft' }, operation: 'create' })
-    expect(drafted.result.contentChangedAt).toBeNull()
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(NOW) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('keeps the stored date for a re-save that spells the same values another way', async () => {
-    const { result, findByID } = await run({
-      originalDoc: row(),
-      data: row({
-        schedule: { firstDate: '2026-12-17T10:00:00+00:00' },
-        // A manager's read pads an empty row per language offered.
+  it.each<[string, Record<string, unknown>, Record<string, unknown>?]>([
+    ['a plain field', { website: 'https://example.com/new' }],
+    ['a translation row', { titleTranslations: [{ language: 'en', value: 'Morning' }] }],
+    ['a removed translation', { titleTranslations: [] }],
+    ['a field in a group', { schedule: { firstDate: '2026-12-18T10:00:00.000Z' } }],
+    ['its return to public view', { publicStatus: 'public' }, { publicStatus: 'trashed' }],
+  ])('dates a page by a change to %s', async (_name, change, stored = {}) => {
+    const originalDoc = row(stored)
+    const { date, findByID } = await save({ originalDoc, data: { ...originalDoc, ...change } })
+    expect(date).toBe(NOW)
+    expect(findByID).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a field its mount turns off', { label: 'b' }],
+    ['a field no page shows', { qualityOpenCount: 2 }],
+    ['a computed field', { title: 'Computed' }],
+    [
+      'a computed field in a group',
+      { schedule: { ...row().schedule, upcomingDates: ['2026-12-27T10:00:00Z'] } },
+    ],
+    ['the same instant spelled another way', { schedule: { firstDate: '2026-12-17T10:00:00Z' } }],
+    [
+      // A manager's read pads an empty row per language offered.
+      'regenerated row ids and a padded row',
+      {
         titleTranslations: [
           { id: 'z', language: 'en', value: 'Evening' },
           { language: 'fr', value: null },
         ],
-      }),
-      user: { collection: 'managers' },
-    })
-    expect(result.contentChangedAt).toBe(STORED)
+      },
+    ],
+  ])('leaves the stored date for %s', async (_name, change) => {
+    const { date, findByID } = await save({ originalDoc: row(), data: row(change) })
+    expect(date).toBeUndefined()
     expect(findByID).not.toHaveBeenCalled()
   })
 
-  it('stamps a change to a field a page shows, in a row or in a group', async () => {
-    for (const change of [
-      { website: 'https://example.com/new' },
-      { titleTranslations: [{ language: 'en', value: 'Morning' }] },
-      { schedule: { firstDate: '2026-12-18T10:00:00.000Z' } },
-    ]) {
-      const { result } = await run({ originalDoc: row(), data: row(change) })
-      expect(result.contentChangedAt).not.toBe(STORED)
-    }
-  })
-
-  it('ignores a field no page shows, and a computed one', async () => {
-    const { result } = await run({
-      originalDoc: row({ label: 'a', title: 'x' }),
-      data: row({ label: 'b', title: 'y' }),
-    })
-    expect(result.contentChangedAt).toBe(STORED)
-  })
-
-  it('ignores a computed field inside a group, as a whole-document save carries it stale', async () => {
-    const { result } = await run({
-      originalDoc: row({
-        schedule: {
-          firstDate: '2026-12-17T10:00:00.000Z',
-          upcomingDates: ['2026-12-20T10:00:00Z'],
-        },
-      }),
-      data: row({
-        schedule: {
-          firstDate: '2026-12-17T10:00:00.000Z',
-          upcomingDates: ['2026-12-27T10:00:00Z'],
-        },
-      }),
-    })
-    expect(result.contentChangedAt).toBe(STORED)
-  })
-
-  it('stamps a page restored from the trash, and not a save that leaves it there', async () => {
-    const gone = '2026-12-18T00:00:00.000Z'
-    const trashed = { deletedAt: gone, publicStatus: 'trashed' }
-    const restored = await run({
-      originalDoc: row(trashed),
-      data: row({ deletedAt: null }),
-    })
-    expect(restored.result.contentChangedAt).not.toBe(STORED)
-    const still = await run({
-      originalDoc: row(trashed),
-      data: row(trashed),
-    })
-    expect(still.result.contentChangedAt).toBe(STORED)
-  })
-
-  it('leaves a draft save alone, whatever it changes', async () => {
-    const { result } = await run({
+  it('dates a page created published, and not a draft, whatever it changes', async () => {
+    const created = await save({ data: row(), operation: 'create' })
+    expect(created.date).toBe(NOW)
+    const drafted = await save({ data: row({ _status: 'draft' }), operation: 'create' })
+    expect(drafted.date).toBeUndefined()
+    const saved = await save({
       originalDoc: row(),
       data: row({ _status: 'draft', website: 'https://example.com/draft' }),
     })
-    expect(result.contentChangedAt).toBe(STORED)
+    expect(saved.date).toBeUndefined()
   })
 
   it('compares a publish with the live row, not the pending draft', async () => {
-    // The draft changed the website; the publish names only its status, so `data` carries the draft.
-    const draft = row({ _status: 'draft', website: 'https://example.com/draft' })
-    const changed = await run({
-      originalDoc: draft,
-      data: { ...draft, _status: 'published' },
-      published: row(),
-    })
-    expect(changed.findByID).toHaveBeenCalledWith(
+    // The publish names only its status, so `data` carries the draft's edits.
+    const publish = (draft: Record<string, unknown>) =>
+      save({ originalDoc: draft, data: { ...draft, _status: 'published' }, live: row() })
+
+    const edited = await publish(row({ _status: 'draft', website: 'https://example.com/draft' }))
+    expect(edited.date).toBe(NOW)
+    expect(edited.findByID).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 7,
         draft: false,
@@ -178,66 +160,18 @@ describe('stampContentChange', () => {
         req: expect.objectContaining({ user: null }),
       }),
     )
-    expect(changed.result.contentChangedAt).not.toBe(STORED)
-
-    // A pending draft that changed nothing a visitor sees goes live without a new date.
-    const quiet = row({ _status: 'draft', label: 'only a label' })
-    const unchanged = await run({
-      originalDoc: quiet,
-      data: { ...quiet, _status: 'published' },
-      published: row(),
-    })
-    expect(unchanged.result.contentChangedAt).toBe(STORED)
-  })
-
-  it('stamps the first publication of a page that was a draft, reading nothing', async () => {
-    const draft = row({ _status: 'draft', publicStatus: 'draft', contentChangedAt: null })
-    const { result, findByID } = await run({
-      originalDoc: draft,
-      data: { ...draft, _status: 'published', publicStatus: 'public' },
-    })
-    expect(result.contentChangedAt).toEqual(expect.any(String))
-    expect(findByID).not.toHaveBeenCalled()
-  })
-
-  it('reads nothing extra for a job, which has every row', async () => {
-    const { result, findByID } = await run({ originalDoc: row(), data: row(), user: null })
-    expect(findByID).not.toHaveBeenCalled()
-    expect(result.contentChangedAt).toBe(STORED)
-  })
-
-  it('leaves a fixture load’s data as its entry has it', async () => {
-    const data = { _status: 'published', contentChangedAt: STORED }
-    const { result } = await run({ data, operation: 'create', context: { fixture: true } })
-    expect(result).toEqual(data)
-  })
-
-  it('claims no change for a row with none recorded, when a save changes nothing', async () => {
-    const { result } = await run({
-      originalDoc: row({ contentChangedAt: null }),
-      data: row({ contentChangedAt: null }),
-    })
-    expect(result.contentChangedAt).toBeNull()
-  })
-
-  it('dates a collection without drafts by its first save and its changes', async () => {
-    const created = await run({ data: {}, operation: 'create', drafts: false })
-    expect(created.result.contentChangedAt).toEqual(expect.any(String))
-    const resaved = await run({
-      drafts: false,
-      originalDoc: { id: 7, website: 'a', contentChangedAt: STORED },
-      data: { website: 'a' },
-    })
-    expect(resaved.result.contentChangedAt).toBe(STORED)
+    const relabelled = await publish(row({ _status: 'draft', label: 'Internal' }))
+    expect(relabelled.date).toBeUndefined()
   })
 
   it('takes a status a body names for no status where the collection has no drafts', async () => {
     // A region has no `_status`, but a body may carry one, and a draft would freeze its date.
-    const { result } = await run({
+    const originalDoc = { id: 7, website: 'a', contentChangedAt: STORED }
+    const { date } = await save({
       drafts: false,
-      originalDoc: { id: 7, website: 'a', contentChangedAt: STORED },
-      data: { website: 'b', _status: 'draft' },
+      originalDoc,
+      data: { ...originalDoc, website: 'b', _status: 'draft' },
     })
-    expect(result.contentChangedAt).not.toBe(STORED)
+    expect(date).toBe(NOW)
   })
 })

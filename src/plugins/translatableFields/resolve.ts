@@ -1,9 +1,6 @@
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { isRecord } from '@/lib/utilities/isRecord'
 
-/** The suffix `translatableFieldsPlugin` gives a translatable field's rows: `title` → `titleTranslations`. */
-export const ROWS_SUFFIX = 'Translations'
-
 /** One stored translation of a field. */
 export interface TranslationRow<V = unknown> {
   id?: string | null

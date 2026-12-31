@@ -198,7 +198,7 @@ export type AtlasSitemapUrl = {
   loc: string
   /**
    * ISO 8601 instant the page last changed in a way a visitor can see — `<lastmod>`. On every
-   * row (#1427): a page that never changed since it was created carries its creation.
+   * row (#1427): a page with no recorded change carries its creation.
    */
   lastmod: string
   /**

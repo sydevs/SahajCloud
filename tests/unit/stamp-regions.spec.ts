@@ -2,182 +2,108 @@ import type { PayloadRequest } from 'payload'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  rememberListing,
-  stampRegionsOnDelete,
-  stampRegionsOnListing,
-} from '@/collections/Events/hooks/stampRegions'
-import { stampParentsOnMove } from '@/collections/Regions/hooks/stampParentsOnMove'
+import { stampRegionLeft, stampRegionOnDelete } from '@/collections/Events/hooks/stampRegions'
+import { stampMovedRegion } from '@/collections/Regions/hooks/stampMovedRegion'
 
 /**
- * Which regions a class's write stamps (#1427): the one it left and the one it joined, only when
- * what its list shows changes, and nothing is read or written for a write that cannot.
+ * Which regions a write dates beneath the hooks (#1427): the one whose list a class left, and both
+ * ends of a region's move, each with its ancestors. A write that empties no list reads nothing.
  */
 const request = (stored?: Record<string, unknown>) => {
-  const find = vi.fn().mockResolvedValue({ docs: [] })
-  const findByID = vi.fn().mockResolvedValue(stored)
+  // Region 3 is in country 1. Every other id stands alone.
+  const find = vi.fn().mockResolvedValue({
+    docs: [
+      { id: 1, breadcrumbs: [{ doc: 1 }] },
+      { id: 3, breadcrumbs: [{ doc: 1 }, { doc: 3 }] },
+    ],
+  })
   const updateMany = vi.fn()
-  const req = {
-    context: {},
-    payload: { find, findByID, db: { updateMany }, logger: { warn: vi.fn() } },
-  } as unknown as PayloadRequest
-  return { req, find, findByID, updateMany }
+  const findByID = vi.fn().mockResolvedValue(stored)
+  const req = { context: {}, payload: { find, findByID, db: { updateMany } } }
+  return {
+    req: req as unknown as PayloadRequest,
+    find,
+    stamped: () => updateMany.mock.calls.map(([args]) => args.where.id.in),
+    updateMany,
+  }
 }
 
 const listed = (region: number, extra: Record<string, unknown> = {}) => ({
   id: 7,
-  _status: 'published',
   publicStatus: 'public',
   region,
   ...extra,
 })
-const unlisted = (region: number) => listed(region, { _status: 'draft', publicStatus: 'draft' })
-/** A pending draft over a public class, whose live row still stands. */
-const pending = (region: number) => listed(region, { _status: 'draft' })
+const unlisted = (region: number) => listed(region, { publicStatus: 'draft' })
 
-/**
- * One update, as Payload runs it: `data` is the stored document with the write laid over it, and
- * `doc` is `{ id }`, as a caller's narrow `select` leaves it.
- */
-const update = async (
-  req: PayloadRequest,
-  originalDoc: Record<string, unknown>,
-  named: Record<string, unknown>,
-) => {
-  const data = { ...originalDoc, ...named }
-  await rememberListing({ data, operation: 'update', originalDoc, req } as never)
-  await stampRegionsOnListing({ data, doc: { id: 7 }, operation: 'update', req } as never)
-}
+describe('stampRegionLeft', () => {
+  /** `doc` is `{ id }`, as a caller's narrow `select` leaves it. */
+  const save = (req: PayloadRequest, previousDoc: object, data: object) =>
+    stampRegionLeft({ data, doc: { id: 7 }, previousDoc, req } as never)
 
-/** One create, whose `originalDoc` Payload gives as `{}`. */
-const create = async (req: PayloadRequest, data: Record<string, unknown>) => {
-  await rememberListing({ data, operation: 'create', originalDoc: {}, req } as never)
-  await stampRegionsOnListing({ data, doc: { id: 7 }, operation: 'create', req } as never)
-}
-
-const remove = (req: PayloadRequest) => stampRegionsOnDelete({ id: 7, req } as never)
-
-const stamped = (updateMany: ReturnType<typeof vi.fn>) =>
-  updateMany.mock.calls.map(([args]) => args.where.id.in)
-
-describe('stampRegions hooks', () => {
   it.each([
-    ['a listed class that stays on its list', listed(3), { qualityOpenCount: 2 }],
-    ['an unlisted class that moves', unlisted(3), { region: 4 }],
-    ['a draft saved over a public class', listed(3), { _status: 'draft', region: 4 }],
-    ['a draft saved over a pending draft', pending(4), { region: 5 }],
-  ])('reads and writes nothing for %s', async (_name, originalDoc, named) => {
-    const { req, find, findByID, updateMany } = request()
-    await update(req, originalDoc, named)
+    ['a listed class that stays on its list', listed(3), listed(3, { qualityOpenCount: 2 })],
+    ['an unlisted class that moves', unlisted(3), unlisted(4)],
+    ['a class that joins a list', unlisted(3), listed(3)],
+    ['a class created on a list', {}, listed(3)],
+    // `restoreVersion` narrows `data` too.
+    ['a save whose `data` names neither field', listed(3), { id: 7 }],
+  ])('reads and writes nothing for %s', async (_name, previousDoc, data) => {
+    const { req, find, updateMany } = request()
+    await save(req, previousDoc, data)
     expect(find).not.toHaveBeenCalled()
-    expect(findByID).not.toHaveBeenCalled()
     expect(updateMany).not.toHaveBeenCalled()
   })
 
-  it('stamps the region a public class is created in, and nothing for a draft', async () => {
-    const { req, findByID, updateMany } = request()
-    await create(req, listed(3))
-    await create(req, unlisted(4))
-    expect(findByID).not.toHaveBeenCalled()
-    expect(stamped(updateMany)).toEqual([[3]])
+  it.each([
+    ['moves to another region', listed(4)],
+    ['is unpublished', listed(3, { publicStatus: 'draft' })],
+    ['is trashed', listed(3, { publicStatus: 'trashed' })],
+    ['ends', listed(3, { publicStatus: 'finished' })],
+  ])('dates the region and its ancestors when a class on its list %s', async (_name, data) => {
+    const { req, stamped, updateMany } = request()
+    await save(req, listed(3), data)
+    expect(stamped()).toEqual([[1, 3]])
+    // `updatedAt` stays, or an open region form reports a newer copy.
+    expect(updateMany.mock.calls[0]![0].data).toEqual({
+      contentChangedAt: expect.any(String),
+      updatedAt: null,
+    })
   })
+})
 
-  it('stamps both regions when a class moves', async () => {
-    const { req, updateMany } = request(listed(4))
-    await update(req, listed(3), { region: 4 })
-    expect(stamped(updateMany)).toEqual([[3, 4]])
+describe('stampRegionOnDelete', () => {
+  it('dates the region of a listed class deleted for good, and not of an unlisted one', async () => {
+    const onList = request(listed(3))
+    await stampRegionOnDelete({ id: 7, req: onList.req } as never)
+    expect(onList.stamped()).toEqual([[1, 3]])
+
+    const offList = request(unlisted(3))
+    await stampRegionOnDelete({ id: 7, req: offList.req } as never)
+    expect(offList.updateMany).not.toHaveBeenCalled()
   })
+})
 
-  it('stamps the region of a class that leaves public view, or returns to it', async () => {
-    for (const publicStatus of ['draft', 'trashed', 'finished']) {
-      const left = request(listed(3, { publicStatus }))
-      await update(left.req, listed(3), { publicStatus })
-      expect(stamped(left.updateMany), publicStatus).toEqual([[3]])
-
-      const back = request(listed(3))
-      await update(back.req, listed(3, { publicStatus }), { publicStatus: 'public' })
-      expect(stamped(back.updateMany), publicStatus).toEqual([[3]])
-    }
-  })
-
-  it('judges a pending draft’s publish by the live row, not the draft', async () => {
-    // The draft moved the class to 4; the live row, which visitors see, has it in 3.
-    const { req, findByID, updateMany } = request()
-    findByID.mockResolvedValueOnce(listed(3)).mockResolvedValueOnce(listed(4))
-    await update(req, pending(4), { _status: 'published' })
-    expect(stamped(updateMany)).toEqual([[3, 4]])
-  })
-
-  it('stamps nothing for a version restored as a draft, which leaves the live row alone', async () => {
-    // Payload hands the hooks the version's own `published`, and saves a draft.
-    const { req, updateMany } = request(listed(3))
-    await update(req, listed(3), { region: 4 })
-    expect(updateMany).not.toHaveBeenCalled()
-  })
-
-  it('forgets a refused write, so the next one on the request starts from the database', async () => {
-    const { req, findByID } = request(listed(4))
-    await rememberListing({
-      data: listed(4),
-      operation: 'update',
-      originalDoc: listed(3),
+describe('stampMovedRegion', () => {
+  const save = (req: PayloadRequest, operation: string, from: number | null, to: number | null) =>
+    stampMovedRegion({
+      data: { parent: to },
+      doc: { id: 9 },
+      operation,
+      previousDoc: operation === 'create' ? {} : { id: 9, parent: from },
       req,
     } as never)
-    await update(req, listed(3), { qualityOpenCount: 2 })
-    expect(findByID).not.toHaveBeenCalled()
+
+  it('dates the region that moved, the old parent and the new one, with their ancestors', async () => {
+    const { req, stamped } = request()
+    await save(req, 'update', 3, 5)
+    expect(stamped()).toEqual([[9, 1, 3, 5]])
   })
 
-  it('stamps the region of a listed class deleted for good, and not an unlisted one', async () => {
-    const listedClass = request(listed(3))
-    await remove(listedClass.req)
-    expect(stamped(listedClass.updateMany)).toEqual([[3]])
-
-    const unlistedClass = request(unlisted(3))
-    await remove(unlistedClass.req)
-    expect(unlistedClass.updateMany).not.toHaveBeenCalled()
-  })
-
-  it('stamps the region alone when its tree cannot be read, and leaves the save standing', async () => {
-    const { req, find, updateMany } = request()
-    find.mockRejectedValue(new Error('boom'))
-    await create(req, listed(3))
-    expect(updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: { in: [3] } }, sort: 'id' }),
-    )
-  })
-
-  it('stamps nothing for a fixture load', async () => {
-    const { req, updateMany } = request(listed(3))
-    req.context.fixture = true
-    await create(req, listed(3))
-    await update(req, unlisted(3), { publicStatus: 'public' })
-    await remove(req)
+  it('dates nothing for a region that is created or stays where it is', async () => {
+    const { req, updateMany } = request()
+    await save(req, 'create', null, 3)
+    await save(req, 'update', 3, 3)
     expect(updateMany).not.toHaveBeenCalled()
-  })
-
-  it('stamps the old and the new parent when a region moves, and nothing for a save that does not', async () => {
-    const moved = request()
-    await stampParentsOnMove({
-      data: { parent: 5 },
-      operation: 'update',
-      previousDoc: { id: 9, parent: 3 },
-      req: moved.req,
-    } as never)
-    expect(stamped(moved.updateMany)).toEqual([[3, 5]])
-
-    const kept = request()
-    await stampParentsOnMove({
-      data: { parent: 3, name: 'Renamed' },
-      operation: 'update',
-      previousDoc: { id: 9, parent: 3 },
-      req: kept.req,
-    } as never)
-    await stampParentsOnMove({
-      data: { name: 'Renamed' },
-      operation: 'update',
-      previousDoc: { id: 9, parent: 3 },
-      req: kept.req,
-    } as never)
-    expect(kept.updateMany).not.toHaveBeenCalled()
   })
 })

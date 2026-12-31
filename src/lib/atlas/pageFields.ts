@@ -13,14 +13,10 @@ import type { SelectType } from 'payload'
  * twice (#1386).
  */
 export const REGION_PAGE_FIELDS: SelectType = {
-  // Dated by `fillName`, which writes it after the save.
   name: true,
   slug: true,
   subtitle: true,
   level: true,
-  // Read by nothing: a page's path and breadcrumbs come from the region tree. Here so that a
-  // move dates the page.
-  parent: true,
   webPath: true,
 }
 

@@ -23,7 +23,6 @@ import {
   isEmptyText,
   isOfferedIn,
   pickTranslation,
-  ROWS_SUFFIX,
   type TranslationRow,
   upsertTranslation,
   writeLanguage,
@@ -172,7 +171,7 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
     const { translatable: _declared, ...custom } = field.custom as Record<string, unknown>
     const entry: Translatable = {
       path: `${prefix}${field.name}`,
-      rowsPath: `${prefix}${field.name}${ROWS_SUFFIX}`,
+      rowsPath: `${prefix}${field.name}Translations`,
       options: translatableOptions,
       isEmpty: field.type === 'richText' ? isEmptyRichText : isEmptyText,
     }
@@ -180,7 +179,7 @@ function transformFields(fields: Field[], prefix: string, found: Translatable[])
 
     const { name, label, required, hooks: _hooks, admin = {}, ...valueField } = field
     const rows: ArrayField = {
-      name: `${name}${ROWS_SUFFIX}`,
+      name: `${name}Translations`,
       type: 'array',
       label: label ?? toWords(name),
       admin: {

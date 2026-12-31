@@ -78,7 +78,7 @@ import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
 import { stampPublicStatus } from './hooks/stampPublicStatus'
-import { rememberListing, stampRegionsOnDelete, stampRegionsOnListing } from './hooks/stampRegions'
+import { stampRegionLeft, stampRegionOnDelete } from './hooks/stampRegions'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
@@ -212,13 +212,13 @@ export const Events: CollectionConfig = {
       stampEventLabel,
       stampEventQuality,
       stampPublicStatus,
-      stampContentChange(EVENT_PAGE_FIELDS),
-      rememberListing,
+      // No page shows `publicStatus`, but a class that comes into public view dates its page.
+      stampContentChange({ ...EVENT_PAGE_FIELDS, publicStatus: true }),
     ],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
-    afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization, stampRegionsOnListing],
-    beforeDelete: [stampRegionsOnDelete],
+    afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization, stampRegionLeft],
+    beforeDelete: [stampRegionOnDelete],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   endpoints: [verifyEventAction, eventsGeoJson, registrationsCsv, eventCalendarFeed],
