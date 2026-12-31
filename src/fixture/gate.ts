@@ -77,9 +77,15 @@ export function refusalLine(error: unknown): string {
 /**
  * On `globalThis`, because the health route and `onInit` can sit in different
  * server bundles that each hold their own copy of this module.
+ *
+ * ⚠ **`status` is absent while a boot that threw is the only thing recorded.**
+ * `startFixtureLoad` returns early once a status is set, so a boot error
+ * written as one would pin the preview dataless for the process's life —
+ * where Payload drops a failed init's cache entry, so the next poll boots
+ * afresh and can still reach `loaded` (#1434).
  */
 const state = globalThis as {
-  __sahajFixture?: { status: FixtureStatus; refused: FixtureRefusal[] }
+  __sahajFixture?: { status?: FixtureStatus; refused: FixtureRefusal[] }
 }
 
 export const fixtureStatus = (): FixtureStatus | undefined => state.__sahajFixture?.status
@@ -88,6 +94,32 @@ export const fixtureRefusals = (): FixtureRefusal[] => state.__sahajFixture?.ref
 
 const setFixtureStatus = (status: FixtureStatus, refused: FixtureRefusal[] = []): void => {
   state.__sahajFixture = { status, refused }
+}
+
+const bootPayload = async (): Promise<unknown> => {
+  const [{ getPayload }, { default: config }] = await Promise.all([
+    import('payload'),
+    import('@payload-config'),
+  ])
+  return getPayload({ config })
+}
+
+/**
+ * Boot Payload so `onInit` starts the load, and publish what a failed boot threw.
+ *
+ * Nothing else can report it: a throw anywhere in `init`, `prodMigrations`
+ * included, means `onInit` never runs, so the load never starts and
+ * `/api/health` answered `loading` for ever with no cause to read (#1434). The
+ * error goes in `refused` and leaves the status unset — see the state above.
+ */
+export async function bootForFixture(boot: () => Promise<unknown> = bootPayload): Promise<void> {
+  try {
+    await boot()
+  } catch (error) {
+    state.__sahajFixture = {
+      refused: [{ slug: 'payload-boot', id: null, message: refusalLine(error) }],
+    }
+  }
 }
 
 /**
@@ -124,6 +156,8 @@ export function startFixtureLoad(payload: Payload): void {
     })
     .catch((error: unknown) => {
       payload.logger.error({ err: error }, '[fixture] the load stopped')
-      setFixtureStatus('failed')
+      // With no row, `failed` names nothing a cloud reader can act on — the
+      // case #1368 fixed for a refused entry and left open here (#1434).
+      setFixtureStatus('failed', [{ slug: 'fixture-load', id: null, message: refusalLine(error) }])
     })
 }

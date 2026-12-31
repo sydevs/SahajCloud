@@ -25,6 +25,16 @@ A failed row is logged in full as `[fixture] <collection> <id> failed to load`, 
 (`FixtureRefusal`, `gate.ts`). The CI annotation prints those rows, because a cloud session can
 read neither Railway's deploy log nor a gated preview, and so diagnosed nothing (#1368).
 
+**A `fixtureRefused` row is not always an entry of ours**, and the slug says which (#1434). Three
+rows name the load rather than a fixture row, because each left `loading` or a bare `failed`
+saying nothing a cloud reader could act on:
+
+| Slug            | What it is                                                                                                                                                     |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payload-boot`  | The boot threw, so `onInit` never ran and the load never started. Published while the status is still `loading`: a status would stop the next poll re-booting. |
+| `sahaj-fixture` | The advisory lock was still held when this boot's wait ran out, so it wrote nothing.                                                                           |
+| `fixture-load`  | `loadFixture` itself threw.                                                                                                                                    |
+
 ## Adding or changing an entry
 
 One file per collection, `<collection-slug>.ts`, exporting `fixture('<slug>', [...])` from
@@ -74,7 +84,8 @@ Each entry's hash — its content, its file's bytes, and for an upload the ISO w
 `payload.kv` as `fixture:<slug>:<id>`. A load creates a missing row at its id, updates a row whose
 hash moved, leaves the rest, and deletes a row at or above the floor that no entry names. **A row
 below 1,000,000 is never read or written**, and a reviewer's edit to a fixture row survives until
-that entry changes. A Postgres advisory lock serialises loads.
+that entry changes. A Postgres advisory lock serialises loads, bounded so a holder that never
+lets go ends this boot as `failed` instead of wedging it at `loading` (#1434).
 
 - **The week is in an upload's hash** because `cleanup-preview-assets` reaps a preview's upload
   after seven days whatever row points at it, so an upload is re-sent once a week.

@@ -24,6 +24,22 @@ import { FIXTURES, GLOBAL_FIXTURES } from '.'
 /** Where a fixture's `file` lives. Traced into the standalone build by `next.config.ts`. */
 export const FIXTURE_FILES_DIR = path.resolve(process.cwd(), 'src/fixture/files')
 
+/** The advisory lock one boot takes while it writes, named in its refusal row. */
+const LOCK = 'sahaj-fixture'
+
+/**
+ * How long a boot waits for {@link LOCK} before giving up.
+ *
+ * Far above the ~7 s a whole load takes, and well inside the ten minutes CI
+ * waits, so an ordinary dev reload still queues behind the boot ahead of it. An
+ * unbounded wait wedged a preview at `fixture: loading` past that deadline with
+ * nothing a cloud reader could read (#1434).
+ */
+const LOCK_WAIT_MS = 120_000
+
+/** Postgres `lock_not_available`: the wait above ran out. */
+const LOCK_TIMEOUT = '55P03'
+
 const MIME_TYPES: Record<string, string> = {
   '.csv': 'text/csv',
   '.jpg': 'image/jpeg',
@@ -275,13 +291,15 @@ function namesMissingRow(value: unknown, missing: Set<number>): boolean {
  * What the hash cannot see is what another writer did: {@link rowStanding} and
  * {@link namesMissingRow} (#1370). Each global is written after every collection, since a
  * configuration names pages, and counts as `updated` or `unchanged`. One Postgres advisory lock
- * serialises loads, so two boots — a dev reload, two replicas — never write at once.
+ * serialises loads, so two boots — a dev reload, two replicas — never write at once; a boot that
+ * waits out {@link LOCK_WAIT_MS} for it reports that and writes nothing.
  */
 export async function loadFixture(
   payload: Payload,
   fixtures: CollectionFixture[] = FIXTURES,
   globals: GlobalFixture[] = GLOBAL_FIXTURES,
   now: Date = new Date(),
+  lockWaitMs: number = LOCK_WAIT_MS,
 ): Promise<LoadReport> {
   const report: LoadReport = { created: 0, updated: 0, unchanged: 0, deleted: 0, errors: [] }
   const order = fixtureOrder(
@@ -291,8 +309,27 @@ export async function loadFixture(
   const bySlug = new Map(fixtures.map((f) => [f.slug, f]))
 
   const client = await payload.db.pool.connect()
+  let held = false
   try {
-    await client.query('SELECT pg_advisory_lock(hashtext($1))', ['sahaj-fixture'])
+    // ⚠ **On the session, not `SET LOCAL`.** There is no transaction here and the lock is
+    // the session's, so `LOCAL` would bound nothing. The `finally` below resets it, because
+    // a pooled client carries to its next borrower whatever the last one set.
+    await client.query("SELECT set_config('lock_timeout', $1, false)", [String(lockWaitMs)])
+    try {
+      await client.query('SELECT pg_advisory_lock(hashtext($1))', [LOCK])
+      held = true
+    } catch (error) {
+      if ((error as { code?: string }).code !== LOCK_TIMEOUT) throw error
+      report.errors.push({
+        slug: LOCK,
+        id: null,
+        error: new Error(
+          `another boot held this advisory lock for the whole ${lockWaitMs} ms wait, ` +
+            'so this one wrote nothing',
+        ),
+      })
+      return report
+    }
 
     const present = new Map<FixtureSlug, Set<number>>()
     for (const slug of order) present.set(slug, await existingIds(payload, slug))
@@ -390,7 +427,10 @@ export async function loadFixture(
       }
     }
   } finally {
-    await client.query('SELECT pg_advisory_unlock(hashtext($1))', ['sahaj-fixture']).catch(() => {})
+    await client.query('RESET lock_timeout').catch(() => {})
+    if (held) {
+      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [LOCK]).catch(() => {})
+    }
     client.release()
   }
   return report

@@ -55,7 +55,12 @@ repository:
 
 ⚠ **Change them on production.** A PR environment copies production's settings when Railway
 creates it, and keeps that copy for its life. Without the healthcheck, Railway routes traffic to
-a new container before its boot-time migrations finish.
+a container whose Next server is not listening yet.
+
+⚠ **It does not wait for the migrations.** In production `/api/health` answers 200 without
+importing the Payload config at all (`src/app/(payload)/api/health/route.ts`), so the first
+request that touches Payload is what boots it and runs `prodMigrations`. The healthcheck gates
+traffic on the HTTP server alone.
 
 **Serverless is the exception: only previews get it.** Production must never sleep, so
 `.github/workflows/preview-sleep.yml` turns it on for each preview's own copy after CI finishes:
