@@ -163,6 +163,50 @@ describe('deliverRegistration', () => {
 
     expect(subject).toBe('New signup for Tuesday Evening Meditation')
   })
+
+  /**
+   * The registrant's own language, and only theirs. `title` is stored per offered
+   * language, so the language the read names decides the name of the class in the
+   * subject, the body and `invite.ics` — while the manager's notice beside it keeps
+   * the default language, which is the one the admin lists the class under.
+   */
+  it('reads the class in the registrant’s language, and the manager’s in the default', async () => {
+    const { payload, sendEmail } = stubEmailPayload()
+    const locales: (string | undefined)[] = []
+    const req = {
+      payload: Object.assign(payload, {
+        findByID: async ({ collection, locale }: { collection: string; locale?: string }) => {
+          if (collection === 'managers') return MANAGER
+          locales.push(locale)
+          return locale === 'es' ? { ...EVENT, title: 'Meditación del martes' } : EVENT
+        },
+      }),
+    }
+
+    const outcome = await DELIVERERS.registration.deliver({
+      req: req as never,
+      submission: {
+        id: 7,
+        type: 'registration',
+        senderEmail: 'sam@example.com',
+        event: EVENT.id,
+        uuid: 'f0e1d2c3-b4a5-4968-8778-695a4b3c2d1e',
+        submissionData: [
+          { field: 'name', value: 'Sam Seeker' },
+          { field: 'locale', value: 'es' },
+        ],
+        activityLog: [],
+      } as unknown as UserSubmission,
+    })
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect(locales).toContain('es')
+    const [confirmation, notification] = sendEmail.mock.calls.map(([message]) => message)
+    expect(confirmation.subject).toContain('Meditación del martes')
+    expect(confirmation.to).toBe('sam@example.com')
+    expect(notification.to).toBe(MANAGER.email)
+    expect(notification.subject).toBe('New signup for Tuesday Evening Meditation')
+  })
 })
 
 /**

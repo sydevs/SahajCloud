@@ -386,6 +386,41 @@ describe('Event feedback (registrant voting)', () => {
       expect(sendEmail).not.toHaveBeenCalled()
     })
 
+    /**
+     * The sweep reads each registration on its own, so the class comes populated at that
+     * read's locale — the one language the registrant chose, not the default.
+     */
+    it('names the class in the registrant’s own language', async () => {
+      const event = await createUnverifiedEvent()
+      await payload.update({
+        collection: 'events',
+        id: event.id,
+        data: {
+          languages: ['en', 'es'],
+          titleTranslations: [
+            { language: 'en', value: 'Lantern Sitting' },
+            { language: 'es', value: 'Sesión del Farol' },
+          ],
+        },
+        context: { skipVerifyHook: true },
+        overrideAccess: true,
+      })
+      const registration = await createRegistration(event.id, {
+        startingAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        submissionData: [
+          { field: 'name', value: 'Elena' },
+          { field: 'locale', value: 'es' },
+        ],
+      })
+
+      await runJob(new Date())
+
+      const message = sendEmail.mock.calls
+        .map(([sent]) => sent as { to: string; subject: string })
+        .find((sent) => sent.to === registration.senderEmail)
+      expect(message?.subject).toContain('Sesión del Farol')
+    })
+
     it('skips registrations for verified events (nothing to ask yet)', async () => {
       const event = await testData.createEvent(payload, {
         manager: manager.id,

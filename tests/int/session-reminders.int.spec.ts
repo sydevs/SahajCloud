@@ -194,6 +194,32 @@ describe('SendSessionReminders job', () => {
     expect(emailsTo('raced@example.com')).toHaveLength(0)
   })
 
+  /**
+   * One event read cannot serve registrants in different languages: `title` is stored per
+   * offered language, so the class is named by whichever language the read asked for.
+   */
+  it('names the class in each registrant’s own language', async () => {
+    const eventId = await createEvent({
+      languages: ['en', 'es'],
+      titleTranslations: [
+        { language: 'en', value: 'Quayside Sitting' },
+        { language: 'es', value: 'Sesión del Muelle' },
+      ],
+    })
+    await createRegistration(eventId, 'ingles@example.com')
+    await createRegistration(eventId, 'espanol@example.com', {
+      submissionData: [
+        { field: 'name', value: 'Elena' },
+        { field: 'locale', value: 'es' },
+      ],
+    })
+
+    await runReminders(payload)
+
+    expect(String(emailsTo('ingles@example.com')[0].subject)).toContain('Quayside Sitting')
+    expect(String(emailsTo('espanol@example.com')[0].subject)).toContain('Sesión del Muelle')
+  })
+
   it('reminds a startingAt registrant only for that session', async () => {
     const eventId = await createEvent()
     await createRegistration(eventId, 'this-session@example.com', {

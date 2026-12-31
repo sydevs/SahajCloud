@@ -15,10 +15,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { signEventCalendarToken } from '@/collections/Events/calendarToken'
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
+import { plainTextToLexical } from '@/lib/richEditor/plainTextToLexical'
 import { signUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
 import { withActor } from '@/lib/stateMachine/actor'
 
-import { createAnonRestClient, type RestClient } from '../utils/restRequest'
+import { createAnonRestClient, createRestClient, type RestClient } from '../utils/restRequest'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
@@ -37,6 +38,9 @@ const weekly = (hour: number) => ({
   recurrenceType: 'WEEKLY',
   weekdays: ['TU'],
 })
+
+/** `LexicalValue` is an interface, which the generated rich-text type's index signature refuses. */
+const rich = (text: string) => plainTextToLexical(text) as never
 
 /** The VEVENT block alone — VTIMEZONE carries an `X-LIC-LOCATION` of its own. */
 const vevent = (ics: string) => ics.slice(ics.indexOf('BEGIN:VEVENT'), ics.indexOf('END:VEVENT'))
@@ -66,6 +70,7 @@ describe('event calendar feed', () => {
   let payload: Payload
   let cleanup: () => Promise<void>
   let anon: RestClient
+  let asManager: RestClient
   let secret: string
   let managerId: number
   let regionId: number
@@ -98,6 +103,7 @@ describe('event calendar feed', () => {
     payload = testEnv.payload
     cleanup = testEnv.cleanup
     anon = createAnonRestClient(testEnv)
+    asManager = await createRestClient(testEnv)
     secret = payload.secret
 
     managerId = (await testData.createManager(payload)).id
@@ -438,6 +444,103 @@ describe('event calendar feed', () => {
 
       await trash(new Date(Date.now() - 91 * DAY_MS).toISOString())
       expect((await anon(await feedPath(event.id))).status).toBe(404)
+    })
+  })
+
+  /**
+   * A class is stored once per offered language, so the read that loads it decides what
+   * the document says. The feed answers a calendar server, which sends no locale of its
+   * own — so the address `calendarFeedUrl` hands out carries its reader's.
+   */
+  describe('the language of the class', () => {
+    let eventId: number
+
+    beforeAll(async () => {
+      const event = await createClass({
+        languages: ['en', 'es'],
+        titleTranslations: [
+          { language: 'en', value: 'Harbour Sitting' },
+          { language: 'es', value: 'Sesión del Puerto' },
+        ],
+        descriptionTranslations: [
+          { language: 'en', value: rich('An hour of stillness by the water.') },
+          { language: 'es', value: rich('Una hora de quietud junto al agua.') },
+        ],
+        eventType: 'offline',
+        address: {
+          street: '4 Harbour Walk',
+          city: 'Southampton',
+          country: 'United Kingdom',
+          latitude: 50.9,
+          longitude: -1.4,
+        },
+        schedule: weekly(11),
+      })
+      eventId = event.id
+      // `address.city` is localized, so its Spanish name is a write in that locale, not
+      // a translation row.
+      await payload.update({
+        collection: 'events',
+        id: eventId,
+        locale: 'es',
+        data: { address: { city: 'Southampton (ES)' } },
+      })
+    })
+
+    it('names the class, its description and its town in the locale the request names', async () => {
+      const spanish = (await anon(`${await feedPath(eventId)}?locale=es`)).raw
+
+      expect(property(spanish, 'SUMMARY')).toBe('Sesión del Puerto')
+      expect(vevent(spanish)).toContain('Una hora de quietud junto al agua.')
+      expect(property(spanish, 'LOCATION')).toContain('Southampton (ES)')
+    })
+
+    it('answers the original where the request names no locale', async () => {
+      const english = (await anon(await feedPath(eventId))).raw
+
+      expect(property(english, 'SUMMARY')).toBe('Harbour Sitting')
+      expect(property(english, 'LOCATION')).toContain('Southampton')
+      expect(property(english, 'LOCATION')).not.toContain('(ES)')
+    })
+
+    /**
+     * ⚠ `?locale=all` reaches the handler verbatim, and a localized address would come
+     * back as a `{ en: … }` map `addressOneLine` calls `.trim()` on — a 500 on a route
+     * with no credential.
+     */
+    it('clamps `locale=all` to the default language rather than answering a map', async () => {
+      const response = await anon(`${await feedPath(eventId)}?locale=all`)
+
+      expect(response.status).toBe(200)
+      expect(property(response.raw, 'SUMMARY')).toBe('Harbour Sitting')
+      expect(property(response.raw, 'LOCATION')).toContain('Southampton')
+    })
+
+    it('ignores a locale the CMS does not serve', async () => {
+      const response = await anon(`${await feedPath(eventId)}?locale=qq`)
+
+      expect(response.status).toBe(200)
+      expect(property(response.raw, 'SUMMARY')).toBe('Harbour Sitting')
+    })
+
+    /**
+     * The whole point of the suffix: Apple, Google and both Outlook hosts fetch this
+     * address with no query of their own, so the language has to be on the address.
+     */
+    it('mints an address that keeps answering in its reader’s language', async () => {
+      const read = await asManager(`/api/events/${eventId}?locale=es&select[calendarFeedUrl]=true`)
+      const minted = read.body.calendarFeedUrl as string
+
+      expect(minted).toContain('?locale=es')
+      const url = new URL(minted)
+      const answered = await anon(`${url.pathname}${url.search}`)
+      expect(property(answered.raw, 'SUMMARY')).toBe('Sesión del Puerto')
+    })
+
+    it('mints a bare address for a reader who names no locale', async () => {
+      const read = await asManager(`/api/events/${eventId}?select[calendarFeedUrl]=true`)
+
+      expect(read.body.calendarFeedUrl as string).not.toContain('?locale=')
     })
   })
 
