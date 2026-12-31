@@ -107,7 +107,7 @@ gh pr view <n> --json mergeable,mergeStateStatus
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full documentation.
 
-- **Deploy**: push to the branch. Railway builds and deploys it. Migrations apply in-process on boot, via `prodMigrations` in `src/payload.config.ts`.
+- **Deploy**: push to the branch. Railway builds and deploys it. Migrations apply in-process on Payload's first boot, via `prodMigrations` in `src/payload.config.ts`.
 
 ## Project Structure
 
