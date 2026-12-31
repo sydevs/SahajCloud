@@ -599,7 +599,7 @@ export async function lookupAddressNames(args: {
   if (first.status !== 'found') return first
 
   const names: Record<string, PlaceNames> = { en: placeNamesOf(first.feature) }
-  const place = first.feature.properties?.context?.place
+  const place = first.feature.properties.context?.place
   for (const [language, translation] of Object.entries(place?.translations ?? {})) {
     if (language !== 'en') names[language] = { street: null, city: translation?.name ?? null }
   }
@@ -623,8 +623,8 @@ export async function lookupAddressNames(args: {
 function placeNamesOf(feature: MapboxFeature): PlaceNames {
   const properties = feature.properties
   return {
-    street: properties?.context?.address?.name ?? properties?.name ?? null,
-    city: properties?.context?.place?.name ?? null,
+    street: properties.context?.address?.name ?? properties.name ?? null,
+    city: properties.context?.place?.name ?? null,
   }
 }
 
