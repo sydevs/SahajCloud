@@ -640,10 +640,10 @@ describe('Role-Based Access Control', () => {
       })
 
     /** A published event moved into the subtree, and the version still naming a region outside it. */
-    const eventWithOutsideVersion = async () => {
+    const eventWithOutsideVersion = async (managerId: number = fillerId) => {
       const event = await testData.createEvent(payload, {
         region: otherVenueId,
-        manager: fillerId,
+        manager: managerId,
         _status: 'published',
       })
       await payload.update({ collection: 'events', id: event.id, data: { region: cityId } })
@@ -1247,6 +1247,24 @@ describe('Role-Based Access Control', () => {
           id: versionId,
           user: managerUser(atlasManager),
           overrideAccess: true,
+        }),
+      ).rejects.toThrow(/inside your own area/)
+      const stored = await payload.findByID({ collection: 'events', id: eventId, depth: 0 })
+      expect(relationId(stored.region)).toBe(cityId)
+    })
+
+    // The derived `readVersions` grant is `update` translated onto `version.*`, and events'
+    // `update` admits `manager == user` beside the owned subtree — so a version naming this
+    // manager passes the read, and the hook judges the region it would store. The real path.
+    it('refuses restoring an out-of-area version of an event it manages', async () => {
+      const { eventId, versionId } = await eventWithOutsideVersion(atlasManager.id)
+
+      await expect(
+        payload.restoreVersion({
+          collection: 'events',
+          id: versionId,
+          user: managerUser(atlasManager),
+          overrideAccess: false,
         }),
       ).rejects.toThrow(/inside your own area/)
       const stored = await payload.findByID({ collection: 'events', id: eventId, depth: 0 })

@@ -14,10 +14,9 @@ import { publicStatusOf } from '../lifecycle/publicStatus'
 export const stampPublicStatus: CollectionBeforeChangeHook = ({ data, originalDoc, context }) => {
   const merged = { ...originalDoc, ...data }
   const write = eventWriteOf(context)
-  const draftSave = write?.draft ? write.operation : undefined
   // Payload publishes a draft save that names `published`, except when restoring a version.
   const staysDraft =
-    draftSave === 'restoreVersion' || (!!draftSave && merged._status !== 'published')
+    !!write?.draft && (write.operation === 'restoreVersion' || merged._status !== 'published')
   if (!staysDraft) return { ...data, publicStatus: publicStatusOf(merged) }
 
   // A stage that takes the class down (denied, expired) outranks the stamp.

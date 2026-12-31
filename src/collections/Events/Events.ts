@@ -196,12 +196,11 @@ export const Events: CollectionConfig = {
     // goes first: it refuses for less, and the restore and proposal-accept
     // writes reach no other region check.
     beforeValidate: [keepRegionInSubtree, refuseDuplicateClass],
-    // clearRestoredDeletedAt runs first, so every hook below reads the row Payload will
-    // store rather than a restored version's columns. syncVerificationOnSave comes next: it
-    // decides the stage this save lands on, and names the writer the stage column's own guard
-    // then judges. The stamping hooks follow because `stampEventQuality`'s skip rules and
-    // `stampPublicStatus` read the stage.
+    // syncVerificationOnSave must run before the stamps: it decides the stage this save lands
+    // on, and names the writer the stage column's own guard then judges. The stamping hooks
+    // follow because `stampEventQuality`'s skip rules and `stampPublicStatus` read the stage.
     beforeChange: [
+      // Ahead of all of them, so each reads the row Payload will store.
       clearRestoredDeletedAt,
       syncVerificationOnSave,
       syncEventFullness,

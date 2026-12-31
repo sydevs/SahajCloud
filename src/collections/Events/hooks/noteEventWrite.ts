@@ -36,16 +36,16 @@ export const eventWriteOf = (context: RequestContext): EventWrite | undefined =>
   context[EVENT_WRITE] as EventWrite | undefined
 
 /**
- * Drop a restored version's `deletedAt`, so the stamps below compute from the row
- * Payload will store rather than from the version's own columns.
+ * Drop a restored version's `deletedAt`, so the stamps below compute from the row Payload
+ * will store. Payload clears that column itself, but only once the whole `beforeChange`
+ * chain has run (payload 3.97.0).
  *
- * Payload clears that column itself, but only after the whole `beforeChange` chain has run,
- * so restoring a version captured while the class was trashed stamped `publicStatus: 'trashed'`
- * and `qualityOpenCount: 0` onto a live row (payload 3.97.0).
+ * ⚠ Keyed on this module's own slot, not Payload's `req.context.isRestoringVersion`, which
+ * is untyped and never cleared — so a later write on the same request would clear the column
+ * as if it too were a restore.
  *
- * ⚠ `_status` is the sibling rewrite and is NOT normalised here. A draft restore writes no
- * row at all — only a version — so the live row keeps its status, and `stampPublicStatus`
- * branches on the draft flag instead.
+ * ⚠ `_status` is the sibling rewrite and is NOT normalised here: a draft restore writes no
+ * row, only a version, so the live row keeps its status.
  */
 export const clearRestoredDeletedAt: CollectionBeforeChangeHook = ({ context, data }) => {
   if (eventWriteOf(context)?.operation !== 'restoreVersion') return data
