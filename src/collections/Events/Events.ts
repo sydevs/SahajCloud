@@ -25,7 +25,7 @@ import { stateMachineField } from '@/fields/stateMachineField'
 import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
-import { EVENT_SELECT } from '@/lib/atlas/pageFields'
+import { EVENT_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env/server'
@@ -207,7 +207,7 @@ export const Events: CollectionConfig = {
       stampEventLabel,
       stampEventQuality,
       stampPublicStatus,
-      stampContentChange(EVENT_SELECT),
+      stampContentChange(EVENT_PAGE_FIELDS),
       rememberListing,
     ],
     // Clear the Atlas manager sidebar cache (event list and region counts)

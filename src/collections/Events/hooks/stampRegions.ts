@@ -5,85 +5,52 @@ import type {
   PayloadRequest,
 } from 'payload'
 
-import { readPublishedRow } from '@/lib/atlas/contentChange'
-import { stampRegionChains } from '@/lib/atlas/stampRegionChains'
-import type { FinishCheckInput } from '@/lib/schedule/scheduleStatus'
-import { shouldFinish } from '@/lib/schedule/scheduleStatus'
+import { readLiveRow } from '@/lib/atlas/contentChange'
+import { stampRegionChains } from '@/lib/atlas/stampRegionDates'
 import { relationId } from '@/lib/utilities/relationId'
 
-const BEFORE = 'listingBefore'
+/** The region whose list a class is on, or none. ⚠ `publicStatus` is stamped before these hooks. */
+const listedIn = (doc: { publicStatus?: unknown; region?: unknown }) =>
+  doc.publicStatus === 'public' ? relationId(doc.region) : null
 
-/**
- * The region whose list a class is on: it is published, not trashed and not finished, which is
- * what the map draws (`drawnOnMapWhere`; `shouldFinish` is that test's twin). None otherwise.
- */
-const listedIn = (doc: {
-  _status?: unknown
-  deletedAt?: unknown
-  inactive?: unknown
-  region?: unknown
-  schedule?: unknown
-}) =>
-  doc._status === 'published' && !doc.deletedAt && !shouldFinish(doc as FinishCheckInput)
-    ? relationId(doc.region)
-    : null
+const liveListing = async (req: PayloadRequest, id: number) =>
+  listedIn(await readLiveRow(req, 'events', id, { region: true, publicStatus: true }))
 
-/** The published row's listing, which is what a visitor's list is built from. */
-async function storedListing(req: PayloadRequest, id: number): Promise<number | null> {
-  return listedIn(
-    await readPublishedRow(req, 'events', id, {
-      region: true,
-      _status: true,
-      deletedAt: true,
-      inactive: true,
-      schedule: true,
-    }),
-  )
-}
+/** Each class's listing before its write, by id, where the write may change it. */
+const listingsBefore = (req: PayloadRequest) =>
+  (req.context.listingsBefore ??= new Map()) as Map<number, number | null>
 
-/** Each class's listing as its write began, by id: set before the write, forgotten after it. */
-const remembered = (req: PayloadRequest) =>
-  (req.context[BEFORE] ??= new Map<number, number | null>()) as Map<number, number | null>
-
-/**
- * `beforeChange`: remember where the **published** row stood. With drafts on, `originalDoc` is the
- * latest version, which is a pending draft and not what a visitor's list holds.
- */
+/** `beforeChange`: remember the class's listing, unless this write cannot change it. */
 export const rememberListing: CollectionBeforeChangeHook = async ({
   data,
   operation,
   originalDoc,
   req,
 }) => {
-  if (req.context.fixture || operation !== 'update' || !originalDoc) return data
-  // Payload has merged the stored values into `data`, so a published class whose write leaves its
-  // listing as it was (same status, region, trash state and finished state) stays on its list,
-  // and nothing is read or remembered.
-  const published = originalDoc._status === 'published'
-  if (
-    published &&
-    data._status === originalDoc._status &&
-    listedIn(data) === listedIn(originalDoc)
-  ) {
-    return data
-  }
+  // A create's `originalDoc` is `{}`.
+  if (operation !== 'update') return data
   const id = Number(originalDoc.id)
-  // Each write remembers its own start, and `afterChange` forgets it: a request that outlives a
-  // rolled-back write (a job) never carries a state the database did not hold.
-  remembered(req).set(id, published ? listedIn(originalDoc) : await storedListing(req, id))
+  // A write refused after this hook never reaches `afterChange`, so its entry may still be here.
+  listingsBefore(req).delete(id)
+
+  const before = listedIn(originalDoc)
+  const originalIsLive = originalDoc._status === 'published'
+  const draftOverPublic = data._status === 'draft' && data.publicStatus === 'public'
+  const unchanged = listedIn(data) === before && (originalIsLive || before === null)
+  if (draftOverPublic || unchanged) return data
+
+  // A pending draft may name another region than the live row, whose list the class is on.
+  listingsBefore(req).set(id, originalIsLive ? before : await liveListing(req, id))
   return data
 }
 
 /**
- * `afterChange`: stamp the regions a class left and those it joined, and every ancestor of each,
- * when it moves, is published, unpublished, trashed, restored or finished by an edit. Trashing a
- * class that had already finished stamps nothing: it was off the list. A region's sitemap `lastmod` is
- * the newer of its own date and its listed classes' (#1427), so a class leaving a list would lower
- * it: the region takes a date of its own at that moment. The regions are written beneath their
- * hooks (`payload.db.updateMany`), so `stampContentChange` never sees them and cannot loop.
+ * `afterChange`: stamp the region a class left and the one it joined, with their ancestors. A
+ * region's `lastmod` is the newer of its own date and its listed classes' (#1427), so a class
+ * leaving would otherwise lower it.
  *
- * ⚠ **Accepted by the owner:** a class that ends by the clock leaves its list with no write, and
- * may lower the date. A region's rename does not cascade to the pages beneath it.
+ * shortcut: a class that ends by the clock leaves its list before `ExpireEvents` marks it
+ * `finished`, so the date may dip until that job runs. Stamp from `schedule.lastDate` if it matters.
  */
 export const stampRegionsOnListing: CollectionAfterChangeHook = async ({
   data,
@@ -92,23 +59,15 @@ export const stampRegionsOnListing: CollectionAfterChangeHook = async ({
   req,
 }) => {
   const id = Number(doc.id)
-  const before = operation === 'create' ? null : remembered(req).get(id)
-  remembered(req).delete(id)
+  const before = operation === 'create' ? null : listingsBefore(req).get(id)
   if (before === undefined) return doc
-
-  // A create is whole in `data`. An update is asked of the row, which a draft save leaves as it
-  // was. Never `doc`: a caller's `select` narrows it (#1093).
-  const after = operation === 'create' ? listedIn(data) : await storedListing(req, id)
+  // Never `doc`, which a caller's `select` narrows (#1093); a version restore narrows `data` too.
+  const after = operation === 'create' ? listedIn(data) : await liveListing(req, id)
   if (before !== after) await stampRegionChains(req, [before, after])
   return doc
 }
 
-/**
- * `beforeDelete`: a listed class that is deleted for good leaves its region's list. The row is
- * still there to read, and the stamp runs in the delete's own transaction, so a refused delete
- * stamps nothing.
- */
+/** `beforeDelete`: the row is still there to read, and a refused delete rolls the stamp back. */
 export const stampRegionsOnDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
-  if (req.context.fixture) return
-  await stampRegionChains(req, [await storedListing(req, Number(id))])
+  await stampRegionChains(req, [await liveListing(req, Number(id))])
 }

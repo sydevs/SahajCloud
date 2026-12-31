@@ -6,7 +6,7 @@ import { APIError } from 'payload'
 
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
 import { getCanonicalUrl, getLocalizedUrls, localizedUrlsFor } from '@/lib/atlas/ownerPages'
-import { EVENT_CARD_SELECT, EVENT_SELECT, REGION_SELECT } from '@/lib/atlas/pageFields'
+import { EVENT_CARD_FIELDS, EVENT_PAGE_FIELDS, REGION_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { canonicalOwnerForClient } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
@@ -154,7 +154,7 @@ async function regionSeo(
     where: { slug: { equals: slug } },
     limit: 1,
     depth: 0,
-    select: REGION_SELECT,
+    select: REGION_PAGE_FIELDS,
     locale,
     overrideAccess: false,
     req,
@@ -176,7 +176,7 @@ async function regionSeo(
   // is listed in.
   const [breadcrumbs, classes, locales] = await Promise.all([
     regionBreadcrumbs(req, region.id, locale, requesting),
-    currentClassesIn(req, regionIds, EVENT_CARD_SELECT, locale),
+    currentClassesIn(req, regionIds, EVENT_CARD_FIELDS, locale),
     getAtlasLocales(req),
   ])
 
@@ -231,7 +231,7 @@ async function eventSeo(
       collection: 'events',
       id: target.id,
       depth: 0,
-      select: EVENT_SELECT,
+      select: EVENT_PAGE_FIELDS,
       locale,
       overrideAccess: false,
       req,

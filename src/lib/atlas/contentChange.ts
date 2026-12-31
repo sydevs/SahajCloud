@@ -10,7 +10,7 @@ import type {
 import { hasDraftsEnabled } from 'payload/shared'
 
 import { isRecord } from '@/lib/utilities/isRecord'
-import { isEmptyRow, ROWS_SUFFIX, withholdsRows } from '@/plugins/translatableFields/resolve'
+import { isEmptyRow, ROWS_SUFFIX } from '@/plugins/translatableFields/resolve'
 import { asSystemReq } from '@/plugins/usage/hooks'
 
 /**
@@ -18,9 +18,8 @@ import { asSystemReq } from '@/plugins/usage/hooks'
  * `GET /api/atlas/sitemap`, where `updatedAt` would move on any write: a verification, a reminder,
  * a quality count, a label refresh, a script's rewrite.
  *
- * Written by `stampContentChange`, and for a region also by a class joining or leaving its list
- * (`Events/hooks/stampRegions.ts`) or a region moving beneath it (`Regions/hooks/stampParentsOnMove.ts`).
- * Every published page has one; a row older than the column took its `createdAt` (a migration).
+ * Written by `stampContentChange`, and beneath the hooks by `stampRegions`. Empty means no visible
+ * change is recorded, and the sitemap reads the row's `createdAt` instead.
  */
 export const contentChangedAtField = (): DateField => ({
   // A fresh object per call: Payload's sanitizer mutates it, so collections cannot share one.
@@ -32,10 +31,11 @@ export const contentChangedAtField = (): DateField => ({
 })
 
 /**
- * The published row of `id`: what a visitor's page is built from, where `originalDoc` is the latest
- * *version*, a pending draft. Read as the system, so no language row is withheld.
+ * The main row of `id`, which a visitor's page is built from, trashed or unpublished included. A
+ * hook's `originalDoc` is the latest *version*, which may be a pending draft. Read as the system,
+ * so no language row is withheld.
  */
-export async function readPublishedRow(
+export async function readLiveRow(
   req: PayloadRequest,
   collection: CollectionSlug,
   id: number | string,
@@ -112,45 +112,25 @@ function differs(
 }
 
 /**
- * Whether `data` carries a language's rows anywhere — the copy a client's read withholds. Payload
- * gives every field a key on `data`, so it is an array that says the write named them.
- */
-const writesRows = (data: unknown): boolean =>
-  isRecord(data) &&
-  Object.entries(data).some(
-    ([key, value]) => (key.endsWith(ROWS_SUFFIX) && Array.isArray(value)) || writesRows(value),
-  )
-
-/**
  * `beforeChange` for a document with a public atlas page: stamp `contentChangedAt` when the save
- * changes a field of `page` (`@/lib/atlas/pageFields`, the list `GET /api/atlas/seo` reads the page
- * from), publishes the page, or restores it from the trash. A class's copy is also stored as rows
- * per language (`titleTranslations` and siblings), so those are compared too.
+ * changes a field of `page` (`@/lib/atlas/pageFields`) or brings the page into public view. A
+ * class's copy is stored as rows per language (`titleTranslations`), so those are compared too.
  *
- * ⚠ **Only a published page has a date.** A draft save leaves it alone, and publishing a page that
- * was not published stamps it. A save is compared with the **published** row where `originalDoc`
- * is not what a visitor sees: a pending draft, or read with the language rows withheld. A save
- * that changes nothing keeps the date, or the row's `createdAt` where it has none.
+ * ⚠ **Only a save that leaves the page published can move the date**, and it is compared with the
+ * **live** row: `originalDoc` is the latest version, which may be a pending draft.
  */
 export const stampContentChange =
   (page: SelectType): CollectionBeforeChangeHook =>
   async ({ collection, data, operation, originalDoc, req }) => {
-    const drafts = hasDraftsEnabled(collection)
-    // Without drafts there is no status, whatever a body names: only a published page is dated.
-    const status = drafts ? (data._status ?? originalDoc?._status ?? 'draft') : 'published'
-    const stamp = (contentChangedAt: unknown) => ({ ...data, contentChangedAt })
-    // A load records no change of its own: an entry's date stands, and a row naming none is dated
-    // from its creation.
-    if (req.context.fixture) {
-      return stamp(
-        data.contentChangedAt ??
-          originalDoc?.contentChangedAt ??
-          (status === 'published' ? (originalDoc?.createdAt ?? new Date().toISOString()) : null),
-      )
-    }
+    // A load records no change of its own: an entry's date stands.
+    if (req.context.fixture) return data
     // Never the caller's value: a form sends back the one it read.
-    if (status !== 'published') return stamp(originalDoc?.contentChangedAt ?? null)
-    if (operation === 'create' || !originalDoc) return stamp(new Date().toISOString())
+    const stamp = (contentChangedAt: unknown) => ({ ...data, contentChangedAt })
+    const drafts = hasDraftsEnabled(collection)
+    if (drafts && data._status !== 'published') return stamp(originalDoc?.contentChangedAt ?? null)
+
+    const appeared = data.publicStatus === 'public' && originalDoc?.publicStatus !== 'public'
+    if (operation === 'create' || appeared) return stamp(new Date().toISOString())
 
     // The stored fields a page shows: a computed one (`webPath`, a title) is read from its rows.
     const watched = Object.keys(page)
@@ -158,27 +138,18 @@ export const stampContentChange =
       .flatMap((name) => fieldNamed(collection.flattenedFields, name) ?? [])
       .filter((field) => !('virtual' in field && field.virtual))
 
-    const pendingDraft = drafts && originalDoc._status !== 'published'
     const row: Record<string, unknown> =
-      pendingDraft || (withholdsRows(req) && writesRows(data))
-        ? await readPublishedRow(req, collection.slug, originalDoc.id, {
+      drafts && originalDoc._status !== 'published'
+        ? await readLiveRow(req, collection.slug, originalDoc.id, {
             ...Object.fromEntries(watched.map((field) => [field.name, true])),
-            _status: true,
             contentChangedAt: true,
           })
         : originalDoc
 
     // `data` is the whole document, the stored one with this write laid over it, so a draft's
     // edits are in it when the publish names only `_status`.
-    // A restore from the trash puts the page back in front of visitors, as publishing does.
-    const restored = Boolean(originalDoc.deletedAt) && !data.deletedAt
-    const changed =
-      restored ||
-      (drafts && row._status !== 'published') ||
-      watched.some(
-        (field) => field.name in data && differs(data[field.name], row[field.name], field),
-      )
-    return stamp(
-      changed ? new Date().toISOString() : (row.contentChangedAt ?? originalDoc.createdAt ?? null),
+    const changed = watched.some(
+      (field) => field.name in data && differs(data[field.name], row[field.name], field),
     )
+    return stamp(changed ? new Date().toISOString() : (row.contentChangedAt ?? null))
   }

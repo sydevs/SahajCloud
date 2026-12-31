@@ -6,7 +6,7 @@ import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentCh
 
 /**
  * `contentChangedAt` (#1427): stamped only for a change a visitor can see, and read against the
- * published row where `originalDoc` is not it. The database half is in
+ * live row where `originalDoc` is a pending draft. The database half is in
  * `tests/int/atlas-sitemap.int.spec.ts`.
  */
 const STORED = '2026-12-01T00:00:00.000Z'
@@ -36,6 +36,7 @@ const PAGE: SelectType = { title: true, website: true, schedule: true }
 const row = (extra: Record<string, unknown> = {}) => ({
   id: 7,
   _status: 'published',
+  publicStatus: 'public',
   website: 'https://example.com',
   titleTranslations: [{ id: 'a', language: 'en', value: 'Evening' }],
   schedule: { firstDate: '2026-12-17T10:00:00.000Z' },
@@ -140,14 +141,15 @@ describe('stampContentChange', () => {
 
   it('stamps a page restored from the trash, and not a save that leaves it there', async () => {
     const gone = '2026-12-18T00:00:00.000Z'
+    const trashed = { deletedAt: gone, publicStatus: 'trashed' }
     const restored = await run({
-      originalDoc: row({ deletedAt: gone }),
+      originalDoc: row(trashed),
       data: row({ deletedAt: null }),
     })
     expect(restored.result.contentChangedAt).not.toBe(STORED)
     const still = await run({
-      originalDoc: row({ deletedAt: gone }),
-      data: row({ deletedAt: gone }),
+      originalDoc: row(trashed),
+      data: row(trashed),
     })
     expect(still.result.contentChangedAt).toBe(STORED)
   })
@@ -160,7 +162,7 @@ describe('stampContentChange', () => {
     expect(result.contentChangedAt).toBe(STORED)
   })
 
-  it('compares a publish with the published row, not the pending draft', async () => {
+  it('compares a publish with the live row, not the pending draft', async () => {
     // The draft changed the website; the publish names only its status, so `data` carries the draft.
     const draft = row({ _status: 'draft', website: 'https://example.com/draft' })
     const changed = await run({
@@ -188,37 +190,14 @@ describe('stampContentChange', () => {
     expect(unchanged.result.contentChangedAt).toBe(STORED)
   })
 
-  it('stamps the first publication of a page that was a draft', async () => {
-    const draft = row({ _status: 'draft', contentChangedAt: null })
-    const { result } = await run({
+  it('stamps the first publication of a page that was a draft, reading nothing', async () => {
+    const draft = row({ _status: 'draft', publicStatus: 'draft', contentChangedAt: null })
+    const { result, findByID } = await run({
       originalDoc: draft,
-      data: { ...draft, _status: 'published' },
-      published: draft,
+      data: { ...draft, _status: 'published', publicStatus: 'public' },
     })
     expect(result.contentChangedAt).toEqual(expect.any(String))
-  })
-
-  it('reads the published row for a client write naming rows, which its read withheld', async () => {
-    const { result, findByID } = await run({
-      originalDoc: row({ titleTranslations: undefined }),
-      data: row(),
-      user: { collection: 'clients' },
-      published: row(),
-    })
-    expect(findByID).toHaveBeenCalledTimes(1)
-    expect(result.contentChangedAt).toBe(STORED)
-  })
-
-  it('reads nothing for a client write that names no rows, which has none to misjudge', async () => {
-    // Payload gives every field a key on `data`; a withheld row is one with no value.
-    const withheld = row({ titleTranslations: undefined })
-    const { result, findByID } = await run({
-      originalDoc: withheld,
-      data: { ...withheld, registrationsFull: true },
-      user: { collection: 'clients' },
-    })
     expect(findByID).not.toHaveBeenCalled()
-    expect(result.contentChangedAt).toBe(STORED)
   })
 
   it('reads nothing extra for a job, which has every row', async () => {
@@ -227,54 +206,18 @@ describe('stampContentChange', () => {
     expect(result.contentChangedAt).toBe(STORED)
   })
 
-  it('keeps the date a fixture entry names, and dates a published one that names none', async () => {
-    const named = await run({
-      data: { _status: 'published', contentChangedAt: STORED },
-      operation: 'create',
-      context: { fixture: true },
-    })
-    expect(named.result).toEqual({ _status: 'published', contentChangedAt: STORED })
-    const unnamed = await run({
-      data: { _status: 'published' },
-      operation: 'create',
-      context: { fixture: true },
-    })
-    expect(unnamed.result.contentChangedAt).toEqual(expect.any(String))
-    const draft = await run({
-      data: { _status: 'draft' },
-      operation: 'create',
-      context: { fixture: true },
-    })
-    expect(draft.result.contentChangedAt).toBeNull()
+  it('leaves a fixture load’s data as its entry has it', async () => {
+    const data = { _status: 'published', contentChangedAt: STORED }
+    const { result } = await run({ data, operation: 'create', context: { fixture: true } })
+    expect(result).toEqual(data)
   })
 
-  it('dates a fixture update from the row, never from the clock', async () => {
+  it('claims no change for a row with none recorded, when a save changes nothing', async () => {
     const { result } = await run({
-      originalDoc: row({ contentChangedAt: null, createdAt: '2026-11-01T00:00:00.000Z' }),
-      data: row({ contentChangedAt: null, website: 'https://example.com/new' }),
-      context: { fixture: true },
-    })
-    expect(result.contentChangedAt).toBe('2026-11-01T00:00:00.000Z')
-  })
-
-  it('dates a published row with no date by its creation when a save changes nothing', async () => {
-    const created = '2026-11-01T00:00:00.000Z'
-    const { result } = await run({
-      originalDoc: row({ contentChangedAt: null, createdAt: created }),
+      originalDoc: row({ contentChangedAt: null }),
       data: row({ contentChangedAt: null }),
     })
-    expect(result.contentChangedAt).toBe(created)
-  })
-
-  it('dates a published row with no date by its creation when a pending draft changes nothing', async () => {
-    const created = '2026-11-01T00:00:00.000Z'
-    const { result } = await run({
-      originalDoc: row({ _status: 'draft', contentChangedAt: null, createdAt: created }),
-      data: row({ _status: 'published', contentChangedAt: null }),
-      published: row({ contentChangedAt: null }),
-      user: { collection: 'managers' },
-    })
-    expect(result.contentChangedAt).toBe(created)
+    expect(result.contentChangedAt).toBeNull()
   })
 
   it('dates a collection without drafts by its first save and its changes', async () => {

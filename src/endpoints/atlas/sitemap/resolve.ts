@@ -46,9 +46,8 @@ const EVENT_SELECT: SelectType = {
 }
 
 /**
- * The latest change among `docs`. Every published page carries `contentChangedAt`; `createdAt`
- * stands in only for a row written beneath the hooks, which never claims a change that did not
- * happen.
+ * The latest change among `docs`. A row with no recorded change is dated by its `createdAt`, never
+ * its `updatedAt`, which would claim a change that did not happen.
  */
 function newestOf(
   docs: readonly { contentChangedAt?: string | null; createdAt: string }[],

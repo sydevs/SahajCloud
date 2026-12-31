@@ -1,16 +1,16 @@
 import type { Payload, PayloadRequest } from 'payload'
 
-import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { atlasSeo } from '@/endpoints/atlas/seo'
 import { atlasSitemap } from '@/endpoints/atlas/sitemap'
 import type { AtlasSeoResponse, AtlasSitemapResponse } from '@/endpoints/responseTypes'
+import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { withActor } from '@/lib/stateMachine/actor'
 import type { Event } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
-import { withSchema } from '../utils/withSchema'
 
 /**
  * `GET /api/atlas/sitemap` (#650) — the half that needs a database: resolving
@@ -1011,7 +1011,7 @@ describe('atlasSitemap endpoint', () => {
       expect(otherAfter! > otherBefore!).toBe(true)
     })
 
-    it('dates a region by its own name and parent, not by its shape, bbox or managers', async () => {
+    it('dates a region by its own subtitle and parent, not by its bbox or managers', async () => {
       const own = await payload.create({
         collection: 'regions',
         overrideAccess: true,
@@ -1047,10 +1047,10 @@ describe('atlasSitemap endpoint', () => {
         collection: 'regions',
         id: own.id,
         overrideAccess: true,
-        data: { name: 'Own City Renamed' },
+        data: { subtitle: 'The old town' },
       })
-      const renamed = await dateOf()
-      expect(renamed! > first!).toBe(true)
+      const edited = await dateOf()
+      expect(edited! > first!).toBe(true)
 
       // A move changes its breadcrumbs and its path.
       const land = await createRegion({
@@ -1065,7 +1065,7 @@ describe('atlasSitemap endpoint', () => {
         overrideAccess: true,
         data: { parent: land },
       })
-      expect((await dateOf())! > renamed!).toBe(true)
+      expect((await dateOf())! > edited!).toBe(true)
     })
 
     describe('a class leaving or joining a region’s list stamps the regions', () => {
@@ -1250,35 +1250,56 @@ describe('atlasSitemap endpoint', () => {
         expect((await stamp(b))! > restored!).toBe(true)
       })
 
-      it('stamps nothing for trashing a class that had already finished, and the old regions when an edit finishes one', async () => {
-        const over = {
-          firstDate: '2020-05-01T10:00:00.000Z',
-          firstDate_tz: 'Europe/London' as const,
-        }
-        const past = await createEvent({ title: 'Long over', region: b, schedule: over })
-        const before = await regionDates()
-        await pause5()
-        await payload.update({
-          collection: 'events',
-          id: past,
-          overrideAccess: true,
-          data: { deletedAt: new Date().toISOString() },
+      it('stamps the regions once the job marks an ended class finished, and not when it is then trashed', async () => {
+        const ended = await createEvent({
+          title: 'Long over',
+          region: b,
+          schedule: { firstDate: '2020-05-01T10:00:00.000Z', firstDate_tz: 'Europe/London' },
         })
-        expect(await regionDates()).toEqual(before)
-
-        // Ending a listed class by an edit takes it off the map, so its city is dated.
-        const live = await createEvent({ title: 'About to end', region: b })
         const listed = await regionDates()
         await pause5()
         await payload.update({
           collection: 'events',
-          id: live,
+          id: ended,
           overrideAccess: true,
-          data: { schedule: { ...SCHEDULE, endingType: 'count', count: 1 } },
+          context: withActor({ skipVerifyHook: true }, EVENT_MACHINE, 'job:expireEvents'),
+          data: { verificationStage: 'finished' },
+        })
+        const finished = await regionDates()
+        expect(finished.b! > listed.b!).toBe(true)
+        expect(finished.country! > listed.country!).toBe(true)
+
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id: ended,
+          overrideAccess: true,
+          data: { deletedAt: new Date().toISOString() },
+        })
+        expect(await regionDates()).toEqual(finished)
+      })
+
+      it('stamps the live region and the new one when a pending draft that moved a class is published', async () => {
+        const id = await createEvent({ title: 'Moved in a draft', region: a })
+        const before = await regionDates()
+        await pause5()
+        await payload.update({
+          collection: 'events',
+          id,
+          draft: true,
+          overrideAccess: true,
+          data: { region: b },
+        })
+        expect(await regionDates()).toEqual(before)
+        await payload.update({
+          collection: 'events',
+          id,
+          overrideAccess: true,
+          data: { _status: 'published' },
         })
         const after = await regionDates()
-        expect(after.b! > listed.b!).toBe(true)
-        expect(after.country! > listed.country!).toBe(true)
+        expect(after.a! > before.a!).toBe(true)
+        expect(after.b! > before.b!).toBe(true)
       })
 
       it('dates a class restored from the trash', async () => {
@@ -1384,7 +1405,7 @@ describe('atlasSitemap endpoint', () => {
       })
     })
 
-    it('dates a row a fixture load wrote without a date from its creation, and every row has a lastmod', async () => {
+    it('dates a row with no recorded change by its creation, and every row has a lastmod', async () => {
       const loaded = await payload
         .create({
           collection: 'events',
@@ -1412,26 +1433,18 @@ describe('atlasSitemap endpoint', () => {
       const rows = await rowsOf()
       const row = rows.get(`/netherlands/quiet-city/${loaded}`)
       expect(row).toBeDefined()
-      const stored = (
-        await payload.findByID({ collection: 'events', id: loaded, depth: 0, overrideAccess: true })
-      ).contentChangedAt
-      expect(stored).toEqual(expect.any(String))
-      expect(row?.lastmod).toBe(stored)
+      const stored = await payload.findByID({
+        collection: 'events',
+        id: loaded,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(stored.contentChangedAt).toBeNull()
+      expect(row?.lastmod).toBe(stored.createdAt)
       expect(rows.get('/netherlands/quiet-city')?.lastmod).toEqual(expect.any(String))
       for (const [route, url] of rows) {
         expect(url.lastmod, route).toEqual(expect.any(String))
       }
-    })
-
-    it('dates a row written beneath the hooks by its creation', async () => {
-      const bare = await createEvent({ title: 'Beneath the hooks', region: quiet })
-      await withSchema(payload, (tx) =>
-        tx.execute(sql`UPDATE "events" SET "content_changed_at" = NULL WHERE "id" = ${bare}`),
-      )
-      const created = (
-        await payload.findByID({ collection: 'events', id: bare, depth: 0, overrideAccess: true })
-      ).createdAt
-      expect((await rowsOf()).get(`/netherlands/quiet-city/${bare}`)?.lastmod).toBe(created)
     })
 
     it('dates a region by the newest of itself and the classes beneath it', async () => {

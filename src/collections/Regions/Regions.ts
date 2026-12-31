@@ -15,7 +15,7 @@ import {
 import { jsonField } from '@/fields/jsonField'
 import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
-import { REGION_SELECT } from '@/lib/atlas/pageFields'
+import { REGION_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -113,7 +113,7 @@ export const Regions: CollectionConfig = {
     bbox: false,
   },
   hooks: {
-    beforeChange: [fillRegionPoint, requireCountryIsoCode, stampContentChange(REGION_SELECT)],
+    beforeChange: [fillRegionPoint, requireCountryIsoCode, stampContentChange(REGION_PAGE_FIELDS)],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [

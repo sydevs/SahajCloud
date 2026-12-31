@@ -12,14 +12,14 @@ import type { SelectType } from 'payload'
  * URL itself, through the same resolver its hook runs, so selecting it would resolve each one
  * twice (#1386).
  */
-export const REGION_SELECT: SelectType = {
+export const REGION_PAGE_FIELDS: SelectType = {
+  // Dated by `fillName`, which writes it after the save.
   name: true,
   slug: true,
   subtitle: true,
   level: true,
-  // A move changes the page's path and breadcrumbs. A read derives both from the region tree, so
-  // this only dates the move. The parents it leaves and joins are dated by
-  // `stampParentsOnMove`.
+  // Read by nothing: a page's path and breadcrumbs come from the region tree. Here so that a
+  // move dates the page.
   parent: true,
   webPath: true,
 }
@@ -28,7 +28,7 @@ export const REGION_SELECT: SelectType = {
  * Fields a listing card needs. `region` and `_status` back `webPath`; that field declares both, so
  * `virtualFieldsPlugin` keeps them present even when a caller selects it without them.
  */
-export const EVENT_CARD_SELECT: SelectType = {
+export const EVENT_CARD_FIELDS: SelectType = {
   title: true,
   eventType: true,
   address: true,
@@ -40,8 +40,8 @@ export const EVENT_CARD_SELECT: SelectType = {
 }
 
 /** An event's own page: the card plus what only that page renders. */
-export const EVENT_SELECT: SelectType = {
-  ...EVENT_CARD_SELECT,
+export const EVENT_PAGE_FIELDS: SelectType = {
+  ...EVENT_CARD_FIELDS,
   description: true,
   website: true,
   images: true,
