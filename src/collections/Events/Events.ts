@@ -886,7 +886,12 @@ export const Events: CollectionConfig = {
                   { eventId: Number(data.id) },
                   req.payload.secret,
                 )
-                return `${getServerUrl()}/api/events/calendar/${token}.ics`
+                // The language this reader asked in, carried on the address itself: a
+                // subscribing calendar server sends no locale of its own, and without the
+                // suffix one language would be served to every subscriber from the edge.
+                const locale = requestedLocale(req)
+                const query = locale ? `?locale=${encodeURIComponent(locale)}` : ''
+                return `${getServerUrl()}/api/events/calendar/${token}.ics${query}`
               },
             ],
           },

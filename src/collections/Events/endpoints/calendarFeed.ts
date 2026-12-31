@@ -2,6 +2,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { isPublished } from '@/fields/publicUrlFields'
+import { DEFAULT_LOCALE, isValidLocale, LOCALE_CODES } from '@/lib/locales'
 import { addressOneLine } from '@/lib/notifications/eventDetails'
 import { errorResponseDoc } from '@/lib/openapi/operations'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
@@ -167,6 +168,19 @@ const openapi = {
       description: 'The signed feed token plus `.ics`, from `calendarFeedUrl`.',
       schema: { type: 'string', pattern: '\\.ics$' },
     },
+    {
+      name: 'locale',
+      in: 'query',
+      required: false,
+      // `all` is absent for the reason geojson's is, and one more: a `{ locale: value }`
+      // map has no spelling in a calendar document at all.
+      description:
+        'Language for the class itself: its name, its description, and the street and ' +
+        'town of `LOCATION`. `URL:` follows it too, onto the owning service’s page in ' +
+        'that language. `calendarFeedUrl` carries the language its reader asked in, so a ' +
+        'subscribing calendar server needs to send nothing.',
+      schema: { type: 'string', enum: LOCALE_CODES },
+    },
   ],
   responses: {
     '200': {
@@ -213,9 +227,18 @@ export const eventCalendarFeed: Endpoint = {
       disableErrors: true,
       overrideAccess: true,
       select: FEED_SELECT,
+      // ⚠ **`?locale=all` reaches a handler verbatim.** Payload clamps an unknown code at
+      // the REST boundary but keeps `all`, and a localized `address.street` then comes back
+      // as a `{ en: … }` map that `addressOneLine` calls `.trim()` on — a 500 on a route with
+      // no credential. A calendar document names one language or the default, never a map.
+      locale: req.locale && isValidLocale(req.locale) ? req.locale : DEFAULT_LOCALE,
       // The nightly sweep withdraws a class by setting `deletedAt` rather than
       // deleting it, and that row is exactly what the cancelled feed answers from.
       trash: true,
+      // Forwarded for `webUrl`, which reads `?locale=` off `req.searchParams` to pick the
+      // owning service's page in the reader's language — a `locale` argument alone leaves
+      // `URL:` in the default one.
+      req,
     })) as Event | null
     if (!event) return notFound()
 
