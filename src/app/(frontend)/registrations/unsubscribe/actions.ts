@@ -4,9 +4,8 @@ import type { UnsubscribeOutcome } from './UnsubscribeCard'
 
 import { getPayload } from 'payload'
 
-import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
+import { submissionLocale } from '@/collections/UserSubmissions/submissionData'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
-import type { LocaleCode } from '@/lib/locales'
 import { readUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 
@@ -50,10 +49,7 @@ export async function unsubscribeAction(
     })
     const strings = await resolveEmailStrings({
       payload,
-      // `locale` is a `submissionData` pair on this collection, not a column —
-      // `deliverRegistration` reads it the same way. Do not add a column for it.
-      locale: (readSubmissionValue(registration.submissionData, 'locale') ??
-        null) as LocaleCode | null,
+      locale: submissionLocale(registration.submissionData),
     })
 
     // Two writes of one fact, for two readers: `unsubscribedAt` is the column

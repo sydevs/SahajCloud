@@ -3,11 +3,8 @@ import type { Payload, PayloadRequest } from 'payload'
 import type { EventDetails } from '@/emails/EventVerificationEmail'
 import { formatDayMonth, formatLongDate, formatShortDate, formatTimeOfDay } from '@/lib/datetime'
 import { asNotificationLog } from '@/lib/eventVerification/log'
-import type { LocaleCode } from '@/lib/locales'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { recurrencePhrase } from '@/lib/schedule/summary'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
-import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 import type { Event } from '@/payload-types'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -34,32 +31,11 @@ export function seekerContactLines(
 }
 
 /**
- * The class as a reader of `locale` sees it: `title`, `description`, `venueName` and `room`
- * are stored once per offered language, and the street and town are localized.
- *
- * ⚠ The request is copied because `createLocalReq` assigns the locale onto the one it is
- * given, so without the copy every later step of the caller's own work runs in this reader's
- * language (`src/collections/AGENTS.md`).
- *
- * Memoized per request and language, so a sweep mailing fifty registrants who share one
- * reads the class once.
+ * What a manager's mail or log calls a class: the stored `label` the admin lists it under.
+ * ⚠ Never `title`, which is computed in whichever language the class was read in.
  */
-export function readEventForLocale(
-  req: PayloadRequest,
-  eventId: number,
-  locale: LocaleCode,
-): Promise<Event | null> {
-  return memoizeOnRequest(req, `eventForLocale:${eventId}:${locale}`, async () => {
-    return (await req.payload.findByID({
-      collection: 'events',
-      id: eventId,
-      depth: 0,
-      overrideAccess: true,
-      disableErrors: true,
-      locale,
-      req: localeIsolatedReq(req),
-    })) as Event | null
-  })
+export function managerEventName(event: Pick<Event, 'id' | 'label'>): string {
+  return event.label || `Event #${event.id}`
 }
 
 /** One-line address: street, room, city, region, "country postCode". */

@@ -3,14 +3,14 @@ import type { DeliveryContext, DeliveryOutcome } from './types'
 import {
   readSubmissionValue,
   registrationAnswers,
-  submissionLocale,
 } from '@/collections/UserSubmissions/submissionData'
 import { asLog, hasLogEntryType } from '@/fields'
-import { readEventForLocale } from '@/lib/notifications/eventDetails'
+import {
+  loadRegistrantContext,
+  type RegistrantContext,
+} from '@/jobs/RegistrationNotifications/registrantContext'
 import { notificationFrequency } from '@/lib/notifications/preferences'
 import { managerDisplayName, pickChannel } from '@/lib/notifications/recipients'
-import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
-import { EMAIL_CLIENT_SELECT } from '@/lib/notifications/sendRegistrationConfirmation'
 import { sendRegistrationConfirmation } from '@/lib/notifications/sendRegistrationConfirmation'
 import { sendRegistrationNotification } from '@/lib/notifications/sendRegistrationNotification'
 import { REGISTRATION_UPDATE_LOG_TYPE } from '@/lib/registrations/activityLog'
@@ -46,23 +46,21 @@ export async function deliverRegistration({
   }
 
   const registrantName = readSubmissionValue(submission.submissionData, 'name') ?? email
-  const locale = submissionLocale(submission.submissionData)
-  const event = await readEventForLocale(req, eventId, locale)
-
-  if (!event) {
-    // The event was deleted between the registration and this run. Nothing to
-    // confirm, and no retry will bring it back.
-    return { ok: false, detail: `Event ${eventId} no longer exists.`, retryable: false }
-  }
+  let context: RegistrantContext | null
 
   try {
+    context = await loadRegistrantContext(req, submission)
+    if (!context) {
+      // The event was deleted between the registration and this run. Nothing to
+      // confirm, and no retry will bring it back.
+      return { ok: false, detail: `Event ${eventId} no longer exists.`, retryable: false }
+    }
+
     await sendRegistrationConfirmation({
       payload: req.payload,
-      event,
-      client: await loadEmailClient(req, relationId(submission.client)),
+      ...context,
       registrantName,
       registrantEmail: email,
-      locale,
       // The stable id, so a re-send updates the registrant's calendar entry
       // rather than adding a second one.
       registrationUuid: submission.uuid,
@@ -76,7 +74,13 @@ export async function deliverRegistration({
     }
   }
 
-  await notifyManager({ req, submission, event, registrantName, registrantEmail: email })
+  await notifyManager({
+    req,
+    submission,
+    event: context.event,
+    registrantName,
+    registrantEmail: email,
+  })
 
   return { ok: true, sentTo: email }
 }
@@ -147,26 +151,4 @@ async function notifyManager(args: {
       error: error instanceof Error ? error.message : String(error),
     })
   }
-}
-
-/** The branding fields a registrant email needs; `logo` must be populated. */
-async function loadEmailClient(
-  req: DeliveryContext['req'],
-  clientId: number | null,
-): Promise<EmailClient | null> {
-  if (clientId == null) return null
-
-  const client = await req.payload.findByID({
-    collection: 'clients',
-    id: clientId,
-    // `depth: 1` so `logo` arrives as an image document rather than an id — the
-    // template resolves it to a PNG, and cannot from a bare number.
-    depth: 1,
-    select: EMAIL_CLIENT_SELECT,
-    overrideAccess: true,
-    disableErrors: true,
-    req,
-  })
-
-  return (client as EmailClient | null) ?? null
 }

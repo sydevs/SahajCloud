@@ -118,9 +118,9 @@ Nothing in the repo references it. The Atlas migration email delivered to 418 ma
 those inboxes, not just in a future send. `shortcut: kept for already-delivered mail, may go once
 those emails are a year old (2027-11-14)` (#1157).
 
-### Registrant mail: the six things, every time
+### Registrant mail: the seven things, every time
 
-The follow-up email once shipped missing four of these, which is why they're written down. Every registrant template and sender does all six:
+The follow-up email once shipped missing four of these, which is why they're written down. Every registrant email needs all seven. The sender does 1–6, and its caller does 7:
 
 | #   | What                                                           | Why it isn't optional                                                                                                            |
 | --- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -130,11 +130,12 @@ The follow-up email once shipped missing four of these, which is why they're wri
 | 4   | `replyTo: client.supportEmail` when set                        | Otherwise a reply reaches nobody who can answer.                                                                                 |
 | 5   | `subject: stripNewlines(...)`                                  | An event title is manager-authored free text. A CR/LF starts a second header.                                                    |
 | 6   | `...(await renderEmail(element))` — `html` and `text` together | A message with no plain-text part scores worse with spam filters and renders as nothing in a text client.                        |
-| 7   | the class read at that `locale` (`readEventForLocale`)         | Its name, text, venue and address are stored per offered language too, so a read naming none names the class in the default one. |
+| 7   | the class read at that `locale` (`loadRegistrantContext`)      | Its name, text, venue and address are stored per offered language too, so a read naming none names the class in the default one. |
 
 `sendSessionReminder` is the reference implementation — copy its shape, not a template's. Row 7 is
-its caller's, not the sender's: the senders take the class as a document — a preview script hands
-them one that was never stored — so whoever loads it owns the language it is loaded in.
+the caller's because the senders take the class as a document: a preview script hands them one that
+was never stored. `loadRegistrantContext` (`src/jobs/RegistrationNotifications/registrantContext.ts`)
+loads the class, the client with its logo, and the locale for all three registrant emails.
 
 ### Manager mail vs registrant mail
 

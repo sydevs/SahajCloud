@@ -5,6 +5,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 import { INVALID_TEXT_REPRESENTATION, mapPostgresCastError } from '@/lib/databaseErrors'
 import { readFailureResponse, requireActiveClient } from '@/lib/endpoints'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
+import { localeForRead } from '@/lib/locales'
 import {
   CLIENT_READ_PARAMETERS,
   LIST_PARAMETERS,
@@ -138,6 +139,8 @@ export const eventsGeoJson: Endpoint = {
         // returned. `GET /api/events` with an explicit `where` on `schedule.lastDate` is
         // the opt-out (`excludeFinishedEvents`).
         overrideAccess: false,
+        // A map draws one language, so `?locale=all` answers the default one.
+        locale: localeForRead(req),
         req,
       })
 

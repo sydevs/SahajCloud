@@ -2100,7 +2100,7 @@ export interface Event {
    */
   offersMailingList?: boolean | null;
   /**
-   * Subscribable calendar address. Anyone holding it can subscribe, and it answers in the language you are reading this page in.
+   * Calendar address for this class. Anyone who has it can subscribe. The calendar uses the language selected on this page.
    */
   calendarFeedUrl?: string | null;
   /**

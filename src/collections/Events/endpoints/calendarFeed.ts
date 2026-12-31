@@ -122,15 +122,11 @@ export interface CalendarFeedSubject {
  * here: two spellings let the field advertise a class the feed refuses, and no
  * spec would fail.
  */
-export function calendarFeedAnswer(
-  event: CalendarFeedSubject,
-  locale: string | undefined,
-  now: Date,
-): CalendarFeedAnswer {
+export function calendarFeedAnswer(event: CalendarFeedSubject, now: Date): CalendarFeedAnswer {
   // Every answer, a cancellation included, is built from a recurrence.
   if (!hasRecurrence(event.schedule)) return 'none'
 
-  if (!isPublished(event._status, locale) || event.deletedAt != null) {
+  if (!isPublished(event._status, undefined) || event.deletedAt != null) {
     // ⚠ An unpublished class has no takedown timestamp of its own, so the window runs
     // from `updatedAt`, which any later write restarts. A class someone keeps editing
     // while unpublished therefore answers CANCELLED past 90 days — the harmless
@@ -211,9 +207,6 @@ export const eventCalendarFeed: Endpoint = {
     const verified = await readEventCalendarToken(file.slice(0, -'.ics'.length), req.payload.secret)
     if (verified.status !== 'valid') return notFound()
 
-    // Read before the find, which assigns the clamped value onto `req.locale`.
-    const locale = localeForRead(req)
-
     // ⚠ `overrideAccess` drops every `Where` the collection would have applied, so
     // `calendarFeedAnswer` applies the visibility rules instead. The token is a grant
     // over exactly one row id, which is what makes reading that row directly safe.
@@ -227,7 +220,7 @@ export const eventCalendarFeed: Endpoint = {
       // Clamped: under `?locale=all` a localized `address.street` comes back as a
       // `{ en: … }` map that `addressOneLine` calls `.trim()` on — a 500 on a route with no
       // credential. A calendar document names one language, never a map.
-      locale,
+      locale: localeForRead(req),
       // The nightly sweep withdraws a class by setting `deletedAt` rather than
       // deleting it, and that row is exactly what the cancelled feed answers from.
       trash: true,
@@ -238,7 +231,7 @@ export const eventCalendarFeed: Endpoint = {
     })) as Event | null
     if (!event) return notFound()
 
-    const answer = calendarFeedAnswer(event, locale, new Date())
+    const answer = calendarFeedAnswer(event, new Date())
     if (answer === 'none') return notFound()
 
     const document = buildEventCalendar({

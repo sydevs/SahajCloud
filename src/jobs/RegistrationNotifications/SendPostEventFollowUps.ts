@@ -2,21 +2,22 @@ import type { Payload, PayloadRequest, TaskConfig, Where } from 'payload'
 
 import { createElement } from 'react'
 
-import { readSubmissionValue, submissionLocale } from '@/collections/UserSubmissions/submissionData'
+import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import type { FollowUpSection } from '@/emails/PostEventFollowUpEmail'
 import { PostEventFollowUpEmail } from '@/emails/PostEventFollowUpEmail'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { isFeedbackOpen } from '@/lib/eventVerification/communityFeedback'
 import { runClock } from '@/lib/jobs/runClock'
-import type { LocaleCode } from '@/lib/locales'
+import { managerEventName } from '@/lib/notifications/eventDetails'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildFeedbackEmailLink, signFeedbackToken } from '@/lib/registrations/feedbackLinks'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
-import type { Event, UserSubmission } from '@/payload-types'
+import type { UserSubmission } from '@/payload-types'
 import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
+
+import { loadRegistrantContext } from './registrantContext'
 
 const PAGINATION_LIMIT = 200
 
@@ -58,11 +59,8 @@ async function sendFollowUp(
   payload: Payload,
   req: PayloadRequest,
   registration: UserSubmission,
-  locale: LocaleCode,
   now: Date,
 ): Promise<boolean> {
-  const event = registration.event as Event | number
-
   // The address is the row's own column and the name a submission pair — the
   // authoritative copy, not the `users` value derived from it.
   // `senderEmail` is deliberately optional (an anonymous submission is
@@ -70,8 +68,11 @@ async function sendFollowUp(
   const registrantEmail = registration.senderEmail?.trim()
   const registrantName = readSubmissionValue(registration.submissionData, 'name')
 
-  // Depth-1 load below populates the event; a bare id means the relation is broken.
-  if (typeof event !== 'object' || !registrantEmail) return false
+  if (!registrantEmail) return false
+
+  const context = await loadRegistrantContext(req, registration)
+  if (!context) return false
+  const { event, client, locale } = context
 
   // Today's only follow-up content is the feedback ask, which applies solely
   // to unverified, still-published events. Anything else has no sections →
@@ -91,7 +92,6 @@ async function sendFollowUp(
   // Registrant mail: the client service's brand, the registrant's own locale,
   // replies routed to the service. Same shape as the confirmation and reminder
   // — see the checklist in `docs/rules/email.md`.
-  const client = typeof registration.client === 'object' ? registration.client : null
   const brand = getSeekerEmailBrand(client)
   const strings = await resolveEmailStrings({ payload, locale, req })
 
@@ -137,9 +137,7 @@ async function sendFollowUp(
       type: FOLLOW_UP_LOG_EVENT,
       key: String(registration.id),
       cells: {
-        // A manager reads this row, so the class is named by `label` — the unlocalized
-        // name the admin lists it under — not by the title the registrant was mailed.
-        activity: `Post-event follow-up for “${event.label || templateProps.eventTitle}”`,
+        activity: `Post-event follow-up for “${managerEventName(event)}”`,
         sentTo: { label: 'email', text: registrantEmail },
       },
     },
@@ -183,7 +181,7 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
 
     let page = 1
     let hasNextPage = true
-    const due: { id: number; locale: LocaleCode }[] = []
+    const dueIds: number[] = []
     while (hasNextPage) {
       const batch = await payload.find({
         collection: 'user-submissions',
@@ -194,33 +192,22 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
         overrideAccess: true,
         req,
       })
-      // `locale` is a submission pair, not a column — `deliverRegistration` reads it the
-      // same way. Do not add a column for it.
-      due.push(
-        ...batch.docs.map((doc) => ({
-          id: doc.id,
-          locale: submissionLocale(doc.submissionData),
-        })),
-      )
+      dueIds.push(...batch.docs.map((doc) => doc.id))
       hasNextPage = batch.hasNextPage
       page++
     }
 
-    for (const { id, locale } of due) {
+    for (const id of dueIds) {
       result.scanned++
       try {
         const registration = (await payload.findByID({
           collection: 'user-submissions',
           id,
-          // Depth 1 populates the class at this read's own locale, so the follow-up names it
-          // as the registrant reads it. `user-submissions` has no localized field of its own.
-          locale,
-          depth: 1,
+          depth: 0,
           overrideAccess: true,
-          // The copy's, so this run's own later work keeps its language.
-          req: localeIsolatedReq(req),
+          req,
         })) as UserSubmission
-        if (await sendFollowUp(payload, req, registration, locale, now)) result.sent++
+        if (await sendFollowUp(payload, req, registration, now)) result.sent++
       } catch (error) {
         result.failed++
         req.payload.logger.warn({

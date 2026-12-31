@@ -1,10 +1,11 @@
 import type { EmailTestAdapter } from '../utils/emailTestAdapter'
 import type { FixtureOverrides } from '../utils/testData'
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
+import { loadRegistrantContext } from '@/jobs/RegistrationNotifications/registrantContext'
 import { SendSessionReminders } from '@/jobs/RegistrationNotifications/SendSessionReminders'
 import { signUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
 import { withActor } from '@/lib/stateMachine/actor'
@@ -218,6 +219,65 @@ describe('SendSessionReminders job', () => {
 
     expect(String(emailsTo('ingles@example.com')[0].subject)).toContain('Quayside Sitting')
     expect(String(emailsTo('espanol@example.com')[0].subject)).toContain('Sesión del Muelle')
+  })
+
+  it('sends nothing for a class trashed after the sweep listed it', async () => {
+    const eventId = await createEvent()
+    await createRegistration(eventId, 'gone-class@example.com')
+    const findByID = payload.findByID.bind(payload)
+    const spy = vi.spyOn(payload, 'findByID').mockImplementation((async (
+      args: Parameters<typeof payload.findByID>[0],
+    ) => {
+      if (args.collection === 'events' && args.id === eventId) return null
+      return findByID(args)
+    }) as never)
+    onTestFinished(() => spy.mockRestore())
+
+    const result = await runReminders(payload)
+
+    expect(emailsTo('gone-class@example.com')).toHaveLength(0)
+    expect(result.skipped).toBe(1)
+    expect(result.failed).toBe(0)
+  })
+
+  it('populates the client’s logo for every registrant email', async () => {
+    const eventId = await createEvent()
+    const logo = await testData.createMediaImage(payload)
+    const client = await testData.createClient(payload, managerId, { logo: logo.id })
+
+    const context = await loadRegistrantContext({ payload, context: {} } as PayloadRequest, {
+      event: eventId,
+      client: client.id,
+      submissionData: [],
+    })
+
+    expect(context?.client?.logo).toMatchObject({ filename: logo.filename })
+  })
+
+  it('names the class on the unsubscribe page in the registrant’s language', async () => {
+    const eventId = await createEvent({
+      languages: ['en', 'es'],
+      titleTranslations: [
+        { language: 'en', value: 'Pier Sitting' },
+        { language: 'es', value: 'Sesión del Espigón' },
+      ],
+    })
+    const submissionId = await createRegistration(eventId, 'pagina@example.com', {
+      submissionData: [
+        { field: 'name', value: 'Elena' },
+        { field: 'locale', value: 'es' },
+      ],
+    })
+    const { default: UnsubscribePage } =
+      await import('@/app/(frontend)/registrations/unsubscribe/page')
+
+    const page = await UnsubscribePage({
+      searchParams: Promise.resolve({
+        token: await signUnsubscribeToken({ submissionId }, payload.secret),
+      }),
+    })
+
+    expect((page.props as { intro: string }).intro).toContain('Sesión del Espigón')
   })
 
   it('reminds a startingAt registrant only for that session', async () => {

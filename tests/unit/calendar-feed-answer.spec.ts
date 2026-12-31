@@ -20,7 +20,7 @@ const now = new Date('2026-08-01T00:00:00.000Z')
 describe('calendarFeedAnswer', () => {
   it('answers a published, running class with its live document', () => {
     expect(
-      calendarFeedAnswer({ _status: 'published', schedule: weekly, updatedAt: null }, 'en', now),
+      calendarFeedAnswer({ _status: 'published', schedule: weekly, updatedAt: null }, now),
     ).toBe('live')
   })
 
@@ -36,13 +36,10 @@ describe('calendarFeedAnswer', () => {
       untilDate: 'not-a-date',
     } satisfies Partial<EventSchedule>
 
-    expect(calendarFeedAnswer({ _status: 'published', schedule: unparseable }, 'en', now)).toBe(
-      'none',
-    )
+    expect(calendarFeedAnswer({ _status: 'published', schedule: unparseable }, now)).toBe('none')
     expect(
       calendarFeedAnswer(
         { _status: 'draft', schedule: unparseable, updatedAt: now.toISOString() },
-        'en',
         now,
       ),
     ).toBe('none')

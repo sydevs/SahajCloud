@@ -86,7 +86,7 @@ const CASES: {
       sendRegistrationNotification({
         payload,
         recipient,
-        event: { id: event.id, title: event.title },
+        event: { id: event.id, label: event.title },
         registrantName: 'Asha',
         registrantEmail: REGISTRANT,
       }),
@@ -171,7 +171,7 @@ describe('transactional senders pick their envelope by audience', () => {
     await sendRegistrationNotification({
       payload,
       recipient,
-      event: { id: event.id, title: event.title },
+      event: { id: event.id, label: event.title },
       registrantName: 'Asha',
       registrantEmail: REGISTRANT,
     })

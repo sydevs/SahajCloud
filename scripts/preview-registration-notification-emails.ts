@@ -39,7 +39,7 @@ const managerRecipient: RegistrationRecipient = {
 interface Scenario {
   label: string
   note: string
-  event: Pick<Event, 'id' | 'title'>
+  event: Pick<Event, 'id' | 'label'>
   registrantName: string
   registrantEmail: string
   startingAt?: string | null
@@ -56,7 +56,7 @@ interface Scenario {
 const fullManager: Scenario = {
   label: 'manager · full',
   note: 'named manager — every row, forwarded answers, and the Reply CTA; greeting by name',
-  event: { id: 1042, title: 'Tuesday Evening Meditation' },
+  event: { id: 1042, label: 'Tuesday Evening Meditation' },
   registrantName: 'Jo Smith',
   registrantEmail: 'jo.smith@example.com',
   startingAt: daysFromNow(5),
@@ -78,7 +78,7 @@ const SCENARIOS: Scenario[] = [
   {
     label: 'manager · minimal',
     note: 'no start date and no answers → the Start date row and answers section both collapse',
-    event: { id: 1044, title: 'Introduction to Meditation — Open Day' },
+    event: { id: 1044, label: 'Introduction to Meditation — Open Day' },
     registrantName: 'Lukas Bauer',
     registrantEmail: 'lukas.bauer@example.com',
     startingAt: null,
@@ -88,7 +88,7 @@ const SCENARIOS: Scenario[] = [
     note: 'long title + sensitive answers forwarded — checks Subject/heading wrap and the answers block',
     event: {
       id: 1045,
-      title: 'Weekly Sahaja Yoga Meditation & Self-Realisation Workshop for Complete Beginners',
+      label: 'Weekly Sahaja Yoga Meditation & Self-Realisation Workshop for Complete Beginners',
     },
     registrantName: 'María González',
     registrantEmail: 'maria.g@example.com',

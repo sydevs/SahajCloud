@@ -342,8 +342,8 @@ export function readSubmissionValue(entries: unknown, key: string): string | und
  * and the one every registrant email and its class are read in. The default where the row
  * names none we serve.
  *
- * ⚠ **Gated, not optionally.** Submitter-chosen text, exempt from the URL scan, reaching
- * the database layer as a query parameter.
+ * ⚠ Always read the locale through this function. The sender chose the text, and it reaches
+ * a database query. It is a `submissionData` pair on every type: do not add a column for it.
  */
 export function submissionLocale(entries: unknown): LocaleCode {
   return matchLocale(readSubmissionValue(entries, 'locale')?.trim()) ?? DEFAULT_LOCALE

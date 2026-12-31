@@ -870,8 +870,8 @@ export const Events: CollectionConfig = {
             disableListColumn: true,
             disableListFilter: true,
             description:
-              'Subscribable calendar address. Anyone holding it can subscribe, and it ' +
-              'answers in the language you are reading this page in.',
+              'Calendar address for this class. Anyone who has it can subscribe. ' +
+              'The calendar uses the language selected on this page.',
           },
           hooks: {
             // ⚠ The token is the feed's only access control, so it is minted for a
@@ -883,17 +883,14 @@ export const Events: CollectionConfig = {
                 if (findMany || !data?.id) return null
                 // The feed's own rule, so no address is handed out for a class it
                 // refuses or answers a cancellation for.
-                if (calendarFeedAnswer(data, req.locale, new Date()) !== 'live') return null
+                if (calendarFeedAnswer(data, new Date()) !== 'live') return null
                 const token = await signEventCalendarToken(
                   { eventId: Number(data.id) },
                   req.payload.secret,
                 )
-                // ⚠ The address carries the language it was READ in, not the one the request
-                // spelled: the admin resolves a manager's locale from a stored preference where
-                // the URL names none, so a page reading French would otherwise hand out an
-                // address answering English. A subscribing calendar server sends none of its own.
-                const locale = localeForRead(req)
-                return `${getServerUrl()}/api/events/calendar/${token}.ics?locale=${encodeURIComponent(locale)}`
+                // The language this document was read in. Calendar servers send none, so the
+                // address must carry it.
+                return `${getServerUrl()}/api/events/calendar/${token}.ics?locale=${localeForRead(req)}`
               },
             ],
           },

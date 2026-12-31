@@ -168,6 +168,22 @@ describe('eventsGeoJson endpoint', () => {
     draftEventId = draft.id
   })
 
+  it('answers `locale=all` in the default language rather than as a map', async () => {
+    const req = {
+      payload,
+      query: { select: { address: { city: true } }, depth: 1 },
+      headers: new Headers(),
+      routeParams: {},
+      context: {},
+      locale: 'all',
+      user: client,
+    } as unknown as PayloadRequest
+    const body = (await ((await eventsGeoJson.handler(req)) as Response).json()) as GeoJsonBody
+
+    const offline = body.features?.find((feature) => feature.id === offlineEventId)
+    expect(offline?.properties).toMatchObject({ address: { city: 'London' } })
+  })
+
   afterAll(async () => {
     await cleanup()
   })
