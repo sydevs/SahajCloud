@@ -9,8 +9,7 @@
  * today's English. A key the schema no longer declares is reported, so the file shrinks.
  */
 
-import glossary from '@/lib/glossary/glossary.json' with { type: 'json' }
-import { GLOSSARY, type GlossaryEntry } from '@/lib/glossary/spellings'
+import { GLOSSARY, STYLE, TERMS, type GlossaryEntry } from '@/lib/glossary'
 import { baseLanguage, type LocaleCode } from '@/lib/locales'
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
@@ -22,15 +21,6 @@ import {
   type PluralCategory,
 } from '@/lib/translations/pluralCategories'
 import { markdownLinks } from '@/lib/translations/richText'
-
-interface Term {
-  en: string
-  note?: string
-  rendering?: Record<string, string>
-}
-
-const TERMS = glossary.terms as Term[]
-const STYLE = glossary.style as Record<string, string>
 
 /** The text a leaf's machine values are translated from: its schema English, canonical. */
 const sourceText = (leaf: TranslationLeaf) => canonicalText(leaf, leaf.english)

@@ -12,8 +12,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { applyGlossary, glossaryPrompt } from '@/collections/Transcripts/glossary'
-import { GLOSSARY } from '@/lib/glossary/spellings'
-import { baseLanguage, LOCALES } from '@/lib/locales'
+import atlasSchema from '@/globals/SahajAtlasTranslations/widget.schema.json' with { type: 'json' }
+import appSchema from '@/globals/WeMeditateAppTranslations/translationsSchema.json' with { type: 'json' }
+import webSchema from '@/globals/WeMeditateWebTranslations/translationsSchema.json' with { type: 'json' }
+import { GLOSSARY, STYLE, TERMS } from '@/lib/glossary'
+import { baseLanguage, localeLanguages } from '@/lib/locales'
+import { machineLocales } from '@/lib/translations/machineFiles'
 
 describe('applyGlossary', () => {
   it.each([
@@ -143,8 +147,37 @@ describe('applyGlossary', () => {
   })
 })
 
+type SchemaNode = { default?: unknown; properties?: Record<string, SchemaNode> }
+
+/** Every English the three schemas declare, lower-cased — what `todoEntries` matches against. */
+function declaredText(): string {
+  const texts: string[] = []
+  const walk = (node: SchemaNode) => {
+    if (typeof node.default === 'string') texts.push(node.default)
+    // A plural key declares one CLDR form per category instead of a single string.
+    else if (node.default && typeof node.default === 'object')
+      texts.push(...Object.values(node.default).filter((form) => typeof form === 'string'))
+    for (const child of Object.values(node.properties ?? {})) walk(child)
+  }
+  for (const schema of [atlasSchema, appSchema, webSchema]) walk(schema as SchemaNode)
+  return texts.join('\n').toLowerCase()
+}
+
+// No fixture: the committed file is the subject, because a key `baseLanguage` cannot
+// resolve compiles and reads as blank, so only the data can be the gate.
 describe('glossary.json', () => {
-  const languages = new Set<string>(LOCALES.map((locale) => baseLanguage(locale.code)))
+  const declaredEnglish = declaredText()
+  const languages = new Set<string>(localeLanguages())
+  // `todoEntries` and `styleFor` are only ever given a machine locale, so `en` is a key
+  // nothing resolves — the three proper nouns' English is `term.en` itself. Two shapes,
+  // because a key read off the file is a `string` and a key this spec iterates indexes a
+  // `Partial<Record<BaseLanguage, …>>`; one collection types only one of those.
+  const machine = machineLocales().map(baseLanguage)
+  const machineKeys = new Set<string>(machine)
+  // Derived, never listed: `todoEntries` attaches a term by `includes` against each key's
+  // English, so a list of its own would pin today's spelling of a term as a rule, and a
+  // term dead on a one-letter mismatch would read as one deliberately left blank.
+  const attached = TERMS.filter((term) => declaredEnglish.includes(term.en.toLowerCase()))
 
   it('is not empty, so the cases above are not vacuous', () => {
     expect(GLOSSARY.length).toBeGreaterThan(10)
@@ -176,6 +209,52 @@ describe('glossary.json', () => {
     // vocabulary record, and the capital rule above is what makes them safe.
     for (const word of ['chakra', 'nadi', 'bandhan', 'puja', 'vibrations']) {
       expect(heard.has(word)).toBe(true)
+    }
+  })
+
+  it('keys every rendering and style note by a language a locale resolves to', () => {
+    // A key `baseLanguage` never produces is not a wrong rendering — it is no rendering
+    // at all, and nothing downstream can tell that apart from one nobody wrote.
+    for (const term of TERMS) {
+      for (const [language, rendering] of Object.entries(term.rendering ?? {})) {
+        expect(machineKeys.has(language), `${term.en}: ${language}`).toBe(true)
+        // A padded value is a different string to every reader that compares one.
+        expect(rendering, `${term.en}: ${language}`).toBe(rendering.trim())
+        expect(rendering.length, `${term.en}: ${language}`).toBeGreaterThan(0)
+      }
+    }
+
+    const styleKeys = new Set<string>(['all', ...machine])
+    for (const language of Object.keys(STYLE)) {
+      expect(styleKeys.has(language), language).toBe(true)
+    }
+  })
+
+  it('writes a style note for every machine language, and one every language takes', () => {
+    // `styleFor` falls back to `STYLE.all` alone, so a language with no note of its own
+    // loses its form of address with nothing to show for it.
+    expect(STYLE.all).toBeTruthy()
+    for (const language of machine) {
+      expect(STYLE[language], language).toBeTruthy()
+    }
+  })
+
+  it('renders every term a work list can attach, in each machine language', () => {
+    // The other direction: a key set that is entirely valid still drops a locale
+    // silently, and that locale's next pass picks its own word again.
+    // A walk that read no English would leave `attached` empty and this case vacuous.
+    expect(attached.map((term) => term.en)).toContain('class')
+
+    for (const term of attached) {
+      for (const language of machine) {
+        expect(term.rendering?.[language], `${term.en}: ${language}`).toBeTruthy()
+      }
+    }
+
+    // And back: a rendering on a term no English names guides nobody. The likeliest
+    // cause is an `en` spelled as no schema spells it, which reads as a term nobody uses.
+    for (const term of TERMS.filter((term) => !attached.includes(term))) {
+      expect(Object.keys(term.rendering ?? {}), term.en).toEqual([])
     }
   })
 
