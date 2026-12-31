@@ -455,10 +455,11 @@ Never paste a secret into git or email.
    curl https://cloud.sydevelopers.com/api/meditations
    ```
 
-**Railway's deploy sequence**: detect the push → build via Railpack → start the app → Payload
-applies pending migrations in-process on boot → Railway polls `/api/health` until ready → traffic
-routes to the new instance → the previous instance keeps running until the new one is healthy
-(zero-downtime).
+**Railway's deploy sequence**: detect the push → build via Railpack → start the app → Railway polls
+`/api/health` until the Next server answers → traffic routes to the new instance → the previous
+instance keeps running until the new one is healthy (zero-downtime). Payload boots, and applies
+pending migrations in-process, on the first request that touches it — which can be after traffic
+has already arrived, as the healthcheck note above says.
 
 The Next.js build can warn about Payload's dynamic migration loading and Sentry's source-map
 processing — both are expected and do not affect the app.

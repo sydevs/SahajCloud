@@ -6,6 +6,7 @@ import path from 'node:path'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { mountedLifecycle } from '@/fields/stateMachineField'
+import { findPostgresError, LOCK_NOT_AVAILABLE } from '@/lib/databaseErrors'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
 
@@ -25,20 +26,16 @@ import { FIXTURES, GLOBAL_FIXTURES } from '.'
 export const FIXTURE_FILES_DIR = path.resolve(process.cwd(), 'src/fixture/files')
 
 /** The advisory lock one boot takes while it writes, named in its refusal row. */
-const LOCK = 'sahaj-fixture'
+export const LOCK = 'sahaj-fixture'
 
 /**
  * How long a boot waits for {@link LOCK} before giving up.
  *
- * Far above the ~7 s a whole load takes, and well inside the ten minutes CI
- * waits, so an ordinary dev reload still queues behind the boot ahead of it. An
- * unbounded wait wedged a preview at `fixture: loading` past that deadline with
- * nothing a cloud reader could read (#1434).
+ * Far above the ~7 s a whole load takes and well inside the ten minutes CI
+ * waits, so a dev reload still queues behind the boot ahead of it. Unbounded,
+ * one holder wedged a preview at `fixture: loading` past that deadline (#1434).
  */
 const LOCK_WAIT_MS = 120_000
-
-/** Postgres `lock_not_available`: the wait above ran out. */
-const LOCK_TIMEOUT = '55P03'
 
 const MIME_TYPES: Record<string, string> = {
   '.csv': 'text/csv',
@@ -291,8 +288,7 @@ function namesMissingRow(value: unknown, missing: Set<number>): boolean {
  * What the hash cannot see is what another writer did: {@link rowStanding} and
  * {@link namesMissingRow} (#1370). Each global is written after every collection, since a
  * configuration names pages, and counts as `updated` or `unchanged`. One Postgres advisory lock
- * serialises loads, so two boots — a dev reload, two replicas — never write at once; a boot that
- * waits out {@link LOCK_WAIT_MS} for it reports that and writes nothing.
+ * serialises loads, so two boots never write at once, and a boot that waits it out reports that.
  */
 export async function loadFixture(
   payload: Payload,
@@ -319,7 +315,7 @@ export async function loadFixture(
       await client.query('SELECT pg_advisory_lock(hashtext($1))', [LOCK])
       held = true
     } catch (error) {
-      if ((error as { code?: string }).code !== LOCK_TIMEOUT) throw error
+      if (!findPostgresError(error, LOCK_NOT_AVAILABLE)) throw error
       report.errors.push({
         slug: LOCK,
         id: null,

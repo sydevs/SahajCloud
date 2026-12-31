@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FIXTURES } from '@/fixture'
 import { EVENT_IDS } from '@/fixture/events'
 import { refusalLine } from '@/fixture/gate'
-import { loadFixture, type LoadReport } from '@/fixture/load'
+import { LOCK, loadFixture, type LoadReport } from '@/fixture/load'
 import { fixture, type CollectionFixture } from '@/fixture/types'
 import { loadServicePages, PAGE_SERVICE_GLOBALS, type PageService } from '@/lib/pageServices'
 
@@ -150,7 +150,7 @@ describe('preview fixture loader', () => {
     it('gives up on a holder that never lets go, and says so', async () => {
       const holder = await payload.db.pool.connect()
       try {
-        await holder.query('SELECT pg_advisory_lock(hashtext($1))', ['sahaj-fixture'])
+        await holder.query('SELECT pg_advisory_lock(hashtext($1))', [LOCK])
 
         const started = Date.now()
         const report = await loadFixture(
@@ -164,14 +164,14 @@ describe('preview fixture loader', () => {
 
         expect(report).toMatchObject({ created: 0, updated: 0, deleted: 0, unchanged: 0 })
         expect(report.errors.map(describe_)).toEqual([
-          expect.stringContaining('sahaj-fixture: another boot held this advisory lock'),
+          expect.stringContaining(`${LOCK}: another boot held this advisory lock`),
         ])
         // The point is that it ENDS. A generous ceiling: the assertion above is
         // meaningless if the wait was never bounded at all.
         expect(waited).toBeLessThan(30_000)
         expect(await read(1_906_900)).toBeNull()
       } finally {
-        await holder.query('SELECT pg_advisory_unlock(hashtext($1))', ['sahaj-fixture'])
+        await holder.query('SELECT pg_advisory_unlock(hashtext($1))', [LOCK])
         holder.release()
       }
     }, 120_000)
@@ -180,14 +180,20 @@ describe('preview fixture loader', () => {
       // Nothing to write: this case is about the connection, not the rows.
       await loadFixture(payload, [], [], new Date(), 1_000)
 
-      // A pooled client carries whatever the last borrower set. Every connection
-      // the pool holds must read the default back, or an unrelated query inherits
-      // a one-second lock timeout.
-      const client = await payload.db.pool.connect()
+      // A pooled client carries whatever the last borrower set. Every idle
+      // connection is read, not one: which one `connect()` hands back is the
+      // pool's business, so asking for a single one can pass having proven
+      // nothing.
+      const idle = await Promise.all(
+        Array.from({ length: payload.db.pool.idleCount }, () => payload.db.pool.connect()),
+      )
       try {
-        expect((await client.query('SHOW lock_timeout')).rows[0]).toEqual({ lock_timeout: '0' })
+        expect(idle.length).toBeGreaterThan(0)
+        for (const client of idle) {
+          expect((await client.query('SHOW lock_timeout')).rows[0]).toEqual({ lock_timeout: '0' })
+        }
       } finally {
-        client.release()
+        idle.forEach((client) => client.release())
       }
     }, 120_000)
   })

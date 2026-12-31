@@ -71,6 +71,17 @@ describe('bootForFixture', () => {
     expect(fixtureStatus()).toBeUndefined()
   })
 
+  // `init` runs `onInit` partway through and can throw after it, where wiping
+  // the status would let the next poll start a second load beside the first.
+  it('never clears a status the load already set', async () => {
+    state.__sahajFixture = { status: 'loading', refused: [] }
+
+    await bootForFixture(() => Promise.reject(new Error('cron setup refused')))
+
+    expect(fixtureStatus()).toBe('loading')
+    expect(fixtureRefusals()).toEqual([])
+  })
+
   it('records nothing when the boot succeeds, leaving the loader the only writer', async () => {
     state.__sahajFixture = { status: 'loading', refused: [] }
 

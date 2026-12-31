@@ -1,33 +1,11 @@
 import { NextResponse } from 'next/server'
 
-import {
-  bootForFixture,
-  fixtureEnabled,
-  fixtureRefusals,
-  fixtureStatus,
-  type FixtureStatus,
-} from '@/fixture/gate'
+import { fixtureHealth, fixtureRefusals } from '@/fixture/gate'
 import {
   deploymentEnvironment,
   servingCommitSha,
   servingVersion,
 } from '@/lib/env/deploymentEnvironment'
-
-/**
- * Where the preview fixture's load stands (`src/fixture/AGENTS.md`).
- *
- * The load starts from Payload's `onInit`, so a health check finding no load yet
- * boots Payload itself — this route is what Railway and CI poll after every
- * deploy. Production never imports the config here. A boot that threw is
- * published as a `fixtureRefused` row by `bootForFixture`, not as a status.
- */
-function fixtureHealth(): FixtureStatus {
-  if (!fixtureEnabled()) return 'off'
-  const status = fixtureStatus()
-  if (status) return status
-  void bootForFixture()
-  return 'loading'
-}
 
 export async function GET() {
   try {

@@ -14,6 +14,9 @@
 /** SQLSTATE `22P02` — `invalid_text_representation`. */
 export const INVALID_TEXT_REPRESENTATION = '22P02'
 
+/** SQLSTATE `55P03` — `lock_not_available`: a bounded wait for a lock ran out. */
+export const LOCK_NOT_AVAILABLE = '55P03'
+
 /** How far down the `cause` chain to look. Drizzle adds one level; allow for more. */
 const MAX_CAUSE_DEPTH = 10
 
