@@ -6,11 +6,14 @@
  *
  * https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
  *
- * **Fails closed.** An unset `TURNSTILE_SECRET_KEY`, a network error or a non-2xx all return
- * `{ success: false }` with a reason, never a pass. No dev/test bypass, deliberately: a captcha
- * gate that silently disables itself when misconfigured is worse than none, because nothing
- * surfaces it. Use Cloudflare's always-passes test key locally — see `.env.example`.
+ * **Fails closed.** An unset `TURNSTILE_SECRET_KEY`, a network error, a non-2xx or a body we
+ * cannot parse all return `{ success: false }` with a reason, never a pass. No dev/test bypass,
+ * deliberately: a captcha gate that silently disables itself when misconfigured is worse than
+ * none, because nothing surfaces it. Use Cloudflare's always-passes test key locally — see
+ * `.env.example`.
  */
+import { z } from 'zod'
+
 import { serverEnv } from '@/lib/env/server'
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
@@ -34,11 +37,16 @@ export type TurnstileVerification =
       errorCodes?: string[]
     }
 
-/** Shape of a siteverify response — only the fields we consume. */
-interface SiteverifyResponse {
-  success?: boolean
-  'error-codes'?: string[]
-}
+/**
+ * The fields we consume, parsed rather than asserted: a renamed one is our broken
+ * contract, and must reach `request-failed`, never a visitor's `rejected`. Zod
+ * strips the rest (`challenge_ts`, `hostname`, `action`, `cdata`), so Cloudflare
+ * may add fields freely.
+ */
+const SiteverifySchema = z.object({
+  success: z.boolean(),
+  'error-codes': z.array(z.string()).default([]),
+})
 
 /**
  * Verify a Turnstile token against Cloudflare.
@@ -59,7 +67,6 @@ export async function verifyTurnstileToken(
   const body = new URLSearchParams({ secret, response: token })
   if (remoteIp) body.set('remoteip', remoteIp)
 
-  let result: SiteverifyResponse
   try {
     const response = await fetch(SITEVERIFY_URL, {
       method: 'POST',
@@ -68,13 +75,12 @@ export async function verifyTurnstileToken(
       signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     })
     if (!response.ok) return { success: false, reason: 'request-failed' }
-    result = (await response.json()) as SiteverifyResponse
+    const result = SiteverifySchema.parse(await response.json())
+    if (result.success) return { success: true }
+    return { success: false, reason: 'rejected', errorCodes: result['error-codes'] }
   } catch {
-    // Network error, timeout, or an unparseable body — indistinguishable from
+    // Network error, timeout, or a body we cannot read — indistinguishable from
     // here, and all equally "we could not confirm this token".
     return { success: false, reason: 'request-failed' }
   }
-
-  if (result.success === true) return { success: true }
-  return { success: false, reason: 'rejected', errorCodes: result['error-codes'] ?? [] }
 }

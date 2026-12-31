@@ -147,4 +147,29 @@ describe('verifyTurnstileToken', () => {
       reason: 'request-failed',
     })
   })
+
+  it('calls a renamed success field our failure, not a bad token', async () => {
+    // The whole point of parsing: a verdict we cannot read is our broken contract,
+    // so it must reach the 500 branch, never the visitor's 403.
+    stubFetch({ succeeded: true })
+    const verify = await loadVerifier('test-secret')
+
+    await expect(verify('tok-123')).resolves.toEqual({
+      success: false,
+      reason: 'request-failed',
+    })
+  })
+
+  it('passes a success carrying fields we do not read', async () => {
+    stubFetch({
+      success: true,
+      challenge_ts: '2026-01-01T00:00:00.000Z',
+      hostname: 'cloud.sydevelopers.com',
+      action: 'submit',
+      cdata: 'anything',
+    })
+    const verify = await loadVerifier('test-secret')
+
+    await expect(verify('tok-123')).resolves.toEqual({ success: true })
+  })
 })
