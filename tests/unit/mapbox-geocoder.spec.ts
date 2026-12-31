@@ -6,6 +6,10 @@ import {
   lookupMapboxPlace,
   type GeocodeLocationArgs,
 } from '@/lib/mapbox/geocoder'
+import { capture } from '@/plugins/sentry/capture'
+
+// Hoisted above every import by vitest, so the geocoder binds the mock.
+vi.mock('@/plugins/sentry/capture', () => ({ capture: vi.fn() }))
 
 /** Stub global fetch with a per-URL handler returning a Geocoding v6-shaped body. */
 function stubFetch(handler: (url: string) => { status?: number; body: unknown }) {
@@ -46,6 +50,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.mocked(capture).mockClear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -608,6 +613,46 @@ describe('geocodeLocation', () => {
       timeout.mockRestore()
     })
 
+    it('reports a feature v6 answered in an unknown shape as unavailable, and names it', async () => {
+      // A drifted shape read as a feature stores an empty town and an empty point
+      // for a row Mapbox answered perfectly well, and nothing says so afterwards.
+      const fetchSpy = stubFetch(() => ({ body: { features: [{ id: 'mbx-1' }] } }))
+      expect(
+        await settled(geocodeLocation({ kind: 'place', city: 'Berlin', countryCode: 'DE' })),
+      ).toEqual({ status: 'unavailable' })
+      // Asking again cannot change a contract, so the retries are not spent on it.
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      // `unavailable` alone reads as an outage, so the report is what names the drift.
+      expect(capture).toHaveBeenCalledWith(expect.objectContaining({ level: 'warning' }))
+    })
+
+    it('takes a coordinate pair shorter than two as unavailable, not as a point', async () => {
+      // `locationOf` writes the second element into a latitude column, so a one-item
+      // pair read as a feature is the stored `undefined` this schema exists to refuse.
+      stubFetch(() => ({
+        body: { features: [{ properties: { name: 'Berlin' }, geometry: { coordinates: [13.4] } }] },
+      }))
+      expect(
+        await settled(geocodeLocation({ kind: 'place', city: 'Berlin', countryCode: 'DE' })),
+      ).toEqual({ status: 'unavailable' })
+    })
+
+    it('reads a key v6 spelled null as an absent one, not as a broken answer', async () => {
+      // GeoJSON spells an unlocated feature `"geometry": null`, and v6 nulls a layer's
+      // name rather than leaving the key out. Refusing those would turn every such
+      // answer into an outage a volunteer's whole upload fails on.
+      stubFetch(() => ({
+        body: {
+          features: [
+            { geometry: null, properties: { name: 'Berlin', full_address: null, context: null } },
+          ],
+        },
+      }))
+      expect(
+        await settled(geocodeLocation({ kind: 'place', city: 'Berlin', countryCode: 'DE' })),
+      ).toEqual({ status: 'missed' })
+    })
+
     it('reports a 200 whose body is not a result as unavailable, not as a miss', async () => {
       // Read as "no features", an aborted or truncated body would become a
       // permanent "could not find this location" for a row Mapbox never
@@ -933,6 +978,34 @@ describe('lookupMapboxPlace names', () => {
     const url = new URL(String(fetchSpy.mock.calls[0][0]))
     expect(url.searchParams.get('language')?.split(',')).toContain('kn')
     expect(url.searchParams.get('q')).toBe(ID)
+  })
+
+  it('keeps the languages v6 spelled well when one translation entry drifts', async () => {
+    // A shape drift is global, so refusing the feature over a name would fail every
+    // geocode the system makes. The drifted language is simply absent instead.
+    stubFetch(() => ({
+      body: {
+        features: [
+          {
+            properties: {
+              mapbox_id: ID,
+              feature_type: 'region',
+              name: 'Karnataka',
+              context: {
+                region: {
+                  name: 'Karnataka',
+                  translations: { kn: { language: 'kn', name: 'ಕರ್ನಾಟಕ' }, hi: 'कर्नाटक' },
+                },
+              },
+            },
+            geometry: { coordinates: [75.7, 15.0] },
+          },
+        ],
+      },
+    }))
+    const outcome = await settled(lookupMapboxPlace(ID))
+    expect(outcome).toMatchObject({ status: 'found', names: { en: 'Karnataka', kn: 'ಕರ್ನಾಟಕ' } })
+    expect(outcome).not.toHaveProperty('names.hi')
   })
 
   it('names it in English alone when Mapbox refuses the list, and misses another feature', async () => {

@@ -39,11 +39,14 @@ each cannot use the owner — a list that may shrink and never grows without one
 | Reading or writing CSV                    | `csv-parse/sync`, `csv-stringify/sync`                                                 | A split or join on commas                                           | `src/plugins/eventImport/csv/upload.ts` |
 | A translated string in server code        | `createTranslator` (`docs/rules/email.md`)                                             | A literal per locale                                                | `src/lib/translations/translator.ts`    |
 | A call to another service                 | `fetch` with `AbortSignal.timeout`, retried by `p-retry` where a retry can help        | A call with no timeout, a hand-written retry loop                   | `src/lib/mapbox/geocoder.ts`            |
+| Reading another service's answer          | A zod schema, `safeParse`d where the body arrives                                      | A cast to a hand-written interface, which checks nothing            | `src/lib/mapbox/feature.ts`             |
 | The same work over many records           | `p-map` with a `concurrency`                                                           | An unbounded `Promise.all` over a collection                        | `src/plugins/eventImport/rows.ts`       |
 | Geocoding an address or a place           | `geocodeLocation`, `lookupMapboxPlace`                                                 | A second Mapbox call                                                | `src/lib/mapbox/geocoder.ts`            |
 | A bounding box: build, grow, test a point | `@/lib/geography/bbox`                                                                 | `LngLatBounds` from mapbox-gl, a second antimeridian check          | `src/lib/geography/bbox.ts`             |
 | Comparing two spellings of a name         | `comparableText`                                                                       | A `toLowerCase().normalize()` chain; `slugify`, which keeps accents | `src/lib/utilities/comparableText.ts`   |
 | A language's name or code                 | `iso-639-1`, and `@/lib/locales` for the locales we publish                            | A hand-kept list                                                    | `src/lib/locales/languageOptions.ts`    |
+
+⚠ **One reader is outstanding against _Reading another service's answer_.** `src/lib/turnstile/verifyTurnstile.ts` casts Cloudflare's siteverify body, so a renamed key reads as a rejected visitor rather than a failed gate (#1472). A client answering `unknown` satisfies the row where its consumer parses and nothing reads the body in between — `TranscribeRecording/lemonfoxClient.ts` into `normalize.ts`, `eventImport/sycenters/api.ts` into its own callers.
 
 ## Owned by a guide
 

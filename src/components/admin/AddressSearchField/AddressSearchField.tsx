@@ -19,7 +19,6 @@ import React, { useEffect, useState } from 'react'
 import { labelText } from '@/components/admin/helpers/labelText'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { baseLanguageOrDefault } from '@/lib/locales'
-import type { MapboxFeature } from '@/lib/mapbox/feature'
 import { isManualMapboxId, makeManualMapboxId } from '@/lib/mapbox/manualLocation'
 
 import { readPickedPlace } from './pickedPlace'
@@ -168,9 +167,9 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
   }
 
   // ⚠ One feature, not the `{ features }` envelope Search Box answered with.
-  const handleRetrieve = (feature: MapboxFeature) => {
-    if (!feature) return
+  const handleRetrieve = (feature: unknown) => {
     const picked = readPickedPlace(feature)
+    if (!picked) return
     if (config.populateAddress) {
       for (const [name, value] of Object.entries(picked.address)) setSibling(name, value)
     }
@@ -186,15 +185,6 @@ const AddressSearchField: TextFieldClientComponent = ({ field, path, readOnly })
         type: 'UPDATE',
         path: toSiblingPath(path, 'slug'),
         value: picked.isoCode.toLowerCase(),
-      })
-    }
-    // Overwritten for the same reason. The field's own hook upper-cases and
-    // judges the shape, so the code goes over as Mapbox spelled it.
-    if (config.populateIsoCode && picked.isoCode) {
-      dispatchFields({
-        type: 'UPDATE',
-        path: toSiblingPath(path, 'isoCode'),
-        value: picked.isoCode,
       })
     }
     // Overwritten for the same reason. The field's own hook upper-cases and
