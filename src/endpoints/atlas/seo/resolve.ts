@@ -1,11 +1,12 @@
 import type { AtlasRouteTarget } from './atlasRoute'
 import type { AtlasSeoBreadcrumb, AtlasSeoEventCard } from '../../responseTypes'
-import type { PayloadRequest, SelectType } from 'payload'
+import type { PayloadRequest } from 'payload'
 
 import { APIError } from 'payload'
 
 import { WORLD_ROUTE } from '@/lib/atlas/canonicalUrl'
 import { getCanonicalUrl, getLocalizedUrls, localizedUrlsFor } from '@/lib/atlas/ownerPages'
+import { EVENT_CARD_FIELDS, EVENT_PAGE_FIELDS, REGION_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { canonicalOwnerForClient } from '@/lib/atlas/regionOwners'
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
 import type { RequestingPage } from '@/lib/atlas/requestingPage'
@@ -45,43 +46,6 @@ import {
  * consumer can tell a capped list from a full one.
  */
 const REGION_EVENT_LIMIT = 50
-
-/**
- * Fields a region's own read needs. `webPath` is virtual and derives from the document id alone,
- * so nothing extra has to be co-selected for it. Not `webUrl`: every URL here is resolved below,
- * through the same resolver its hook runs, so selecting it would resolve each one twice (#1386).
- */
-const REGION_SELECT: SelectType = {
-  name: true,
-  slug: true,
-  subtitle: true,
-  level: true,
-  webPath: true,
-}
-
-/**
- * Fields a listing card needs. `region` and `_status` back `webPath`; that field declares both, so
- * `virtualFieldsPlugin` keeps them present even when a caller selects it without them.
- */
-const EVENT_CARD_SELECT: SelectType = {
-  title: true,
-  eventType: true,
-  address: true,
-  inactive: true,
-  schedule: true,
-  region: true,
-  languages: true,
-  webPath: true,
-}
-
-/** An event's own page: the card plus what only that page renders. */
-const EVENT_SELECT: SelectType = {
-  ...EVENT_CARD_SELECT,
-  description: true,
-  website: true,
-  images: true,
-  onlineUrl: true,
-}
 
 /**
  * The region ancestry as breadcrumb rungs, root first, each on `locale`'s page.
@@ -190,7 +154,7 @@ async function regionSeo(
     where: { slug: { equals: slug } },
     limit: 1,
     depth: 0,
-    select: REGION_SELECT,
+    select: REGION_PAGE_FIELDS,
     locale,
     overrideAccess: false,
     req,
@@ -212,7 +176,7 @@ async function regionSeo(
   // is listed in.
   const [breadcrumbs, classes, locales] = await Promise.all([
     regionBreadcrumbs(req, region.id, locale, requesting),
-    currentClassesIn(req, regionIds, EVENT_CARD_SELECT, locale),
+    currentClassesIn(req, regionIds, EVENT_CARD_FIELDS, locale),
     getAtlasLocales(req),
   ])
 
@@ -267,7 +231,7 @@ async function eventSeo(
       collection: 'events',
       id: target.id,
       depth: 0,
-      select: EVENT_SELECT,
+      select: EVENT_PAGE_FIELDS,
       locale,
       overrideAccess: false,
       req,

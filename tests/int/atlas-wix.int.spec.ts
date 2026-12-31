@@ -435,6 +435,14 @@ describe('atlas Wix endpoints', () => {
       expect(body.find((entry) => entry.url.endsWith('/canada/ontario'))?.title).toBe('Ontario')
     })
 
+    it('dates a page by its last visible change, and every entry carries one (#1427)', async () => {
+      const event = await payload.findByID({ collection: 'events', id: eventId, depth: 0 })
+      const { body } = await callSitemap({ prefix: 'free-classes' })
+      const page = body.find((entry) => entry.url.endsWith(`/canada/ontario/${eventId}`))
+      expect(page?.lastmod).toBe(event.contentChangedAt)
+      for (const entry of body) expect(entry.lastmod, entry.url).toEqual(expect.any(String))
+    })
+
     it('answers nothing for a client with no site domain', async () => {
       // Owning pages it is not yet publishing is a state, not an error.
       const { status, body } = await callSitemap({ prefix: 'free-classes' }, stranger)

@@ -1,6 +1,9 @@
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import { isRecord } from '@/lib/utilities/isRecord'
 
+/** The suffix `translatableFieldsPlugin` gives a translatable field's rows: `title` → `titleTranslations`. */
+export const ROWS_SUFFIX = 'Translations'
+
 /** One stored translation of a field. */
 export interface TranslationRow<V = unknown> {
   id?: string | null
@@ -20,6 +23,12 @@ export const isEmptyText = (value: unknown) => typeof value !== 'string' || valu
 /** Whether a rich-text row holds nothing to read. */
 export const isEmptyRichText = (value: unknown) =>
   !isRecord(value) || lexicalToPlainText(value).trim() === ''
+
+/** Whether a row holds nothing to read: a manager's read pads one per language offered. */
+export const isEmptyRow = (row: unknown): boolean =>
+  isRecord(row) &&
+  'language' in row &&
+  (typeof row.value === 'string' ? isEmptyText(row.value) : isEmptyRichText(row.value))
 
 /**
  * Whether a document listing `offered` is held in `language`. One listing no

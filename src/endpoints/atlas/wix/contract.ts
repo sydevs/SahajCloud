@@ -148,7 +148,7 @@ export const wixSitemapEntry = z.object({
   title: z.string().describe('The document’s display name, falling back to its route.'),
   lastmod: z.string().meta({
     format: 'date-time',
-    description: 'When the document was last edited — its `updatedAt`.',
+    description: 'When the page last changed in a way a visitor can see.',
   }),
 })
 

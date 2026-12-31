@@ -1661,6 +1661,7 @@ export interface Region {
   webPath?: string | null;
   webUrl?: string | null;
   appUrl?: string | null;
+  contentChangedAt?: string | null;
   legacyId?: number | null;
   legacyData?:
     | {
@@ -2087,6 +2088,7 @@ export interface Event {
    * Who submitted this listing (record-keeping only).
    */
   submitter?: (number | null) | User;
+  contentChangedAt?: string | null;
   /**
    * When the nightly job will next act on this event.
    */
@@ -5348,6 +5350,7 @@ export interface RegionsSelect<T extends boolean = true> {
   webPath?: T;
   webUrl?: T;
   appUrl?: T;
+  contentChangedAt?: T;
   legacyId?: T;
   legacyData?: T;
   updatedAt?: T;
@@ -5480,6 +5483,7 @@ export interface EventsSelect<T extends boolean = true> {
   qualityReport?: T;
   publicStatus?: T;
   submitter?: T;
+  contentChangedAt?: T;
   nextCheckAt?: T;
   registrationsFull?: T;
   offersMailingList?: T;
@@ -6010,7 +6014,7 @@ export interface WmWebTranslationsErrorsGeneralStrings {
    */
   status_page_link?: string;
   /**
-   * Button that reloads the page after an error.
+   * Button that tries again after an error: it reloads the page, or the audio that did not load.
    */
   try_again?: string;
   /**
@@ -6318,6 +6322,10 @@ export interface WmWebTranslationsMediaGeneralStrings {
    * Hint on the same button while something is playing. A screen reader also reads it as the button's name.
    */
   pause?: string;
+  /**
+   * Shown on a guided meditation and in the music player when its audio does not load, or stops part-way. A `Try Again` button follows it.
+   */
+  playback_failed?: string;
   /**
    * Hint on the music player's button that goes back one track. A screen reader also reads it as the button's name.
    */

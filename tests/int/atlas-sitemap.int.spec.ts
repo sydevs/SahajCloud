@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { atlasSeo } from '@/endpoints/atlas/seo'
 import { atlasSitemap } from '@/endpoints/atlas/sitemap'
 import type { AtlasSeoResponse, AtlasSitemapResponse } from '@/endpoints/responseTypes'
-import type { Event } from '@/payload-types'
+import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
+import { withActor } from '@/lib/stateMachine/actor'
+import type { Event, Region } from '@/payload-types'
 
 import { createData, testData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
@@ -375,18 +377,6 @@ describe('atlasSitemap endpoint', () => {
       })
       expect(doc._status).toBe('published')
       expect(doc.webUrl).toBeTruthy()
-    })
-
-    it('carries each document’s own updatedAt as lastmod', async () => {
-      const { body } = await callSitemap(nlClient)
-      const row = body.urls.find((url) => url.route === '/netherlands/amsterdam')!
-      const doc = await payload.findByID({
-        collection: 'regions',
-        id: region.amsterdam,
-        depth: 0,
-        overrideAccess: true,
-      })
-      expect(row.lastmod).toBe(doc.updatedAt)
     })
   })
 
@@ -800,6 +790,352 @@ describe('atlasSitemap endpoint', () => {
       )
       expect(published?.loc).toBeTruthy()
       expect(amsterdam.webUrl).not.toBe(published?.loc)
+    })
+  })
+
+  /** #1427: `lastmod` is the page's last change a visitor can see, never `updatedAt`. */
+  describe('lastmod', () => {
+    let city: number
+    let one: number
+    let other: number
+
+    const rowsOf = async () =>
+      new Map((await callSitemap(nlClient)).body.urls.map((url) => [url.route, url] as const))
+    const lastmodsOf = async () => {
+      const rows = await rowsOf()
+      return {
+        event: rows.get(`/netherlands/lastmod-city/${one}`)?.lastmod,
+        city: rows.get('/netherlands/lastmod-city')?.lastmod,
+        country: rows.get('/netherlands')?.lastmod,
+      }
+    }
+    const dateOf = async (collection: 'events' | 'regions', id: number) =>
+      (await payload.findByID({ collection, id, depth: 0, trash: true })).contentChangedAt
+
+    /** So that a change reads as later than what came before it. */
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 5))
+    const editEvent = async (
+      id: number,
+      data: FixtureOverrides<Event>,
+      options: Record<string, unknown> = {},
+    ) => {
+      await pause()
+      await payload.update({
+        collection: 'events',
+        id,
+        data: data as never,
+        trash: true,
+        ...options,
+      })
+    }
+    const editRegion = async (
+      id: number,
+      data: FixtureOverrides<Region>,
+      options: Record<string, unknown> = {},
+    ) => {
+      await pause()
+      await payload.update({ collection: 'regions', id, data: data as never, ...options })
+    }
+
+    beforeAll(async () => {
+      city = await createRegion({
+        name: 'Lastmod City',
+        slug: 'lastmod-city',
+        level: 'city',
+        parent: region.netherlands,
+      })
+      one = await createEvent({ title: 'Lastmod One', region: city })
+      other = await createEvent({ title: 'Lastmod Other', region: city })
+    })
+
+    it.each<[string, FixtureOverrides<Event>]>([
+      ['title', { title: 'Lastmod One, renamed' }],
+      ['schedule', { schedule: { ...SCHEDULE, weekdays: ['TU'] } }],
+      [
+        'address',
+        {
+          address: {
+            street: '99 Moved St',
+            city: 'Amsterdam',
+            country: 'NL',
+            latitude: 52.37,
+            longitude: 4.89,
+          },
+        },
+      ],
+    ])('moves with a change to the %s, and every region above', async (_name, data) => {
+      const before = await lastmodsOf()
+      await editEvent(one, data)
+      const after = await lastmodsOf()
+      expect(after.event! > before.event!).toBe(true)
+      expect(after.city).toBe(after.event)
+      expect(after.country).toBe(after.event)
+    })
+
+    it('does not move for a verification, a reminder, a quality count or a plain re-save', async () => {
+      const before = await lastmodsOf()
+      const doc = await payload.findByID({ collection: 'events', id: one, depth: 0 })
+      await editEvent(one, {
+        qualityOpenCount: 4,
+        nextCheckAt: '2030-01-01T00:00:00.000Z',
+        verificationStage: 'reminded',
+      })
+      // A script rewriting what a page shows with what it already shows, spelled afresh: the same
+      // instant without milliseconds, a number as a string, rows with new ids.
+      await editEvent(one, {
+        titleTranslations: (doc.titleTranslations ?? []).map(({ language, value }) => ({
+          language,
+          value,
+        })),
+        address: { ...doc.address, latitude: String(doc.address?.latitude) as never },
+        schedule: {
+          ...doc.schedule!,
+          firstDate: doc.schedule!.firstDate.replace('.000Z', '+00:00'),
+        },
+        languages: [...doc.languages!],
+        region: city,
+        eventType: doc.eventType,
+      })
+      expect(await lastmodsOf()).toEqual(before)
+    })
+
+    it('does not move for a manager re-saving the same rows, padded as their read pads them', async () => {
+      const before = await lastmodsOf()
+      const stored = await payload.findByID({ collection: 'events', id: one, depth: 0 })
+      const user = await testData.authUser(
+        payload,
+        await testData.createManager(payload, { type: 'admin' }),
+      )
+      const titleTranslations = [
+        ...(stored.titleTranslations ?? []).map(({ language, value }) => ({ language, value })),
+        { language: 'fr' as const, value: null },
+      ]
+      await editEvent(
+        one,
+        { titleTranslations, address: { street: stored.address?.street } },
+        { user },
+      )
+      expect(await lastmodsOf()).toEqual(before)
+    })
+
+    it('moves on publishing a draft, never on saving it, and only for a visible change', async () => {
+      const before = await lastmodsOf()
+      await editEvent(one, { qualityOpenCount: 9, _status: 'draft' }, { draft: true })
+      await editEvent(one, { _status: 'published' })
+      expect(await lastmodsOf()).toEqual(before)
+
+      const title = 'Lastmod One, drafted'
+      await editEvent(one, { title, _status: 'draft' }, { draft: true })
+      expect(await lastmodsOf()).toEqual(before)
+      await editEvent(one, { _status: 'published' })
+      expect((await lastmodsOf()).event! > before.event!).toBe(true)
+    })
+
+    it('treats a bulk rewrite like any other: only a visible change moves a date', async () => {
+      const datesOf = async () => [await dateOf('events', one), await dateOf('events', other)]
+      const rewrite = (data: FixtureOverrides<Event>) =>
+        payload.update({
+          collection: 'events',
+          where: { id: { in: [one, other] } },
+          data: data as never,
+        })
+      const before = await datesOf()
+      await pause()
+      await rewrite({ qualityOpenCount: 1 })
+      expect(await datesOf()).toEqual(before)
+      await rewrite({ onlineUrl: 'https://example.com/bulk' })
+      const after = await datesOf()
+      expect(after.every((date, index) => date! > before[index]!)).toBe(true)
+    })
+
+    it('dates a class that comes into public view, published or restored from the trash', async () => {
+      const id = await createEvent({ title: 'Opens later', region: city, _status: 'draft' })
+      expect(await dateOf('events', id)).toBeNull()
+      await editEvent(id, { _status: 'published' })
+      expect(await dateOf('events', id)).toEqual(expect.any(String))
+
+      await editEvent(id, { deletedAt: new Date().toISOString() })
+      const trashed = await dateOf('events', id)
+      await editEvent(id, { deletedAt: null })
+      expect((await dateOf('events', id))! > trashed!).toBe(true)
+    })
+
+    it('dates a region by what its own page shows, not by its bbox or managers', async () => {
+      const before = await lastmodsOf()
+      await editRegion(city, { managers: [managerId], bbox: [4, 52, 5, 53] })
+      expect(await lastmodsOf()).toEqual(before)
+      await editRegion(city, { subtitle: 'The old town' })
+      const after = await lastmodsOf()
+      expect(after.city! > before.city!).toBe(true)
+      expect(after.event).toBe(before.event)
+    })
+
+    it('does not date a region when its parent is saved in a language it has no name in', async () => {
+      // Payload's nested docs re-save each child in that language, with its English name.
+      const before = await dateOf('regions', city)
+      await editRegion(region.netherlands, { subtitle: 'The low lands' }, { locale: 'fr' })
+      expect(await dateOf('regions', city)).toBe(before)
+    })
+
+    it('dates a row with no recorded change by its creation, and every row has a lastmod', async () => {
+      const quiet = await createRegion({
+        name: 'Quiet City',
+        slug: 'quiet-city',
+        level: 'city',
+        parent: region.netherlands,
+      })
+      const id = await createEvent({ title: 'Unrecorded', region: quiet })
+      // As a row last written before the date was recorded.
+      const undated = { contentChangedAt: null }
+      await payload.db.updateOne({ collection: 'events', id, data: undated })
+      await payload.db.updateOne({ collection: 'regions', id: quiet, data: undated })
+
+      const rows = await rowsOf()
+      const { createdAt } = await payload.findByID({ collection: 'events', id, depth: 0 })
+      expect(rows.get(`/netherlands/quiet-city/${id}`)?.lastmod).toBe(createdAt)
+      expect(rows.get('/netherlands/quiet-city')?.lastmod).toBe(createdAt)
+      for (const [route, url] of rows) expect(url.lastmod, route).toEqual(expect.any(String))
+    })
+
+    describe('a class leaving or joining a region’s list', () => {
+      let a: number
+      let b: number
+      let mover: number
+      const regionDates = async () => ({
+        a: await dateOf('regions', a),
+        b: await dateOf('regions', b),
+        country: await dateOf('regions', region.netherlands),
+      })
+
+      beforeAll(async () => {
+        const inCountry = { level: 'city', parent: region.netherlands }
+        a = await createRegion({ name: 'Move A', slug: 'move-a', ...inCountry })
+        b = await createRegion({ name: 'Move B', slug: 'move-b', ...inCountry })
+        mover = await createEvent({ title: 'Mover', region: a })
+      })
+
+      it('dates the region a class moved from, the one it moved to, and those above', async () => {
+        const updatedAtOf = async () =>
+          (await payload.findByID({ collection: 'regions', id: a, depth: 0 })).updatedAt
+        const updatedAt = await updatedAtOf()
+        const before = await regionDates()
+        await editEvent(mover, { region: b })
+        const after = await regionDates()
+        expect(after.a! > before.a!).toBe(true)
+        expect(after.b! > before.b!).toBe(true)
+        expect(after.country! > before.country!).toBe(true)
+        // An open region form reads a moved `updatedAt` as somebody else's save.
+        expect(await updatedAtOf()).toBe(updatedAt)
+      })
+
+      it('does not lower a region’s date when its newest class is unpublished', async () => {
+        // An older class stays listed, so the region keeps its row.
+        await createEvent({ title: 'Stays', region: b })
+        await editEvent(mover, { title: 'Mover, newest' })
+        const before = (await rowsOf()).get('/netherlands/move-b')?.lastmod
+        await editEvent(mover, { _status: 'draft' })
+        const after = (await rowsOf()).get('/netherlands/move-b')?.lastmod
+        expect(after! > before!).toBe(true)
+        await editEvent(mover, { _status: 'published' })
+      })
+
+      it('dates no region for a write no visitor sees', async () => {
+        const before = await regionDates()
+        await editEvent(mover, { qualityOpenCount: 7, verificationStage: 'reminded' })
+        await editEvent(mover, { title: 'Mover, edited' }, { draft: true, autosave: true })
+        expect(await regionDates()).toEqual(before)
+      })
+
+      it('dates a venue’s whole chain when a class there is trashed, whatever the write selects', async () => {
+        const venue = await createRegion({
+          name: 'Move Venue',
+          slug: 'move-venue',
+          level: 'venue',
+          parent: b,
+        })
+        const inVenue = await createEvent({ title: 'In the venue', region: venue })
+        const venueBefore = await dateOf('regions', venue)
+        const before = await regionDates()
+        // `select: {}` leaves a hook's `doc` as `{ id }`.
+        await editEvent(inVenue, { deletedAt: new Date().toISOString() }, { select: {} })
+        const after = await regionDates()
+        expect((await dateOf('regions', venue))! > venueBefore!).toBe(true)
+        expect(after.b! > before.b!).toBe(true)
+        expect(after.country! > before.country!).toBe(true)
+      })
+
+      it('dates the region once the job marks an ended class finished, and not when it is then trashed', async () => {
+        const ended = await createEvent({
+          title: 'Long over',
+          region: b,
+          schedule: { firstDate: '2020-05-01T10:00:00.000Z', firstDate_tz: 'Europe/London' },
+        })
+        const before = await regionDates()
+        const context = withActor({ skipVerifyHook: true }, EVENT_MACHINE, 'job:expireEvents')
+        await editEvent(ended, { verificationStage: 'finished' }, { context })
+        const finished = await regionDates()
+        expect(finished.b! > before.b!).toBe(true)
+        expect(finished.country! > before.country!).toBe(true)
+
+        await editEvent(ended, { deletedAt: new Date().toISOString() })
+        expect(await regionDates()).toEqual(finished)
+      })
+
+      it('dates both regions of a draft that moves a class when the draft is saved', async () => {
+        const id = await createEvent({ title: 'Moved in a draft', region: a })
+        const before = await regionDates()
+        await editEvent(id, { region: b }, { draft: true })
+        const drafted = await regionDates()
+        expect(drafted.a! > before.a!).toBe(true)
+        expect(drafted.b! > before.b!).toBe(true)
+        await editEvent(id, { _status: 'published' })
+        expect(await regionDates()).toEqual(drafted)
+      })
+
+      it('dates the region of a class deleted for good', async () => {
+        const before = await regionDates()
+        await pause()
+        await payload.delete({ collection: 'events', id: mover })
+        expect((await dateOf('regions', b))! > before.b!).toBe(true)
+      })
+    })
+
+    describe('a region’s move', () => {
+      const move = async (slug: string) => {
+        const inCountry = { level: 'region', parent: region.netherlands }
+        const from = await createRegion({ name: 'Old Parent', slug: `${slug}-from`, ...inCountry })
+        const to = await createRegion({ name: 'New Parent', slug: `${slug}-to`, ...inCountry })
+        const child = await createRegion({
+          name: 'Moves',
+          slug: `${slug}-child`,
+          level: 'city',
+          parent: from,
+        })
+        const datesOf = () => Promise.all([from, to, child].map((id) => dateOf('regions', id)))
+        return { from, to, child, datesOf }
+      }
+
+      it('dates the region, the parent it left and the one it joined', async () => {
+        const { to, child, datesOf } = await move('moved')
+        const before = await datesOf()
+        await editRegion(child, { parent: to })
+        const after = await datesOf()
+        expect(after.every((date, index) => date! > before[index]!)).toBe(true)
+      })
+
+      it('dates nothing when validation refuses it, even in a bulk write', async () => {
+        const { child, datesOf } = await move('refused')
+        const before = await datesOf()
+        await pause()
+        const { errors } = await payload.update({
+          collection: 'regions',
+          where: { id: { equals: child } },
+          // A city cannot sit beneath another city.
+          data: { parent: city },
+        })
+        expect(errors).toHaveLength(1)
+        expect(await datesOf()).toEqual(before)
+      })
     })
   })
 

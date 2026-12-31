@@ -2,6 +2,7 @@ import type { PayloadRequest } from 'payload'
 
 import { sql } from '@payloadcms/db-postgres/drizzle'
 
+import { stampRegions } from '@/lib/atlas/stampRegionDates'
 import { session } from '@/lib/atomicWrites/session'
 import { baseLanguage, DEFAULT_LOCALE, LOCALE_CODES } from '@/lib/locales'
 import { lookupMapboxPlace, type PlaceOutcome } from '@/lib/mapbox/geocoder'
@@ -38,7 +39,8 @@ export function namedFromMapbox(region: Pick<Region, 'level' | 'mapboxId'>): boo
  * Write a region's `name`: Mapbox's name for its place in each locale's language, and no row
  * where it has none, which a read falls back from to English. English is the `label` where
  * Mapbox gives none — a venue, a manual place, or a place Mapbox does not answer for.
- * Answers whether the English name changed, which the class labels titled from it read.
+ * Answers whether the English name changed, which the class labels titled from it read. Any new or
+ * dropped name dates the region's page (#1427).
  *
  * ⚠ **Written in SQL, beneath the collection's hooks and the adapter's own write.** A localized
  * field sends the adapter down its full write, which rewrites every array the data leaves out as
@@ -65,17 +67,21 @@ export async function nameRegion(args: {
           named.map((code) => sql`${code}`),
           sql`, `,
         )})
+      RETURNING "_locale"
+    ), "named" AS (
+      INSERT INTO ${table} ("name", "_locale", "_parent_id")
+      SELECT v."name", v."locale"::${locales}, ${region.id}::integer
+      FROM (VALUES ${sql.join(
+        named.map((code) => sql`(${code}, ${names[baseLanguage(code)]}::varchar)`),
+        sql`, `,
+      )}) AS v("locale", "name")
+      ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "name" = excluded."name"
+        WHERE ${table}."name" IS DISTINCT FROM excluded."name"
+      RETURNING "_locale"
     )
-    INSERT INTO ${table} ("name", "_locale", "_parent_id")
-    SELECT v."name", v."locale"::${locales}, ${region.id}::integer
-    FROM (VALUES ${sql.join(
-      named.map((code) => sql`(${code}, ${names[baseLanguage(code)]}::varchar)`),
-      sql`, `,
-    )}) AS v("locale", "name")
-    ON CONFLICT ("_locale", "_parent_id") DO UPDATE SET "name" = excluded."name"
-      WHERE ${table}."name" IS DISTINCT FROM excluded."name"
-    RETURNING "_locale"
+    SELECT "_locale" FROM "unnamed" UNION ALL SELECT "_locale" FROM "named"
   `)
   const rows = (result as { rows?: { _locale: string }[] }).rows ?? []
+  if (rows.length > 0) await stampRegions(req, [region.id])
   return rows.some((row) => row._locale === DEFAULT_LOCALE)
 }

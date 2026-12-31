@@ -13,7 +13,9 @@ import {
   slugField,
 } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
+import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
+import { REGION_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { deleteChildren } from '@/lib/cascadeDeletion'
@@ -30,6 +32,7 @@ import { refuseDeleteWhileInUse } from './hooks/refuseDeleteWhileInUse'
 import { requireCountryIsoCode } from './hooks/requireCountryIsoCode'
 import { requireIsoCodeShape } from './hooks/requireIsoCodeShape'
 import { requireParent } from './hooks/requireParent'
+import { stampMovedRegion } from './hooks/stampMovedRegion'
 import {
   ALLOWED_PARENT_LEVELS,
   AREA_LEVELS,
@@ -110,7 +113,12 @@ export const Regions: CollectionConfig = {
     bbox: false,
   },
   hooks: {
-    beforeChange: [fillRegionPoint, requireCountryIsoCode],
+    beforeChange: [
+      fillRegionPoint,
+      requireCountryIsoCode,
+      // `nameRegion` writes `name` after the save, and dates the page itself.
+      stampContentChange({ ...REGION_PAGE_FIELDS, name: false }),
+    ],
     // A region goes with every region beneath it, or not at all — in this
     // order, so nothing is deleted until the whole subtree has been checked.
     beforeDelete: [
@@ -119,7 +127,7 @@ export const Regions: CollectionConfig = {
     ],
     // Clear the Atlas manager sidebar cache (region tree and counts) on any
     // region write.
-    afterChange: [revalidateAtlasSidebarHook, fillName],
+    afterChange: [revalidateAtlasSidebarHook, fillName, stampMovedRegion],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   fields: [
@@ -499,6 +507,7 @@ export const Regions: CollectionConfig = {
       // every `select` returns, and there is no `_status` to gate on.
       inputs: [],
     }),
+    contentChangedAtField(),
     ...legacyMigrationFields(),
   ],
 }

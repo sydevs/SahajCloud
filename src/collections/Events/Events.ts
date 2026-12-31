@@ -22,8 +22,10 @@ import {
 } from '@/fields'
 import { jsonField } from '@/fields/jsonField'
 import { stateMachineField } from '@/fields/stateMachineField'
+import { contentChangedAtField, stampContentChange } from '@/lib/atlas/contentChange'
 import { mailingListClientFor } from '@/lib/atlas/mailingListOwners'
 import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
+import { EVENT_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
 import { CONTACT_EMAIL } from '@/lib/contact'
 import { serverEnv } from '@/lib/env/server'
@@ -76,6 +78,7 @@ import { queueAddressLocalization } from './hooks/queueAddressLocalization'
 import { refuseDuplicateClass } from './hooks/refuseDuplicateClass'
 import { requireRegion } from './hooks/requireRegion'
 import { stampPublicStatus } from './hooks/stampPublicStatus'
+import { stampRegionsOnDelete, stampRegionsOnListing } from './hooks/stampRegions'
 import { syncEventFullness } from './hooks/syncFullness'
 import { syncVerificationOnSave } from './hooks/syncVerificationOnSave'
 import { refuseContactWithoutBox, withheldUnlessAllowed } from './hooks/withholdContact'
@@ -209,10 +212,13 @@ export const Events: CollectionConfig = {
       stampEventLabel,
       stampEventQuality,
       stampPublicStatus,
+      // No page shows `publicStatus`, but a class that comes into public view dates its page.
+      stampContentChange({ ...EVENT_PAGE_FIELDS, publicStatus: true }),
     ],
     // Clear the Atlas manager sidebar cache (event list and region counts)
     // whenever an event changes, or is trashed or restored.
-    afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization],
+    afterChange: [revalidateAtlasSidebarHook, queueAddressLocalization, stampRegionsOnListing],
+    beforeDelete: [stampRegionsOnDelete],
     afterDelete: [revalidateAtlasSidebarHook],
   },
   endpoints: [verifyEventAction, eventsGeoJson, registrationsCsv, eventCalendarFeed],
@@ -810,6 +816,7 @@ export const Events: CollectionConfig = {
             description: 'Who submitted this listing (record-keeping only).',
           },
         },
+        contentChangedAtField(),
         {
           // The `should_update_status_at` analog that the job filters on
           // (`nextCheckAt <= now`). This watermark makes every lifecycle

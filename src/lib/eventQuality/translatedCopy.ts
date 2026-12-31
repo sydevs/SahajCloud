@@ -1,7 +1,7 @@
 import type { EventQualityInput } from './types'
 
 import { isRecord } from '@/lib/utilities/isRecord'
-import { pickTranslation, type TranslationRow } from '@/plugins/translatableFields'
+import { pickTranslation, ROWS_SUFFIX, type TranslationRow } from '@/plugins/translatableFields'
 
 /**
  * Whether a row holds nothing for the checks to judge. A rich-text tree counts
@@ -11,12 +11,9 @@ import { pickTranslation, type TranslationRow } from '@/plugins/translatableFiel
 const isEmpty = (value: unknown) =>
   value === null || value === undefined || (typeof value === 'string' && value.trim() === '')
 
-/** The suffix `translatableFieldsPlugin` gives a translatable field's rows. */
-const ROWS = 'Translations'
-
 /** Every translatable field at one data level, named by its rows' key. */
 const rowsKeys = (level: Record<string, unknown>) =>
-  Object.keys(level).filter((key) => key.endsWith(ROWS) && Array.isArray(level[key]))
+  Object.keys(level).filter((key) => key.endsWith(ROWS_SUFFIX) && Array.isArray(level[key]))
 
 /** A field's text in `language`, else in the first offered language that has it. */
 function copyIn(rows: unknown, offered: string[], language: string | undefined) {
@@ -59,10 +56,10 @@ export function translatedCopy(event: EventQualityInput): EventQualityInput {
 
   const resolved: Record<string, unknown> = { ...doc, missingTranslations }
   for (const key of topLevel)
-    resolved[key.slice(0, -ROWS.length)] = copyIn(doc[key], offered, first)
+    resolved[key.slice(0, -ROWS_SUFFIX.length)] = copyIn(doc[key], offered, first)
   if (address) {
     for (const key of inAddress) {
-      address[key.slice(0, -ROWS.length)] = copyIn(address[key], offered, first)
+      address[key.slice(0, -ROWS_SUFFIX.length)] = copyIn(address[key], offered, first)
     }
     resolved.address = address
   }
