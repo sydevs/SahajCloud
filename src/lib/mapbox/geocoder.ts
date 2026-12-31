@@ -12,12 +12,14 @@
  */
 
 import pRetry from 'p-retry'
+import { z } from 'zod'
 
 import { withinBox } from '@/lib/geography/bbox'
 import { localeLanguages } from '@/lib/locales'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { comparableText } from '@/lib/utilities/comparableText'
 import { isRecord } from '@/lib/utilities/isRecord'
+import { capture } from '@/plugins/sentry/capture'
 import type { RegionBbox } from '@/payload-types'
 
 import {
@@ -133,15 +135,21 @@ async function attemptForward(url: string): Promise<ForwardAnswer | null> {
   // Mapbox never got to answer.
   const data: unknown = await res.json().catch(() => null)
   if (!isRecord(data) || !Array.isArray(data.features)) return null
-  const first: unknown = data.features[0]
-  if (first === undefined) return { status: 'answered', feature: null }
+  if (data.features.length === 0) return { status: 'answered', feature: null }
 
-  // A body that parsed as JSON but not as a feature is a v6 contract change, which
-  // asking again cannot fix — so it skips the retries the branch above wants, and
-  // reaches the caller as the outage it is rather than as a place Mapbox has none for.
-  const parsed = mapboxFeatureSchema.safeParse(first)
-  if (!parsed.success) return { status: 'unavailable' }
-  return { status: 'answered', feature: parsed.data }
+  const parsed = mapboxFeatureSchema.safeParse(data.features[0])
+  if (parsed.success) return { status: 'answered', feature: parsed.data }
+
+  // ⚠ **A shape v6 never sends is reported here, because no caller can tell it apart
+  // later.** `unavailable` is the only failure that is about us rather than the query,
+  // so a drift arrives at a volunteer's import as an outage — loud, but saying nothing
+  // about which key moved. Retrying in-process would only pay the backoff for it.
+  capture({
+    message: 'Mapbox Geocoding v6 answered a feature shape this app does not know',
+    level: 'warning',
+    extra: { issues: z.prettifyError(parsed.error), url: url.split('?')[0] },
+  })
+  return { status: 'unavailable' }
 }
 
 /**
@@ -395,7 +403,7 @@ async function askTown(
 
 /** A context layer's name, and its name in each further language the request asked for. */
 function layerNames(layer: MapboxContextLayer | undefined): (string | undefined)[] {
-  return [layer?.name, ...Object.values(layer?.translations ?? {}).map(({ name }) => name)]
+  return [layer?.name, ...Object.values(layer?.translations ?? {}).map((entry) => entry?.name)]
 }
 
 /**
@@ -535,10 +543,11 @@ export async function lookupMapboxPlace(mapboxId: string): Promise<PlaceOutcome>
   if (answer.status !== 'found') return answer
 
   const feature = answer.feature
+  // The pair's own shape is the schema's (`mapboxFeatureSchema`), so a feature that
+  // parsed carries two finite numbers or no `coordinates` at all.
   const coordinates = feature.geometry?.coordinates
   if (!coordinates) return { status: 'missed' }
   const [longitude, latitude] = coordinates
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { status: 'missed' }
   return {
     status: 'found',
     latitude,
@@ -591,8 +600,8 @@ export async function lookupAddressNames(args: {
 
   const names: Record<string, PlaceNames> = { en: placeNamesOf(first.feature) }
   const place = first.feature.properties?.context?.place
-  for (const [language, { name }] of Object.entries(place?.translations ?? {})) {
-    if (language !== 'en') names[language] = { street: null, city: name ?? null }
+  for (const [language, translation] of Object.entries(place?.translations ?? {})) {
+    if (language !== 'en') names[language] = { street: null, city: translation?.name ?? null }
   }
 
   for (const language of new Set(args.streetLanguages)) {

@@ -15,6 +15,19 @@ import { z } from 'zod'
 import type { RegionBbox } from '@/payload-types'
 
 /**
+ * A value v6 may leave out, which it spells as a missing key or as `null`.
+ *
+ * ⚠ **A bare `.optional()` would refuse the `null`**, failing the whole feature over
+ * one absent field — and GeoJSON spells an unlocated feature `"geometry": null`. The
+ * trailing `.optional()` is what keeps the key optional in the inferred type.
+ */
+const absent = <T extends z.ZodType>(schema: T) =>
+  schema
+    .nullish()
+    .transform((value) => value ?? undefined)
+    .optional()
+
+/**
  * One layer of a feature's parent hierarchy.
  *
  * ⚠ **A context layer's id arrives under one of two keys.**
@@ -23,21 +36,19 @@ import type { RegionBbox } from '@/payload-types'
  * ones, so `contextLayerId` reads both.
  */
 const contextLayerSchema = z.looseObject({
-  id: z.string().optional(),
-  mapbox_id: z.string().optional(),
-  name: z.string().optional(),
+  id: absent(z.string()),
+  mapbox_id: absent(z.string()),
+  name: absent(z.string()),
   /** `region` only: the ISO 3166-2 code, bare and country-prefixed. */
-  region_code: z.string().optional(),
-  region_code_full: z.string().optional(),
+  region_code: absent(z.string()),
+  region_code_full: absent(z.string()),
   /** `country` only: the ISO 3166-1 alpha-2 code. */
-  country_code: z.string().optional(),
+  country_code: absent(z.string()),
   /**
    * The layer's name in each language a request asked for after its first,
    * keyed by that language. Only a town, state or country layer carries one.
    */
-  translations: z
-    .record(z.string(), z.looseObject({ language: z.string().optional(), name: z.string().optional() }))
-    .optional(),
+  translations: absent(z.record(z.string(), absent(z.looseObject({ name: absent(z.string()) })))),
 })
 
 /**
@@ -46,41 +57,45 @@ const contextLayerSchema = z.looseObject({
  */
 const matchCodeSchema = z.looseObject({
   /** `matched`, `unmatched` or `not_applicable`, as each field below. */
-  place: z.string().optional(),
-  postcode: z.string().optional(),
+  place: absent(z.string()),
+  postcode: absent(z.string()),
   /** `exact`, `high`, `medium` or `low`. */
-  confidence: z.string().optional(),
+  confidence: absent(z.string()),
 })
 
 /**
  * ⚠ **`properties` is the only key required, and every key under it is optional.**
- * v6 leaves most of them out by design — a street answer carries no postcode
- * layer, a town answer no point — so requiring one would turn an answer Mapbox
- * meant into a failed lookup.
+ * v6 leaves most of them out by design — a street answer carries no postcode layer,
+ * a town answer no point — so requiring one would turn an answer Mapbox meant into
+ * a failed lookup.
  */
 export const mapboxFeatureSchema = z.looseObject({
-  geometry: z.looseObject({ coordinates: z.array(z.number()).optional() }).optional(),
+  geometry: absent(
+    // `[longitude, latitude]`. A pair shorter than two is what this schema exists to
+    // refuse: `locationOf` writes the second element straight into a stored latitude.
+    z.looseObject({ coordinates: absent(z.tuple([z.number(), z.number()]).rest(z.number())) }),
+  ),
   properties: z.looseObject({
-    mapbox_id: z.string().optional(),
-    name: z.string().optional(),
+    mapbox_id: absent(z.string()),
+    name: absent(z.string()),
     /** The whole answer in one line, e.g. `Old No., Bengaluru, 560040, India`. */
-    full_address: z.string().optional(),
+    full_address: absent(z.string()),
     /** `address`, `street`, `postcode`, `place`, `locality`… */
-    feature_type: z.string().optional(),
+    feature_type: absent(z.string()),
     /**
      * `[west, south, east, north]`. A place, state or country carries one; an address does not.
-     * ⚠ **`unknown`, so a malformed box fails `bboxOf` alone and not the whole lookup.** v6
-     * has answered with a three-item and an inverted box, and search-js types it as a bounds
-     * object v6 never sends.
+     * ⚠ **`.catch` keeps a malformed box out of the lookup's way.** v6 has answered with a
+     * three-item and an inverted box, and a region saves without a box far better than a
+     * class fails to geocode over one.
      */
-    bbox: z.unknown().optional(),
-    match_code: matchCodeSchema.optional(),
+    bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]).nullish().catch(undefined),
+    match_code: absent(matchCodeSchema),
     /**
      * Keyed by layer name — `address`, `street`, `postcode`, `place`, `locality`,
      * `region`, `country`, and whatever v6 adds next. A record, not a list of keys,
      * because `ownNames` indexes it by the feature's own `feature_type`.
      */
-    context: z.record(z.string(), contextLayerSchema.optional()).optional(),
+    context: absent(z.record(z.string(), absent(contextLayerSchema))),
   }),
 })
 
@@ -109,7 +124,7 @@ export function ownNames(feature: MapboxFeature | null): Record<string, string> 
   const own = properties?.feature_type ? properties.context?.[properties.feature_type] : undefined
   const names: Record<string, string> = {}
   for (const [language, translation] of Object.entries(own?.translations ?? {})) {
-    if (translation.name?.trim()) names[language] = translation.name.trim()
+    if (translation?.name?.trim()) names[language] = translation.name.trim()
   }
   const english = properties?.name?.trim()
   if (english) names.en = english
@@ -119,7 +134,6 @@ export function ownNames(feature: MapboxFeature | null): Record<string, string> 
 /** A feature's own extent, or null where Mapbox gives none or a malformed one. */
 export function bboxOf(feature: MapboxFeature): RegionBbox {
   const box = feature.properties.bbox
-  if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return null
-  const [west, south, east, north] = box
-  return south <= north ? [west, south, east, north] : null
+  if (!box) return null
+  return box[1] <= box[3] ? box : null
 }

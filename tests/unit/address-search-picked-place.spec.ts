@@ -92,11 +92,25 @@ describe('readPickedPlace', () => {
     // picker that half works.
     it.each([
       ['no properties at all', { geometry: { coordinates: [1, 2] } }],
-      ['a context layer that is not an object', { properties: { context: { place: 'Vancouver' } } }],
+      [
+        'a context layer that is not an object',
+        { properties: { context: { place: 'Vancouver' } } },
+      ],
       ['coordinates that are not numbers', { properties: {}, geometry: { coordinates: ['1'] } }],
       ['nothing', null],
     ])('refuses %s', (_label, picked) => {
       expect(readPickedPlace(picked)).toBeNull()
+    })
+
+    it('reads a key v6 spelled null as an absent one', () => {
+      // Refusing a null would make a picked place that Mapbox answered fully fill
+      // nothing at all, which looks to a manager like a picker that is simply broken.
+      const place = read({
+        geometry: null,
+        properties: { name: 'Vancouver', full_address: null, context: { place: null } },
+      })
+      expect(place.name).toBe('Vancouver')
+      expect(place.address.city).toBeUndefined()
     })
   })
 
