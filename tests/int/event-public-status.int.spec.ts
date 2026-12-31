@@ -147,6 +147,33 @@ describe('event public status', () => {
     expect(await listed(event.id)).toBe('public')
   })
 
+  // Payload clears a restored version's `deletedAt` only after the whole `beforeChange`
+  // chain has run, so without `clearRestoredDeletedAt` both stamps read the trashed
+  // version's column and brand a live row (payload 3.97.0).
+  it('stamps a restored version against the live row, not the trash it was captured in', async () => {
+    const event = await create()
+    const live = await payload.findByID({ collection: 'events', id: event.id, depth: 0 })
+    expect(live.qualityOpenCount).toBeGreaterThan(0)
+
+    await update(event.id, { deletedAt: new Date().toISOString() })
+    await update(event.id, { deletedAt: null })
+    const { docs } = await payload.findVersions({
+      collection: 'events',
+      where: { parent: { equals: event.id } },
+      depth: 0,
+      trash: true,
+    })
+    const whileTrashed = docs.find((v) => v.version.deletedAt)
+    expect(whileTrashed).toBeDefined()
+
+    await payload.restoreVersion({ collection: 'events', id: whileTrashed!.id })
+
+    const restored = await payload.findByID({ collection: 'events', id: event.id, depth: 0 })
+    expect(restored.publicStatus).toBe('public')
+    expect(restored.qualityOpenCount).toBe(live.qualityOpenCount)
+    expect(await listed(event.id)).toBe('public')
+  })
+
   it('ignores a value a caller sends', async () => {
     const event = await create({ _status: 'draft', publicStatus: 'public' })
     expect(await listed(event.id)).toBe('draft')
