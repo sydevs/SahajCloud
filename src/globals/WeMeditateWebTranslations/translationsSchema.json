@@ -146,7 +146,7 @@
             "try_again": {
               "type": "string",
               "default": "Try Again",
-              "description": "Button that reloads the page after an error."
+              "description": "Button that tries again after an error: it reloads the page, or the audio that did not load."
             },
             "back_to_home": {
               "type": "string",
@@ -557,6 +557,11 @@
               "type": "string",
               "default": "Pause",
               "description": "Hint on the same button while something is playing. A screen reader also reads it as the button's name."
+            },
+            "playback_failed": {
+              "type": "string",
+              "default": "The audio could not be loaded. Check your connection and try again.",
+              "description": "Shown on a guided meditation and in the music player when its audio does not load, or stops part-way. A `Try Again` button follows it."
             },
             "previous_track": {
               "type": "string",
