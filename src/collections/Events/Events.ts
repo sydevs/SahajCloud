@@ -41,7 +41,7 @@ import {
   type VerificationStage,
 } from '@/lib/eventVerification/stages'
 import { livePreviewUrl } from '@/lib/livePreview/url'
-import { getLanguageOptions } from '@/lib/locales'
+import { getLanguageOptions, localeForRead } from '@/lib/locales'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 import type { Region } from '@/payload-types'
@@ -888,12 +888,12 @@ export const Events: CollectionConfig = {
                   { eventId: Number(data.id) },
                   req.payload.secret,
                 )
-                // The language this reader asked in, carried on the address itself: a
-                // subscribing calendar server sends no locale of its own, and without the
-                // suffix one language would be served to every subscriber from the edge.
-                const locale = requestedLocale(req)
-                const query = locale ? `?locale=${encodeURIComponent(locale)}` : ''
-                return `${getServerUrl()}/api/events/calendar/${token}.ics${query}`
+                // ⚠ The address carries the language it was READ in, not the one the request
+                // spelled: the admin resolves a manager's locale from a stored preference where
+                // the URL names none, so a page reading French would otherwise hand out an
+                // address answering English. A subscribing calendar server sends none of its own.
+                const locale = localeForRead(req)
+                return `${getServerUrl()}/api/events/calendar/${token}.ics?locale=${encodeURIComponent(locale)}`
               },
             ],
           },

@@ -172,7 +172,7 @@ const openapi = {
     singleLocaleParameter(
       'Language for the class itself: its name, its description, and the street and town of ' +
         '`LOCATION`. `URL:` follows it too, onto the owning service’s page in that language. ' +
-        '`calendarFeedUrl` carries the language its reader asked in, so a subscribing calendar ' +
+        '`calendarFeedUrl` carries the language it was read in, so a subscribing calendar ' +
         'server needs to send nothing.',
     ),
   ],

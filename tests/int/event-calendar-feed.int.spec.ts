@@ -567,10 +567,27 @@ describe('event calendar feed', () => {
       expect(vevent(spanish)).toContain('An hour of stillness on the quay.')
     })
 
-    it('mints a bare address for a reader who names no locale', async () => {
+    it('names the default language for a reader who names no locale', async () => {
       const read = await asManager(`/api/events/${eventId}?select[calendarFeedUrl]=true`)
 
-      expect(read.body.calendarFeedUrl as string).not.toContain('?locale=')
+      expect(read.body.calendarFeedUrl as string).toContain('?locale=en')
+    })
+
+    /**
+     * The address follows the language the document is READ in, not the one the request spelled.
+     * The admin resolves a manager's locale from a stored preference where the URL names none
+     * (`getRequestLocale`), so a page reading French would otherwise hand out an address that
+     * answers English.
+     */
+    it('names a language the request carried no parameter for', async () => {
+      const doc = await payload.findByID({
+        collection: 'events',
+        id: eventId,
+        locale: 'fr',
+        select: { calendarFeedUrl: true },
+      })
+
+      expect(doc.calendarFeedUrl).toContain('?locale=fr')
     })
   })
 
@@ -595,7 +612,9 @@ describe('event calendar feed', () => {
         select: { calendarFeedUrl: true },
       })
 
-      expect(doc.calendarFeedUrl).toMatch(/^https?:\/\/.+\/api\/events\/calendar\/.+\.ics$/)
+      expect(doc.calendarFeedUrl).toMatch(
+        /^https?:\/\/.+\/api\/events\/calendar\/.+\.ics\?locale=\w[\w-]*$/,
+      )
       const path = new URL(doc.calendarFeedUrl!).pathname
       expect((await anon(path)).status).toBe(200)
     })
