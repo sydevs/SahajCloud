@@ -311,7 +311,7 @@ export function lastOccurrenceEnd(fields: Partial<EventSchedule>): string | null
   // Read termination off the built rule, not the sub-fields: buildRRuleTemporal
   // only honours `count`/`until` under its own conditions (a positive count, a
   // parseable untilDate), so this cannot drift from them. Neither set means
-  // open-ended, where `all()` would run to its iteration cap.
+  // open-ended, where `all()` throws rather than returning.
   const options = rule.options()
   if (options.count == null && options.until == null) return null
 

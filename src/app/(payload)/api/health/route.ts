@@ -1,34 +1,15 @@
 import { NextResponse } from 'next/server'
 
-import { fixtureEnabled, fixtureRefusals, fixtureStatus, type FixtureStatus } from '@/fixture/gate'
+import { fixtureHealth, fixtureRefusals } from '@/fixture/gate'
 import {
   deploymentEnvironment,
   servingCommitSha,
   servingVersion,
 } from '@/lib/env/deploymentEnvironment'
 
-/**
- * Where the preview fixture's load stands (`src/fixture/AGENTS.md`).
- *
- * The load starts from Payload's `onInit`, so a health check finding no load yet
- * boots Payload itself — this route is what Railway and CI poll after every
- * deploy. Production never imports the config here.
- */
-async function fixtureHealth(): Promise<FixtureStatus> {
-  if (!fixtureEnabled()) return 'off'
-  const status = fixtureStatus()
-  if (status) return status
-  const [{ getPayload }, { default: config }] = await Promise.all([
-    import('payload'),
-    import('@payload-config'),
-  ])
-  void getPayload({ config }).catch(() => {})
-  return 'loading'
-}
-
 export async function GET() {
   try {
-    const fixture = await fixtureHealth()
+    const fixture = fixtureHealth()
     const refused = fixtureRefusals()
 
     // Basic health check - ensure the application is running
