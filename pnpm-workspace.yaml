@@ -95,6 +95,16 @@ overrides:
   # still asks `~6.6.0`, so no parent carries the fix. Drop this line once
   # socket.io asks for 6.6.12 or later itself.
   'engine.io@^6.6.0': '^6.6.13'
+  # ⚠ Past a declared major: htmlparser2@10.1.0 asks `^3.2.2`, and
+  # GHSA-42h4-gpjh-8xhf states there is no fix for domutils 3.x. No parent
+  # carries one either — html-to-text@10.0.1 is the newest and asks
+  # `htmlparser2: ^10.1.0`, while htmlparser2@11 is the first to carry
+  # domutils 4. Nothing here calls domutils at all, so no advisory against it
+  # is reachable: html-to-text imports only `parseDocument`, and htmlparser2
+  # reaches domutils from nowhere but `parseFeed` and its `DomUtils` re-export.
+  # Do not re-derive the reachability. Drop this line once html-to-text asks
+  # for an htmlparser2 that carries domutils 4.
+  'domutils@^3.0.0': '^4.1.2'
   # GHSA-6jpm-p5cq-9q44 (moderate, `<5.51.3`). Build-time only: reached through
   # webpack, the optional peer of @sentry/bundler-plugins, and vite's optional
   # `terser` peer. Both parents ask `^5.x`, but a peer resolution sticks in the
