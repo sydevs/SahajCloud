@@ -2,8 +2,9 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { isPublished } from '@/fields/publicUrlFields'
-import { LOCALE_CODES, requestLocale } from '@/lib/locales'
+import { requestLocale } from '@/lib/locales'
 import { addressOneLine } from '@/lib/notifications/eventDetails'
+import { singleLocaleParameter } from '@/lib/openapi/clientReadParametersDocs'
 import { errorResponseDoc } from '@/lib/openapi/operations'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import type { EventCalendarInput } from '@/lib/schedule/icsBuilder'
@@ -168,19 +169,12 @@ const openapi = {
       description: 'The signed feed token plus `.ics`, from `calendarFeedUrl`.',
       schema: { type: 'string', pattern: '\\.ics$' },
     },
-    {
-      name: 'locale',
-      in: 'query',
-      required: false,
-      // `all` is absent for the reason geojson's is, and one more: a `{ locale: value }`
-      // map has no spelling in a calendar document at all.
-      description:
-        'Language for the class itself: its name, its description, and the street and ' +
-        'town of `LOCATION`. `URL:` follows it too, onto the owning service’s page in ' +
-        'that language. `calendarFeedUrl` carries the language its reader asked in, so a ' +
-        'subscribing calendar server needs to send nothing.',
-      schema: { type: 'string', enum: LOCALE_CODES },
-    },
+    singleLocaleParameter(
+      'Language for the class itself: its name, its description, and the street and town of ' +
+        '`LOCATION`. `URL:` follows it too, onto the owning service’s page in that language. ' +
+        '`calendarFeedUrl` carries the language its reader asked in, so a subscribing calendar ' +
+        'server needs to send nothing.',
+    ),
   ],
   responses: {
     '200': {

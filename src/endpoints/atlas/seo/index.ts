@@ -13,6 +13,7 @@ import {
 } from '@/lib/endpoints'
 import type { LocaleCode } from '@/lib/locales'
 import { DEFAULT_LOCALE, LOCALE_CODES } from '@/lib/locales'
+import { singleLocaleParameter } from '@/lib/openapi/clientReadParametersDocs'
 import {
   errorResponseDoc,
   queryParameters,
@@ -56,15 +57,10 @@ const openapi = {
       description: 'The atlas route, e.g. `/gb/london`, with no query or fragment.',
       schema: { type: 'string', minLength: 1, maxLength: MAX_ATLAS_ROUTE_LENGTH },
     },
-    {
-      name: 'locale',
-      in: 'query',
-      required: false,
-      description:
-        'Locale to render, and the language whose page `canonical` names where the route is ' +
+    singleLocaleParameter(
+      'Locale to render, and the language whose page `canonical` names where the route is ' +
         'listed in it. Defaults to `en`.',
-      schema: { type: 'string', enum: LOCALE_CODES },
-    },
+    ),
     ...queryParameters(z.object(requestingPageQuery)),
   ],
   responses: {
