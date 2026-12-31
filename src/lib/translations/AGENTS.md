@@ -102,6 +102,11 @@ The loop runs this on every schema sync. Do the same by hand after a change to a
 `availableLocales` gate). Adding a language means adding it to `LOCALES`, writing the enum
 migration, then running `todo --locale <code>` for all three globals.
 
+⚠ **A new language also owes `glossary.json` a `style` note and a `rendering` for every term
+that has any** (#1426), or `tests/unit/glossary.spec.ts` reds the unit lane — the gap is
+invisible to the work list itself, which reads a missing rendering as a term with no
+guidance. Write each rendering from the files the `todo` run above produces, once they land.
+
 ## Renames
 
 A schema's `renamedFrom` carries a key's words across in two places:
