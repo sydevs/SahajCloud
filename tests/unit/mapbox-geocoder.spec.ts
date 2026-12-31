@@ -980,6 +980,34 @@ describe('lookupMapboxPlace names', () => {
     expect(url.searchParams.get('q')).toBe(ID)
   })
 
+  it('keeps the languages v6 spelled well when one translation entry drifts', async () => {
+    // A shape drift is global, so refusing the feature over a name would fail every
+    // geocode the system makes. The drifted language is simply absent instead.
+    stubFetch(() => ({
+      body: {
+        features: [
+          {
+            properties: {
+              mapbox_id: ID,
+              feature_type: 'region',
+              name: 'Karnataka',
+              context: {
+                region: {
+                  name: 'Karnataka',
+                  translations: { kn: { language: 'kn', name: 'ಕರ್ನಾಟಕ' }, hi: 'कर्नाटक' },
+                },
+              },
+            },
+            geometry: { coordinates: [75.7, 15.0] },
+          },
+        ],
+      },
+    }))
+    const outcome = await settled(lookupMapboxPlace(ID))
+    expect(outcome).toMatchObject({ status: 'found', names: { en: 'Karnataka', kn: 'ಕರ್ನಾಟಕ' } })
+    expect(outcome).not.toHaveProperty('names.hi')
+  })
+
   it('names it in English alone when Mapbox refuses the list, and misses another feature', async () => {
     stubFetch((url) =>
       new URL(url).searchParams.get('language') === 'en'

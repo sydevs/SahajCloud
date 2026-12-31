@@ -45,8 +45,15 @@ const contextLayerSchema = z.looseObject({
   /**
    * The layer's name in each language a request asked for after its first,
    * keyed by that language. Only a town, state or country layer carries one.
+   *
+   * ⚠ **`.catch` drops one malformed entry rather than the whole answer.** A name
+   * in one language is the only thing lost, and both readers already spell
+   * `entry?.name`; refusing the feature would instead fail every geocode the
+   * system makes — a volunteer's whole upload, and the monthly sync — until a deploy.
    */
-  translations: absent(z.record(z.string(), absent(z.looseObject({ name: absent(z.string()) })))),
+  translations: absent(
+    z.record(z.string(), absent(z.looseObject({ name: absent(z.string()) })).catch(undefined)),
+  ),
 })
 
 /**
