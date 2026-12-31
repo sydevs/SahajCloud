@@ -6,7 +6,7 @@ import { getRegionTree } from '@/lib/atlas/regionTree'
 export async function stampRegions(req: PayloadRequest, ids: number[]): Promise<void> {
   await req.payload.db.updateMany({
     collection: 'regions',
-    where: { id: { in: [...new Set(ids)] } },
+    where: { id: { in: ids } },
     // ⚠ `null` leaves `updatedAt` alone: an open region form reads a newer one as another's save.
     data: { contentChangedAt: new Date().toISOString(), updatedAt: null },
     // A fixed order, so two writes stamping overlapping chains take their row locks alike.

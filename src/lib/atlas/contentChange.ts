@@ -7,6 +7,8 @@ import type {
   SelectType,
 } from 'payload'
 
+import { isDeepStrictEqual } from 'node:util'
+
 import { hasDraftsEnabled } from 'payload/shared'
 
 import { isRecord } from '@/lib/utilities/isRecord'
@@ -54,38 +56,28 @@ export async function readLiveRow(
   return row as unknown as Record<string, unknown>
 }
 
-const isVirtual = (field: FlattenedField) => 'virtual' in field && !!field.virtual
-
-/** A value as a comparison sees it: an empty one is `null`, and a date is its instant. */
-function plain(value: unknown, field?: FlattenedField): unknown {
-  if (value === undefined || value === '') return null
-  return field?.type === 'date' && value ? new Date(value as string).getTime() : value
-}
+const isVirtual = (field?: FlattenedField) => !!field && 'virtual' in field && !!field.virtual
 
 /**
- * Whether two whole values of `field` read differently on a page. An empty translation row, a row's
- * `id`, which a rewrite may regenerate, and a computed member (`schedule.upcomingDates`, read from
- * now) make no difference.
+ * A value of `field` as a page reads it, for comparing two. A date is its instant, an empty value is
+ * `null`, and what makes no difference is left out: an empty translation row, a row's `id`, which a
+ * rewrite may regenerate, and a computed member (`schedule.upcomingDates`, read from now).
  */
-function differs(next: unknown, previous: unknown, field?: FlattenedField): boolean {
-  next = plain(next, field)
-  previous = plain(previous, field)
-  if (Array.isArray(next) && Array.isArray(previous)) {
-    const rows = next.filter((row) => !isEmptyRow(row))
-    const before = previous.filter((row) => !isEmptyRow(row))
-    return (
-      rows.length !== before.length || rows.some((row, index) => differs(row, before[index], field))
-    )
+function asRead(value: unknown, field?: FlattenedField): unknown {
+  if (value === undefined || value === null || value === '') return null
+  if (field?.type === 'date') return new Date(value as string).getTime()
+  if (Array.isArray(value)) {
+    return value.filter((row) => !isEmptyRow(row)).map((row) => asRead(row, field))
   }
-  if (isRecord(next) && isRecord(previous)) {
-    const members = field && 'flattenedFields' in field ? field.flattenedFields : []
-    return Object.keys({ ...previous, ...next }).some((key) => {
-      const member = members.find(({ name }) => name === key)
-      if (key === 'id' || (member && isVirtual(member))) return false
-      return differs(next[key], previous[key], member)
-    })
+  if (!isRecord(value)) return value
+  const members = field && 'flattenedFields' in field ? field.flattenedFields : []
+  const read: Record<string, unknown> = {}
+  for (const key of Object.keys(value)) {
+    const member = members.find(({ name }) => name === key)
+    const item = key === 'id' || isVirtual(member) ? null : asRead(value[key], member)
+    if (item !== null) read[key] = item
   }
-  return next !== previous
+  return read
 }
 
 /**
@@ -98,28 +90,31 @@ function differs(next: unknown, previous: unknown, field?: FlattenedField): bool
 export const stampContentChange =
   (page: Record<string, boolean | SelectType>): CollectionBeforeChangeHook =>
   async ({ collection, data, operation, originalDoc, req }) => {
+    const changesPage = async (): Promise<boolean> => {
+      const drafts = hasDraftsEnabled(collection)
+      if (drafts && data._status !== 'published') return false
+      if (operation === 'create') return true
+      // The columns behind `page`: a translated field's are its rows.
+      const fields = collection.flattenedFields.filter(
+        (field) => page[translationRowsOf(field) ?? field.name] && !isVirtual(field),
+      )
+      const live: Record<string, unknown> =
+        drafts && originalDoc._status !== 'published'
+          ? await readLiveRow(
+              req,
+              collection.slug,
+              originalDoc.id,
+              Object.fromEntries(fields.map(({ name }) => [name, true])),
+            )
+          : originalDoc
+      const shown = (doc: Record<string, unknown>) =>
+        fields.map((field) => asRead(doc[field.name], field))
+      return !isDeepStrictEqual(shown(data), shown(live))
+    }
     // `undefined` leaves the stored date alone. `data` carries the one read when this save began,
     // which another write may have moved since.
-    const stamp = (changed: boolean) => ({
+    return {
       ...data,
-      contentChangedAt: changed ? new Date().toISOString() : undefined,
-    })
-    const drafts = hasDraftsEnabled(collection)
-    if (drafts && data._status !== 'published') return stamp(false)
-    if (operation === 'create') return stamp(true)
-
-    // The columns behind `page`: a translated field's are its rows.
-    const fields = collection.flattenedFields.filter(
-      (field) => page[translationRowsOf(field) ?? field.name] && !isVirtual(field),
-    )
-    const row: Record<string, unknown> =
-      drafts && originalDoc._status !== 'published'
-        ? await readLiveRow(
-            req,
-            collection.slug,
-            originalDoc.id,
-            Object.fromEntries(fields.map(({ name }) => [name, true])),
-          )
-        : originalDoc
-    return stamp(fields.some((field) => differs(data[field.name], row[field.name], field)))
+      contentChangedAt: (await changesPage()) ? new Date().toISOString() : undefined,
+    }
   }
