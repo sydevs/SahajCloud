@@ -46,6 +46,8 @@ each cannot use the owner — a list that may shrink and never grows without one
 | Comparing two spellings of a name         | `comparableText`                                                                       | A `toLowerCase().normalize()` chain; `slugify`, which keeps accents | `src/lib/utilities/comparableText.ts`   |
 | A language's name or code                 | `iso-639-1`, and `@/lib/locales` for the locales we publish                            | A hand-kept list                                                    | `src/lib/locales/languageOptions.ts`    |
 
+⚠ **One reader is outstanding against _Reading another service's answer_.** `src/lib/turnstile/verifyTurnstile.ts` casts Cloudflare's siteverify body, so a renamed key reads as a rejected visitor rather than a failed gate (#1472). A client answering `unknown` satisfies the row where its consumer parses and nothing reads the body in between — `TranscribeRecording/lemonfoxClient.ts` into `normalize.ts`, `eventImport/sycenters/api.ts` into its own callers.
+
 ## Owned by a guide
 
 | Job                                                                        | Guide                     |
