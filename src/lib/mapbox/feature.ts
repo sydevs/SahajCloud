@@ -17,15 +17,12 @@ import type { RegionBbox } from '@/payload-types'
 /**
  * A value v6 may leave out, which it spells as a missing key or as `null`.
  *
- * ⚠ **A bare `.optional()` would refuse the `null`**, failing the whole feature over
- * one absent field — and GeoJSON spells an unlocated feature `"geometry": null`. The
- * trailing `.optional()` is what keeps the key optional in the inferred type.
+ * ⚠ **A bare `.optional()` would refuse the `null`** — GeoJSON spells an unlocated
+ * feature `"geometry": null`. Zod ships no null-to-undefined modifier, so `z.preprocess`
+ * folds it away before `.optional()`, keeping `null` out of the inferred type.
  */
 const absent = <T extends z.ZodType>(schema: T) =>
-  schema
-    .nullish()
-    .transform((value) => value ?? undefined)
-    .optional()
+  z.preprocess((value) => value ?? undefined, schema.optional())
 
 /** One layer of a feature's parent hierarchy. */
 const contextLayerSchema = z.looseObject({
