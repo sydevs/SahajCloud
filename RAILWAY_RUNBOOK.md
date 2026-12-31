@@ -121,7 +121,7 @@ the service, not in the repository.
 The builder detects Node.js and builds with `pnpm build`. Railway polls the healthcheck path for
 up to its timeout before it calls the deploy unhealthy, then retries a failed start up to the
 restart policy's limit. Migrations need no `preDeployCommand` — Payload's `prodMigrations` hook
-applies them in-process on boot (see DEPLOYMENT.md).
+applies them in-process on Payload's first boot (see DEPLOYMENT.md).
 
 Once every variable is set, the project is ready to deploy: push to the configured branch.
 

@@ -37,7 +37,7 @@ project from scratch, or for disaster recovery, see [RAILWAY_RUNBOOK.md](RAILWAY
 - The builder detects the Node.js project and builds it — no Dockerfile, and no build configuration in this repository.
 - `pnpm build` deletes `.next/cache/turbopack`, runs `next build` (emits a self-contained `.next/standalone`, `output: 'standalone'`), then `scripts/standalone-postbuild.mjs` copies `.next/static` and `public/` next to `server.js` — Next does not copy these on its own.
 - The start command runs `node .next/standalone/server.js` (`HOSTNAME=0.0.0.0`). It ships only the traced production dependencies, not the full `node_modules`.
-- Migrations apply **in-process on server boot**, via Payload's `prodMigrations` hook (see [Database Migrations](#database-migrations)). The migration files import statically, so they trace into the bundle and still run at boot.
+- Migrations apply **in-process on Payload's first boot**, via Payload's `prodMigrations` hook (see [Database Migrations](#database-migrations)) — not the container's start, as the Health Check note below says. The migration files import statically, so they trace into the bundle and still run.
 - `@sentry/nextjs` wraps `next.config.ts` via `withSentryConfig`.
 
 **Health Check**: Railway polls the healthcheck path during a deploy. Startup takes about 5–10 seconds after the container starts.
@@ -316,8 +316,9 @@ Query window, which a reload clears.
 
 **Development** (local Postgres): `push: true` auto-syncs the schema — no migration files
 needed. **Production** (Railway Postgres): `push: false`, so every schema change needs an
-explicit migration file, applied **in-process on server boot** via Payload's `prodMigrations`
-hook in `src/payload.config.ts`. There is no separate migration step or `preDeployCommand`.
+explicit migration file, applied **in-process on Payload's first boot** via Payload's
+`prodMigrations` hook in `src/payload.config.ts` (timed by the Health Check note under
+[Infrastructure Overview](#infrastructure-overview)). There is no separate migration step or `preDeployCommand`.
 
 **Creating a migration**:
 
@@ -335,7 +336,7 @@ git commit -m "migration: <description>"
 
 **Applying migrations** locally: `pnpm payload migrate` (apply pending), `pnpm payload
 migrate:down` (roll back the last one — dev/test only). In production, migrations apply
-automatically on boot, inside a Postgres transaction. No manual step is needed.
+automatically on Payload's first boot, inside a Postgres transaction. No manual step is needed.
 
 **Verifying**:
 
@@ -439,7 +440,7 @@ Never paste a secret into git or email.
 3. **Deploy**:
 
    ```bash
-   git push origin main   # Railway builds and deploys, then runs migrations on boot
+   git push origin main   # Railway builds and deploys; Payload runs migrations on its first boot
    ```
 
 4. **Monitor**:
