@@ -10,6 +10,13 @@ import { describe, expect, it } from 'vitest'
 import { readPickedPlace } from '@/components/admin/AddressSearchField/pickedPlace'
 import type { MapboxFeature } from '@/lib/mapbox/feature'
 
+/** The picked place, failing the case rather than the assertion when the shape is refused. */
+function read(picked: unknown) {
+  const place = readPickedPlace(picked)
+  if (!place) throw new Error('the feature was refused by the schema')
+  return place
+}
+
 /** A v6 address feature, as `/search/geocode/v6/forward` returns one. */
 const address: MapboxFeature = {
   geometry: { coordinates: [-123.1207, 49.2827] },
@@ -28,7 +35,7 @@ const address: MapboxFeature = {
 
 describe('readPickedPlace', () => {
   it('fills every address sibling from a picked street number', () => {
-    expect(readPickedPlace(address)).toEqual({
+    expect(read(address)).toEqual({
       address: {
         street: '350 West Georgia Street',
         city: 'Vancouver',
@@ -50,7 +57,7 @@ describe('readPickedPlace', () => {
       ...address,
       properties: { ...address.properties, name: 'Vancouver Public Library' },
     }
-    expect(readPickedPlace(feature).address.street).toBe('350 West Georgia Street')
+    expect(read(feature).address.street).toBe('350 West Georgia Street')
   })
 
   it('stands the feature name in for a match coarser than an address', () => {
@@ -62,7 +69,7 @@ describe('readPickedPlace', () => {
         context: { place: { name: 'Vancouver' }, country: { country_code: 'CA' } },
       },
     }
-    expect(readPickedPlace(street).address).toMatchObject({
+    expect(read(street).address).toMatchObject({
       street: 'West Georgia Street',
       city: 'Vancouver',
       country: 'CA',
@@ -70,13 +77,27 @@ describe('readPickedPlace', () => {
   })
 
   it('writes no coordinates where the feature carries no point', () => {
-    const place = readPickedPlace({ properties: { mapbox_id: 'mbx-1', name: 'Nowhere' } })
+    const place = read({ properties: { mapbox_id: 'mbx-1', name: 'Nowhere' } })
     expect('latitude' in place.address).toBe(false)
     expect('longitude' in place.address).toBe(false)
   })
 
   it('reports no id when Mapbox returned none, so the caller can go manual', () => {
-    expect(readPickedPlace({ properties: { name: 'Nowhere' } }).mapboxId).toBeUndefined()
+    expect(read({ properties: { name: 'Nowhere' } }).mapboxId).toBeUndefined()
+  })
+
+  describe('a shape the schema refuses fills nothing', () => {
+    // The field writes a sibling per key it reads, so a drifted shape read as a
+    // feature would overwrite a manager's town with `undefined` and look like a
+    // picker that half works.
+    it.each([
+      ['no properties at all', { geometry: { coordinates: [1, 2] } }],
+      ['a context layer that is not an object', { properties: { context: { place: 'Vancouver' } } }],
+      ['coordinates that are not numbers', { properties: {}, geometry: { coordinates: ['1'] } }],
+      ['nothing', null],
+    ])('refuses %s', (_label, picked) => {
+      expect(readPickedPlace(picked)).toBeNull()
+    })
   })
 
   describe('the region code, which Mapbox spells three ways', () => {
@@ -85,49 +106,25 @@ describe('readPickedPlace', () => {
     })
 
     it('prefers the bare ISO 3166-2 code', () => {
-      expect(readPickedPlace(withRegion({ region_code: 'BC' })).address.region).toBe('BC')
+      expect(read(withRegion({ region_code: 'BC' })).address.region).toBe('BC')
     })
 
     it('strips the country prefix off the full code', () => {
-      expect(readPickedPlace(withRegion({ region_code_full: 'CA-BC' })).address.region).toBe('BC')
+      expect(read(withRegion({ region_code_full: 'CA-BC' })).address.region).toBe('BC')
     })
 
     it('matches the region name against the country dropdown as a last resort', () => {
-      expect(readPickedPlace(withRegion({ name: 'British Columbia' })).address.region).toBe('BC')
+      expect(read(withRegion({ name: 'British Columbia' })).address.region).toBe('BC')
     })
 
     it('leaves it unset when nothing matches', () => {
-      expect(readPickedPlace(withRegion({ name: 'Atlantis' })).address.region).toBeUndefined()
+      expect(read(withRegion({ name: 'Atlantis' })).address.region).toBeUndefined()
     })
   })
 
   describe("a picked country's or state's own ISO code", () => {
     const picked = (featureType: string) =>
-      readPickedPlace({
-        properties: {
-          feature_type: featureType,
-          context: {
-            country: { country_code: 'IN' },
-            region: { region_code: 'MH', region_code_full: 'IN-MH' },
-          },
-        },
-      }).isoCode
-
-    it("is a country's alpha-2 code, and a state's with the prefix the address sibling drops", () => {
-      expect(picked('country')).toBe('IN')
-      expect(picked('region')).toBe('IN-MH')
-    })
-
-    // A city carries its state's and country's context, and holds no code of its own —
-    // writing one would put it under the column's unique index.
-    it('is left unset for anything finer than a state', () => {
-      expect(picked('place')).toBeUndefined()
-    })
-  })
-
-  describe("a picked country's or state's own ISO code", () => {
-    const picked = (featureType: string) =>
-      readPickedPlace({
+      read({
         properties: {
           feature_type: featureType,
           context: {

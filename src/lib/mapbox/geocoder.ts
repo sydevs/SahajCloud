@@ -24,6 +24,7 @@ import {
   bboxOf,
   type MapboxContextLayer,
   type MapboxFeature,
+  mapboxFeatureSchema,
   type MapboxMatchCode,
   ownIsoCode,
   ownNames,
@@ -132,7 +133,15 @@ async function attemptForward(url: string): Promise<ForwardAnswer | null> {
   // Mapbox never got to answer.
   const data: unknown = await res.json().catch(() => null)
   if (!isRecord(data) || !Array.isArray(data.features)) return null
-  return { status: 'answered', feature: (data.features[0] as MapboxFeature | undefined) ?? null }
+  const first: unknown = data.features[0]
+  if (first === undefined) return { status: 'answered', feature: null }
+
+  // A body that parsed as JSON but not as a feature is a v6 contract change, which
+  // asking again cannot fix — so it skips the retries the branch above wants, and
+  // reaches the caller as the outage it is rather than as a place Mapbox has none for.
+  const parsed = mapboxFeatureSchema.safeParse(first)
+  if (!parsed.success) return { status: 'unavailable' }
+  return { status: 'answered', feature: parsed.data }
 }
 
 /**

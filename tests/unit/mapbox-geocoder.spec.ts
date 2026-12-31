@@ -608,6 +608,17 @@ describe('geocodeLocation', () => {
       timeout.mockRestore()
     })
 
+    it('reports a feature v6 answered in an unknown shape as unavailable', async () => {
+      // A drifted shape read as a feature stores an empty town and an empty point
+      // for a row Mapbox answered perfectly well, and nothing says so afterwards.
+      const fetchSpy = stubFetch(() => ({ body: { features: [{ id: 'mbx-1' }] } }))
+      expect(
+        await settled(geocodeLocation({ kind: 'place', city: 'Berlin', countryCode: 'DE' })),
+      ).toEqual({ status: 'unavailable' })
+      // Asking again cannot change a contract, so the retries are not spent on it.
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+    })
+
     it('reports a 200 whose body is not a result as unavailable, not as a miss', async () => {
       // Read as "no features", an aborted or truncated body would become a
       // permanent "could not find this location" for a row Mapbox never
