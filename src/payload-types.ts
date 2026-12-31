@@ -2100,7 +2100,7 @@ export interface Event {
    */
   offersMailingList?: boolean | null;
   /**
-   * Subscribable calendar address. Anyone holding it can subscribe.
+   * Subscribable calendar address. Anyone holding it can subscribe, and it answers in the language you are reading this page in.
    */
   calendarFeedUrl?: string | null;
   /**
@@ -6010,7 +6010,7 @@ export interface WmWebTranslationsErrorsGeneralStrings {
    */
   status_page_link?: string;
   /**
-   * Button that reloads the page after an error.
+   * Button that tries again after an error: it reloads the page, or the audio that did not load.
    */
   try_again?: string;
   /**
@@ -6318,6 +6318,10 @@ export interface WmWebTranslationsMediaGeneralStrings {
    * Hint on the same button while something is playing. A screen reader also reads it as the button's name.
    */
   pause?: string;
+  /**
+   * Shown on a guided meditation and in the music player when its audio does not load, or stops part-way. A `Try Again` button follows it.
+   */
+  playback_failed?: string;
   /**
    * Hint on the music player's button that goes back one track. A screen reader also reads it as the button's name.
    */

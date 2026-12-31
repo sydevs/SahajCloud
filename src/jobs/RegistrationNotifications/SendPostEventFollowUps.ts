@@ -137,7 +137,9 @@ async function sendFollowUp(
       type: FOLLOW_UP_LOG_EVENT,
       key: String(registration.id),
       cells: {
-        activity: `Post-event follow-up for “${templateProps.eventTitle}”`,
+        // A manager reads this row, so the class is named by `label` — the unlocalized
+        // name the admin lists it under — not by the title the registrant was mailed.
+        activity: `Post-event follow-up for “${event.label || templateProps.eventTitle}”`,
         sentTo: { label: 'email', text: registrantEmail },
       },
     },
@@ -215,7 +217,7 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
           locale,
           depth: 1,
           overrideAccess: true,
-          // The copy's, so the ledger writes below still run in this run's own language.
+          // The copy's, so this run's own later work keeps its language.
           req: localeIsolatedReq(req),
         })) as UserSubmission
         if (await sendFollowUp(payload, req, registration, locale, now)) result.sent++

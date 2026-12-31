@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { asLog } from '@/fields'
 import { SendPostEventFollowUps } from '@/jobs/RegistrationNotifications/SendPostEventFollowUps'
 import { readCommunityFeedback } from '@/lib/eventVerification/communityFeedback'
 import type { Event, Manager, UserSubmission } from '@/payload-types'
@@ -388,9 +389,10 @@ describe('Event feedback (registrant voting)', () => {
 
     /**
      * The sweep reads each registration on its own, so the class comes populated at that
-     * read's locale — the one language the registrant chose, not the default.
+     * read's locale — the one language the registrant chose, not the default. The ledger
+     * row beside the send is a manager's to read, so it names the class by `label`.
      */
-    it('names the class in the registrant’s own language', async () => {
+    it('names the class in the registrant’s language, and the ledger by its label', async () => {
       const event = await createUnverifiedEvent()
       await payload.update({
         collection: 'events',
@@ -419,6 +421,19 @@ describe('Event feedback (registrant voting)', () => {
         .map(([sent]) => sent)
         .find((sent) => sent.to === registration.senderEmail)
       expect(message?.subject).toContain('Sesión del Farol')
+
+      const after = (await payload.findByID({
+        collection: 'user-submissions',
+        id: registration.id,
+        depth: 0,
+        overrideAccess: true,
+      })) as UserSubmission
+      const activity = asLog(after.activityLog)
+        .map((entry) => entry.cells.activity)
+        .filter((cell): cell is string => typeof cell === 'string')
+        .join(' | ')
+      expect(activity).toContain('Lantern Sitting')
+      expect(activity).not.toContain('Sesión del Farol')
     })
 
     it('skips registrations for verified events (nothing to ask yet)', async () => {
