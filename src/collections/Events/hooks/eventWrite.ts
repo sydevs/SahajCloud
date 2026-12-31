@@ -4,6 +4,8 @@ import type {
   RequestContext,
 } from 'payload'
 
+import { publicStatusOf } from '../lifecycle/publicStatus'
+
 /** What this write is. Set by every write to an event. */
 const EVENT_WRITE = 'eventWrite'
 
@@ -32,7 +34,7 @@ export const noteEventWrite: CollectionBeforeOperationHook = ({ args, operation,
 }
 
 /** The write in progress, where `noteEventWrite` saw one it names. */
-export const eventWriteOf = (context: RequestContext): EventWrite | undefined =>
+const eventWriteOf = (context: RequestContext): EventWrite | undefined =>
   context[EVENT_WRITE] as EventWrite | undefined
 
 /**
@@ -50,4 +52,26 @@ export const eventWriteOf = (context: RequestContext): EventWrite | undefined =>
 export const clearRestoredDeletedAt: CollectionBeforeChangeHook = ({ context, data }) => {
   if (eventWriteOf(context)?.operation !== 'restoreVersion') return data
   return { ...data, deletedAt: null }
+}
+
+/**
+ * Stamp `publicStatus` from where this save leaves the class. ⚠ Runs after
+ * `syncVerificationOnSave`, which settles the stage and may publish.
+ *
+ * A draft saved over a public class stays `public`: the admin's lists read the newest version,
+ * and visitors still see the live row. `originalDoc` is that newest version, so its stamp says
+ * whether the class was public.
+ */
+export const stampPublicStatus: CollectionBeforeChangeHook = ({ data, originalDoc, context }) => {
+  const merged = { ...originalDoc, ...data }
+  const write = eventWriteOf(context)
+  // Payload publishes a draft save that names `published`, except when restoring a version.
+  const staysDraft =
+    !!write?.draft && (write.operation === 'restoreVersion' || merged._status !== 'published')
+  if (!staysDraft) return { ...data, publicStatus: publicStatusOf(merged) }
+
+  // A stage that takes the class down (denied, expired) outranks the stamp.
+  const publicStatus = publicStatusOf({ ...merged, _status: 'draft' })
+  const stillPublic = publicStatus === 'draft' && originalDoc?.publicStatus === 'public'
+  return { ...data, publicStatus: stillPublic ? 'public' : publicStatus }
 }
