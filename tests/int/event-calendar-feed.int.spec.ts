@@ -15,8 +15,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { signEventCalendarToken } from '@/collections/Events/calendarToken'
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
-import { plainTextToLexical } from '@/lib/richEditor/plainTextToLexical'
 import { signUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
+import { plainTextToLexical } from '@/lib/richEditor/plainTextToLexical'
 import { withActor } from '@/lib/stateMachine/actor'
 
 import { createAnonRestClient, createRestClient, type RestClient } from '../utils/restRequest'
@@ -535,6 +535,36 @@ describe('event calendar feed', () => {
       const url = new URL(minted)
       const answered = await anon(`${url.pathname}${url.search}`)
       expect(property(answered.raw, 'SUMMARY')).toBe('Sesión del Puerto')
+    })
+
+    /**
+     * A class is offered in the languages it is actually taught in, and `title` is
+     * `onlyWhenOffered`: read in a language it is not offered in, it is named by the
+     * auto-title composed in that language, while its authored text stays the original.
+     */
+    it('names a class offered in English alone by its Spanish auto-title', async () => {
+      const english = await createClass({
+        languages: ['en'],
+        titleTranslations: [{ language: 'en', value: 'Quay Street Sitting' }],
+        descriptionTranslations: [
+          { language: 'en', value: rich('An hour of stillness on the quay.') },
+        ],
+        eventType: 'offline',
+        address: {
+          venueName: 'Quay Street Hall',
+          street: '2 Quay Street',
+          city: 'Poole',
+          country: 'United Kingdom',
+          latitude: 50.71,
+          longitude: -1.98,
+        },
+        schedule: weekly(12),
+      })
+
+      const spanish = (await anon(`${await feedPath(english.id)}?locale=es`)).raw
+
+      expect(property(spanish, 'SUMMARY')).not.toBe('Quay Street Sitting')
+      expect(vevent(spanish)).toContain('An hour of stillness on the quay.')
     })
 
     it('mints a bare address for a reader who names no locale', async () => {

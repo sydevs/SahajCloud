@@ -3,12 +3,13 @@ import type { Payload, PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { signEventCalendarToken } from '@/collections/Events/calendarToken'
 import { atlasSeo } from '@/endpoints/atlas/seo'
 import type { AtlasSeoResponse } from '@/endpoints/responseTypes'
 import { primaryPageUrl } from '@/lib/clients/site'
 import { serverEnv } from '@/lib/env'
 
-import { createRestClient, type RestClient } from '../utils/restRequest'
+import { createAnonRestClient, createRestClient, type RestClient } from '../utils/restRequest'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
@@ -24,6 +25,7 @@ describe('per-region canonical webUrl', () => {
   let cleanup: () => Promise<void>
   let managerId: number
   let rest: RestClient
+  let anon: RestClient
   let belgiumClientId: number
 
   const region: Record<string, number> = {}
@@ -111,6 +113,7 @@ describe('per-region canonical webUrl', () => {
     payload = env.payload
     cleanup = env.cleanup
     rest = await createRestClient(env)
+    anon = createAnonRestClient(env)
 
     const manager = await testData.createManager(payload, {
       name: 'Canonical URL Manager',
@@ -230,6 +233,36 @@ describe('per-region canonical webUrl', () => {
       )
       // Its own language is the setup page, which publishes it.
       expect((await ghentRegion('?locale=fr')).webUrl).toBe(`${SETUP_PAGE}${GHENT}`)
+    })
+
+    /**
+     * The calendar feed answers a calendar server, so its `URL:` is the one place a
+     * subscriber can follow back to the class. It reaches that page the same way, and only
+     * because the handler forwards its own request — a `locale` argument alone carries no
+     * `?locale=` for `requestedLocale` to read.
+     */
+    it('is where the calendar feed’s URL: sends that language’s subscriber', async () => {
+      const subscribable = await testData.createEvent(payload, {
+        title: 'Subscribable Event in ghent',
+        manager: managerId,
+        region: region.ghent,
+        _status: 'published',
+        inactive: false,
+        schedule: {
+          firstDate: '2026-07-21T18:00:00.000Z',
+          firstDate_tz: 'Europe/Brussels',
+          recurrenceType: 'WEEKLY',
+          weekdays: ['TU'],
+        },
+      } as never)
+      const token = await signEventCalendarToken({ eventId: subscribable.id }, payload.secret)
+
+      const feed = await anon(`/api/events/calendar/${token}.ics?locale=nl`)
+
+      expect(feed.status).toBe(200)
+      expect(feed.raw).toContain(
+        `URL;VALUE=URI:https://${BE_DOMAIN}${BE_NL_MOUNT}${GHENT}/${subscribable.id}`,
+      )
     })
 
     it('falls through to We Meditate’s page in a language the owner has none for', async () => {

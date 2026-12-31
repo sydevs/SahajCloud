@@ -415,8 +415,8 @@ describe('Event feedback (registrant voting)', () => {
 
       await runJob(new Date())
 
-      const message = sendEmail.mock.calls
-        .map(([sent]) => sent as { to: string; subject: string })
+      const message = (sendEmail.mock.calls as [{ to: string; subject: string }][])
+        .map(([sent]) => sent)
         .find((sent) => sent.to === registration.senderEmail)
       expect(message?.subject).toContain('Sesión del Farol')
     })
