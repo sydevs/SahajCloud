@@ -27,10 +27,10 @@ Access is permission-based via `accessPlugin` (`docs/rules/access.md`): a client
 
 `writeGuardPlugin` runs anti-spam checks on **client-originated** writes. `turnstile: true` in `DEFAULT_WRITE_GUARD_POLICIES` requires a solved token in the **`x-turnstile-token`** header, kept out of the document shape. The gate could only turn on once the Atlas widget sent the header (#629, sydevs/SahajAtlasWeb#182), so the two shipped in that order.
 
-| Outcome                                         | Status | `errors[0].code`      | Client action                                 |
-| ----------------------------------------------- | ------ | --------------------- | --------------------------------------------- |
-| Missing, forged, expired, or **replayed** token | 403    | `captcha_failed`      | Reset the challenge, retry with a fresh token |
-| Our secret unset, or Cloudflare unreachable     | 500    | `captcha_unavailable` | Retry later — never a pass                    |
+| Outcome                                                                | Status | `errors[0].code`      | Client action                                 |
+| ---------------------------------------------------------------------- | ------ | --------------------- | --------------------------------------------- |
+| Missing, forged, expired, or **replayed** token                        | 403    | `captcha_failed`      | Reset the challenge, retry with a fresh token |
+| Our secret unset, Cloudflare unreachable, or a verdict we cannot parse | 500    | `captcha_unavailable` | Retry later — never a pass                    |
 
 **A client that proxies the create server-side sends the visitor's address as `x-client-ip`** (#808), since siteverify's `remoteip` would otherwise name the proxy. Any key holder can set it, so it is a scoring hint, not a binding. ⚠ Whether siteverify refuses a `remoteip` that did not solve the challenge is **unverified**: Cloudflare's always-passes test secret cannot answer it. Settle it against a preview holding a real key pair, and record the `errorCodes` here.
 
