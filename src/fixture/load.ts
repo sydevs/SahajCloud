@@ -309,7 +309,8 @@ export async function loadFixture(
   try {
     // ⚠ **On the session, not `SET LOCAL`.** There is no transaction here and the lock is
     // the session's, so `LOCAL` would bound nothing. The `finally` below resets it, because
-    // a pooled client carries to its next borrower whatever the last one set.
+    // a pooled client carries to its next borrower whatever the last one set. ⚠ **A
+    // `lockWaitMs` of 0 disables the bound** — Postgres reads it as "wait for ever".
     await client.query("SELECT set_config('lock_timeout', $1, false)", [String(lockWaitMs)])
     try {
       await client.query('SELECT pg_advisory_lock(hashtext($1))', [LOCK])
