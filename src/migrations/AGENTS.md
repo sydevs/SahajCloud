@@ -2,7 +2,7 @@
 
 **Development** uses Postgres with `push: true` (Drizzle auto-syncs the
 schema — no `pnpm db:migrate` step locally). **Production** applies
-migration files automatically, in-process on server boot, via
+migration files automatically, in-process on Payload's first boot, via
 `prodMigrations` in `src/payload.config.ts`
 (`postgresAdapter({ prodMigrations: migrations })`). Point `DATABASE_URL` at
 a running Postgres (Docker or Railway) for local dev.

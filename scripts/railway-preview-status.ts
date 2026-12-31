@@ -296,16 +296,18 @@ const FIXTURE_ERRORS: Record<Exclude<FixtureOutcome, 'loaded'>, string> = {
     "describes the previous deploy's rows. Check the PR environment's deploy list in Railway.",
   failed:
     '::error title=The preview fixture failed to load::`/api/health` reports `fixture: failed`. ' +
-    'Fix the entry under `src/fixture/` and push. Where no row is named, read the deploy log: ' +
-    'it carries each as `[fixture] <collection> <id> failed to load`, and a load that stopped ' +
-    'before reporting as `[fixture] the load stopped`.',
+    'Each row named below says what refused it: a collection or global slug is an entry under ' +
+    '`src/fixture/` to fix, and anything else is the load itself — `sahaj-fixture` the advisory ' +
+    'lock a boot waited out, `fixture-load` the load throwing. Where no row is named, read the ' +
+    'deploy log: it carries each as `[fixture] <collection> <id> failed to load`.',
   fieldless:
     '::error title=The preview reports no fixture::`/api/health` has no `fixture` field, so the ' +
     'build predates the boot-time fixture. Merge the base branch into this one and push.',
   loading:
     '::error title=The preview fixture never finished loading::`/api/health` still reports ' +
-    '`fixture: loading` at the deadline. Read the deploy log for the `[fixture]` lines: a load ' +
-    'that hangs is waiting on the database or its advisory lock.',
+    '`fixture: loading` at the deadline. A `payload-boot` row below names the boot that threw, ' +
+    'so the load never started. With no row, the boot or the load is still running — read the ' +
+    'deploy log for the `[fixture]` lines.',
   off:
     '::error title=The preview did not load its fixture::`/api/health` reports `fixture: off`, ' +
     'so the loader decided this deploy is production or a test lane. Check `fixtureGate` ' +
@@ -367,7 +369,13 @@ export async function pollFixture(
   const { fetchHealth, expectedSha, timeoutMs, pollIntervalMs, sleep, now, log } = deps
   const deadline = now() + timeoutMs
   let attempt = 0
-  let last: FixtureOutcome = 'silent'
+  // ⚠ **The outcome and its rows are one value**, so a non-terminal ending still
+  // names its cause and can never carry another answer's rows. `loading` is where
+  // a boot that threw lands, and its row is the whole diagnosis (#1434).
+  let last: { outcome: FixtureOutcome; refused: FixtureRefusal[] } = {
+    outcome: 'silent',
+    refused: [],
+  }
 
   while (now() < deadline) {
     attempt++
@@ -379,7 +387,9 @@ export async function pollFixture(
         log(`fixture ${fixture} after ${attempt} attempt(s)`)
         return { outcome: fixture, refused: refusalsIn(body) }
       }
-      last = !serving ? 'behind' : fixture === 'loading' ? 'loading' : 'fieldless'
+      last = serving
+        ? { outcome: fixture === 'loading' ? 'loading' : 'fieldless', refused: refusalsIn(body) }
+        : { outcome: 'behind', refused: [] }
       log(
         serving
           ? `fixture attempt ${attempt}: ${String(fixture ?? 'no field')}`
@@ -393,5 +403,5 @@ export async function pollFixture(
     await sleep(Math.min(pollIntervalMs, remaining))
   }
 
-  return { outcome: last, refused: [] }
+  return last
 }

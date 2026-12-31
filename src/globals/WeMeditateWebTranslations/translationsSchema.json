@@ -146,7 +146,7 @@
             "try_again": {
               "type": "string",
               "default": "Try Again",
-              "description": "Button that reloads the page after an error."
+              "description": "Button that tries again after an error: it reloads the page, or the audio that did not load."
             },
             "back_to_home": {
               "type": "string",
@@ -335,6 +335,31 @@
               "type": "string",
               "default": "free app",
               "description": "The clickable words inside `upsell_app`, naming the mobile app and that it costs nothing. Translate as a noun phrase, not a sentence. `upsell_app` ends in a possessive, so inflect this phrase to follow it."
+            },
+            "audio_settings": {
+              "type": "string",
+              "default": "Audio settings",
+              "description": "Hint on the speaker button under a guided meditation, and the name of the panel of volume sliders it opens."
+            },
+            "mute_voice": {
+              "type": "string",
+              "default": "Mute voice",
+              "description": "Hint on the button that silences the spoken guidance, in the audio settings panel."
+            },
+            "unmute_voice": {
+              "type": "string",
+              "default": "Unmute voice",
+              "description": "Hint on the same button once the guidance is silenced."
+            },
+            "mute_music": {
+              "type": "string",
+              "default": "Mute music",
+              "description": "Hint on the button that silences the background music, in the audio settings panel."
+            },
+            "unmute_music": {
+              "type": "string",
+              "default": "Unmute music",
+              "description": "Hint on the same button once the music is silenced."
             }
           },
           "additionalProperties": false
@@ -522,6 +547,41 @@
               "type": "string",
               "default": "Copied!",
               "description": "Replaces `copy` for a moment after the code is copied."
+            },
+            "play": {
+              "type": "string",
+              "default": "Play",
+              "description": "Hint on the round button that starts playback, in the music player and on a guided meditation. A screen reader also reads it as the button's name."
+            },
+            "pause": {
+              "type": "string",
+              "default": "Pause",
+              "description": "Hint on the same button while something is playing. A screen reader also reads it as the button's name."
+            },
+            "playback_failed": {
+              "type": "string",
+              "default": "The audio could not be loaded. Check your connection and try again.",
+              "description": "Shown on a guided meditation and in the music player when its audio does not load, or stops part-way. A `Try Again` button follows it."
+            },
+            "previous_track": {
+              "type": "string",
+              "default": "Previous track",
+              "description": "Hint on the music player's button that goes back one track. A screen reader also reads it as the button's name."
+            },
+            "next_track": {
+              "type": "string",
+              "default": "Next track",
+              "description": "Hint on the music player's button that skips to the next track. A screen reader also reads it as the button's name."
+            },
+            "mute": {
+              "type": "string",
+              "default": "Mute",
+              "description": "Hint on the music player's speaker button, which silences it. A screen reader also reads it as the button's name."
+            },
+            "unmute": {
+              "type": "string",
+              "default": "Unmute",
+              "description": "Hint on the same speaker button once the player is silenced. A screen reader also reads it as the button's name."
             }
           },
           "additionalProperties": false
