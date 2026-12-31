@@ -58,6 +58,7 @@ async function sendFollowUp(
   payload: Payload,
   req: PayloadRequest,
   registration: UserSubmission,
+  locale: LocaleCode,
   now: Date,
 ): Promise<boolean> {
   const event = registration.event as Event | number
@@ -92,13 +93,7 @@ async function sendFollowUp(
   // — see the checklist in `docs/rules/email.md`.
   const client = typeof registration.client === 'object' ? registration.client : null
   const brand = getSeekerEmailBrand(client)
-  const strings = await resolveEmailStrings({
-    payload,
-    // `locale` is a submission pair now, not a column — `deliverRegistration`
-    // reads it the same way. Do not add a column for it.
-    locale: submissionLocale(registration.submissionData),
-    req,
-  })
+  const strings = await resolveEmailStrings({ payload, locale, req })
 
   const t = createTranslator(strings)
   const templateProps = {
@@ -197,6 +192,8 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
         overrideAccess: true,
         req,
       })
+      // `locale` is a submission pair, not a column — `deliverRegistration` reads it the
+      // same way. Do not add a column for it.
       due.push(
         ...batch.docs.map((doc) => ({
           id: doc.id,
@@ -213,17 +210,15 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
         const registration = (await payload.findByID({
           collection: 'user-submissions',
           id,
-          // Depth 1 populates the class at this read's own locale, so the follow-up names
-          // it as the registrant reads it. `user-submissions` has no localized field of its
-          // own, so nothing else about the row changes with the language.
+          // Depth 1 populates the class at this read's own locale, so the follow-up names it
+          // as the registrant reads it. `user-submissions` has no localized field of its own.
           locale,
           depth: 1,
           overrideAccess: true,
-          // Not this run's own locale, and `createLocalReq` assigns onto the request it is
-          // given, so a copy — the ledger writes below run on `req` after this.
+          // The copy's, so the ledger writes below still run in this run's own language.
           req: localeIsolatedReq(req),
         })) as UserSubmission
-        if (await sendFollowUp(payload, req, registration, now)) result.sent++
+        if (await sendFollowUp(payload, req, registration, locale, now)) result.sent++
       } catch (error) {
         result.failed++
         req.payload.logger.warn({

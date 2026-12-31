@@ -3,8 +3,10 @@ import type { Payload, PayloadRequest } from 'payload'
 import type { EventDetails } from '@/emails/EventVerificationEmail'
 import { formatDayMonth, formatLongDate, formatShortDate, formatTimeOfDay } from '@/lib/datetime'
 import { asNotificationLog } from '@/lib/eventVerification/log'
+import type { LocaleCode } from '@/lib/locales'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { recurrencePhrase } from '@/lib/schedule/summary'
+import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import type { Event } from '@/payload-types'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -28,6 +30,30 @@ export function seekerContactLines(
   return [event.contactName, event.contactPhone, event.contactEmail]
     .map((part) => part?.trim() ?? '')
     .filter(Boolean)
+}
+
+/**
+ * The class as a reader of `locale` sees it: `title`, `description`, `venueName` and `room`
+ * are stored once per offered language, and the street and town are localized.
+ *
+ * ⚠ The request is copied because `createLocalReq` assigns the locale onto the one it is
+ * given, so without the copy every later step of the caller's own work runs in this reader's
+ * language (`src/collections/AGENTS.md`).
+ */
+export async function readEventForLocale(
+  req: PayloadRequest,
+  eventId: number,
+  locale: LocaleCode,
+): Promise<Event | null> {
+  return (await req.payload.findByID({
+    collection: 'events',
+    id: eventId,
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    locale,
+    req: localeIsolatedReq(req),
+  })) as Event | null
 }
 
 /** One-line address: street, room, city, region, "country postCode". */

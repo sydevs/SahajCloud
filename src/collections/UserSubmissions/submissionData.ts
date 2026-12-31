@@ -338,11 +338,15 @@ export function readSubmissionValue(entries: unknown, key: string): string | und
 }
 
 /**
- * The locale the sender read the widget in, which is the language a proposal's
- * copy is written in: the default where the row names none we serve.
+ * The locale the sender read the widget in: the language a proposal's copy is written in,
+ * and the one every registrant email and its class are read in. The default where the row
+ * names none we serve.
+ *
+ * ⚠ **Gated, not optionally.** Submitter-chosen text, exempt from the URL scan, reaching
+ * the database layer as a query parameter.
  */
 export function submissionLocale(entries: unknown): LocaleCode {
-  return matchLocale(readSubmissionValue(entries, 'locale')) ?? DEFAULT_LOCALE
+  return matchLocale(readSubmissionValue(entries, 'locale')?.trim()) ?? DEFAULT_LOCALE
 }
 
 /**

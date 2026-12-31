@@ -6,11 +6,11 @@ import { asLog, hasLogEntry } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { formatDateTime } from '@/lib/datetime'
 import { runClock } from '@/lib/jobs/runClock'
-import type { LocaleCode } from '@/lib/locales'
+import { type LocaleCode, requestLocale } from '@/lib/locales'
+import { readEventForLocale } from '@/lib/notifications/eventDetails'
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
@@ -103,12 +103,8 @@ async function loadClient(
   return client
 }
 
-/**
- * The class as a registrant reading `locale` sees it, once per language in play — the
- * reminder names the class, its venue and its address, each stored per offered language.
- */
+/** The class in one registrant's language, read once however many share it. */
 async function loadEventForLocale(
-  payload: Payload,
   req: PayloadRequest,
   event: Event,
   locale: LocaleCode,
@@ -116,17 +112,7 @@ async function loadEventForLocale(
 ): Promise<Event> {
   const cached = cache.get(locale)
   if (cached) return cached
-  const read = ((await payload.findByID({
-    collection: 'events',
-    id: event.id,
-    depth: 0,
-    overrideAccess: true,
-    disableErrors: true,
-    locale,
-    // Not this run's own locale, and `createLocalReq` assigns onto the request it is
-    // given, so a copy — the ledger write below runs on `req` after this.
-    req: localeIsolatedReq(req),
-  })) ?? event) as Event
+  const read = (await readEventForLocale(req, event.id, locale)) ?? event
   cache.set(locale, read)
   return read
 }
@@ -222,7 +208,9 @@ async function remindForEvent(args: {
   }
   if (pending.length === 0) return
 
-  const eventByLocale = new Map<LocaleCode, Event>()
+  // Seeded with the copy the sweep already read, in the language it read it: the Jobs UI
+  // hands a task the triggering admin's locale, so that is not always the default.
+  const eventByLocale = new Map<LocaleCode, Event>([[requestLocale(req), event]])
   for (const item of pending) {
     const registrantEmail = item.email
     if (!registrantEmail) {
@@ -239,13 +227,7 @@ async function remindForEvent(args: {
     }
     const registrantName = item.name?.trim() || registrantEmail
     const client = item.clientId ? await loadClient(payload, req, item.clientId, clientCache) : null
-    const registrantEvent = await loadEventForLocale(
-      payload,
-      req,
-      event,
-      item.locale,
-      eventByLocale,
-    )
+    const registrantEvent = await loadEventForLocale(req, event, item.locale, eventByLocale)
 
     for (const occurrence of item.due) {
       await sendSessionReminder({

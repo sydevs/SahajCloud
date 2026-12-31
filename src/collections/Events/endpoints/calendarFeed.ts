@@ -2,7 +2,7 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { isPublished } from '@/fields/publicUrlFields'
-import { DEFAULT_LOCALE, isValidLocale, LOCALE_CODES } from '@/lib/locales'
+import { LOCALE_CODES, requestLocale } from '@/lib/locales'
 import { addressOneLine } from '@/lib/notifications/eventDetails'
 import { errorResponseDoc } from '@/lib/openapi/operations'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
@@ -217,6 +217,9 @@ export const eventCalendarFeed: Endpoint = {
     const verified = await readEventCalendarToken(file.slice(0, -'.ics'.length), req.payload.secret)
     if (verified.status !== 'valid') return notFound()
 
+    // Read before the find, which assigns the clamped value onto `req.locale`.
+    const locale = requestLocale(req)
+
     // ⚠ `overrideAccess` drops every `Where` the collection would have applied, so
     // `calendarFeedAnswer` applies the visibility rules instead. The token is a grant
     // over exactly one row id, which is what makes reading that row directly safe.
@@ -227,11 +230,10 @@ export const eventCalendarFeed: Endpoint = {
       disableErrors: true,
       overrideAccess: true,
       select: FEED_SELECT,
-      // ⚠ **`?locale=all` reaches a handler verbatim.** Payload clamps an unknown code at
-      // the REST boundary but keeps `all`, and a localized `address.street` then comes back
-      // as a `{ en: … }` map that `addressOneLine` calls `.trim()` on — a 500 on a route with
-      // no credential. A calendar document names one language or the default, never a map.
-      locale: req.locale && isValidLocale(req.locale) ? req.locale : DEFAULT_LOCALE,
+      // Clamped: under `?locale=all` a localized `address.street` comes back as a
+      // `{ en: … }` map that `addressOneLine` calls `.trim()` on — a 500 on a route with no
+      // credential. A calendar document names one language, never a map.
+      locale,
       // The nightly sweep withdraws a class by setting `deletedAt` rather than
       // deleting it, and that row is exactly what the cancelled feed answers from.
       trash: true,
@@ -242,7 +244,7 @@ export const eventCalendarFeed: Endpoint = {
     })) as Event | null
     if (!event) return notFound()
 
-    const answer = calendarFeedAnswer(event, req.locale, new Date())
+    const answer = calendarFeedAnswer(event, locale, new Date())
     if (answer === 'none') return notFound()
 
     const document = buildEventCalendar({

@@ -6,6 +6,8 @@ import {
   submissionLocale,
 } from '@/collections/UserSubmissions/submissionData'
 import { asLog, hasLogEntryType } from '@/fields'
+import { DEFAULT_LOCALE } from '@/lib/locales'
+import { readEventForLocale } from '@/lib/notifications/eventDetails'
 import { notificationFrequency } from '@/lib/notifications/preferences'
 import { managerDisplayName, pickChannel } from '@/lib/notifications/recipients'
 import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
@@ -13,7 +15,6 @@ import { EMAIL_CLIENT_SELECT } from '@/lib/notifications/sendRegistrationConfirm
 import { sendRegistrationConfirmation } from '@/lib/notifications/sendRegistrationConfirmation'
 import { sendRegistrationNotification } from '@/lib/notifications/sendRegistrationNotification'
 import { REGISTRATION_UPDATE_LOG_TYPE } from '@/lib/registrations/activityLog'
-import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import type { Event } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
@@ -45,14 +46,9 @@ export async function deliverRegistration({
     }
   }
 
-  const event = (await req.payload.findByID({
-    collection: 'events',
-    id: eventId,
-    depth: 0,
-    overrideAccess: true,
-    disableErrors: true,
-    req,
-  })) as Event | null
+  const registrantName = readSubmissionValue(submission.submissionData, 'name') ?? email
+  const locale = submissionLocale(submission.submissionData)
+  const event = await readEventForLocale(req, eventId, locale)
 
   if (!event) {
     // The event was deleted between the registration and this run. Nothing to
@@ -60,28 +56,10 @@ export async function deliverRegistration({
     return { ok: false, detail: `Event ${eventId} no longer exists.`, retryable: false }
   }
 
-  const registrantName = readSubmissionValue(submission.submissionData, 'name') ?? email
-  const locale = submissionLocale(submission.submissionData)
-
-  // The class as the registrant reads it. A second read rather than one at their locale:
-  // `notifyManager` below names the class in the default language, which is the one the
-  // admin lists it under.
-  const registrantEvent = ((await req.payload.findByID({
-    collection: 'events',
-    id: eventId,
-    depth: 0,
-    overrideAccess: true,
-    disableErrors: true,
-    locale,
-    // Not this job's own locale, and `createLocalReq` assigns onto the request it is
-    // given, so a copy — the manager notice and the delivery log run on `req` after this.
-    req: localeIsolatedReq(req),
-  })) ?? event) as Event
-
   try {
     await sendRegistrationConfirmation({
       payload: req.payload,
-      event: registrantEvent,
+      event,
       client: await loadEmailClient(req, relationId(submission.client)),
       registrantName,
       registrantEmail: email,
@@ -142,10 +120,15 @@ async function notifyManager(args: {
     const { channel, destination } = pickChannel(manager, 'event_registration')
     if (!destination) return
 
+    // A manager reads the class under the name the admin lists it by, whatever language the
+    // registrant read it in — and whatever locale the run itself holds, since the Jobs UI
+    // hands a task the triggering admin's. Read here, so a notice nobody gets costs nothing.
+    const listedEvent = (await readEventForLocale(req, event.id, DEFAULT_LOCALE)) ?? event
+
     await sendRegistrationNotification({
       payload: req.payload,
       recipient: { channel, destination, managerId: manager.id, name: managerDisplayName(manager) },
-      event,
+      event: listedEvent,
       registrantName,
       registrantEmail,
       startingAt: submission.startingAt,

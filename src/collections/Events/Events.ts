@@ -869,7 +869,9 @@ export const Events: CollectionConfig = {
             readOnly: true,
             disableListColumn: true,
             disableListFilter: true,
-            description: 'Subscribable calendar address. Anyone holding it can subscribe.',
+            description:
+              'Subscribable calendar address. Anyone holding it can subscribe, and it ' +
+              'answers in the language you are reading this page in.',
           },
           hooks: {
             // ⚠ The token is the feed's only access control, so it is minted for a

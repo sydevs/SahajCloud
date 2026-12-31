@@ -3,7 +3,7 @@
  * This is the single source of truth for all supported locales.
  */
 
-import type { Locale } from 'payload'
+import type { Locale, PayloadRequest } from 'payload'
 
 import ISO6391 from 'iso-639-1'
 
@@ -105,6 +105,18 @@ export function matchLocale(lang: string | null | undefined): LocaleCode | null 
 
   const subtag = lang.split('-')[0].toLowerCase()
   return LOCALES.find((locale) => baseLanguage(locale.code) === subtag)?.code ?? null
+}
+
+/**
+ * The locale a request is asking in, for a read that must come back in one language.
+ *
+ * ⚠ **`req.locale` is request-supplied and need not be a locale.** Payload clamps an
+ * unknown code at the REST boundary but keeps `?locale=all` verbatim, and a read under it
+ * answers every `localized` field as a `{ locale: value }` map — which any consumer
+ * expecting text mishandles, often by calling a string method on an object.
+ */
+export function requestLocale(req: Pick<PayloadRequest, 'locale'>): LocaleCode {
+  return req.locale && isValidLocale(req.locale) ? req.locale : DEFAULT_LOCALE
 }
 
 /**
