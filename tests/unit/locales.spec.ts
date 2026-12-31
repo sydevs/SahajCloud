@@ -12,6 +12,7 @@ import {
   buildPayloadLocales,
   localeForLanguage,
   matchLocale,
+  requestLocale,
   LOCALES,
 } from '../../src/lib/locales'
 
@@ -112,5 +113,26 @@ describe('localeForLanguage', () => {
     expect(matchLocale('pt')).toBe('pt-BR')
     expect(matchLocale('zz')).toBeNull()
     expect(matchLocale(null)).toBeNull()
+  })
+})
+
+describe('requestLocale', () => {
+  it('takes the locale the request names', () => {
+    expect(requestLocale({ locale: 'es' })).toBe('es')
+    expect(requestLocale({ locale: 'pt-BR' })).toBe('pt-BR')
+  })
+
+  /**
+   * `?locale=all` names every language at once, and a read under it answers each localized
+   * field as a `{ locale: value }` map — which a caller expecting text mishandles, often by
+   * calling a string method on an object. Payload keeps it verbatim on `req.locale`.
+   */
+  it('answers the default for `all`, which names no single language', () => {
+    expect(requestLocale({ locale: 'all' })).toBe('en')
+  })
+
+  it('answers the default for a code that is no locale, and for none at all', () => {
+    expect(requestLocale({ locale: 'zz' })).toBe('en')
+    expect(requestLocale({ locale: undefined })).toBe('en')
   })
 })
