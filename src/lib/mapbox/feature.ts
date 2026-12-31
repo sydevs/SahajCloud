@@ -27,15 +27,13 @@ const absent = <T extends z.ZodType>(schema: T) =>
     .transform((value) => value ?? undefined)
     .optional()
 
-/**
- * One layer of a feature's parent hierarchy.
- *
- * ⚠ **A context layer's id arrives under one of two keys.**
- * `@mapbox/search-js-core` spells it `id` in its Search Box types
- * (`dist/searchbox/types.d.ts`, `ContextEntry`) and `mapbox_id` in its Geocoding
- * ones, so `contextLayerId` reads both.
- */
+/** One layer of a feature's parent hierarchy. */
 const contextLayerSchema = z.looseObject({
+  /**
+   * ⚠ **A context layer's id arrives under one of two keys.** `@mapbox/search-js-core`
+   * spells it `id` in its Search Box types (`dist/searchbox/types.d.ts`, `ContextEntry`)
+   * and `mapbox_id` in its Geocoding ones, so `contextLayerId` reads both.
+   */
   id: absent(z.string()),
   mapbox_id: absent(z.string()),
   name: absent(z.string()),

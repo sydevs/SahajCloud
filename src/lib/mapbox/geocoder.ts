@@ -19,8 +19,8 @@ import { localeLanguages } from '@/lib/locales'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import { comparableText } from '@/lib/utilities/comparableText'
 import { isRecord } from '@/lib/utilities/isRecord'
-import { capture } from '@/plugins/sentry/capture'
 import type { RegionBbox } from '@/payload-types'
+import { capture } from '@/plugins/sentry/capture'
 
 import {
   bboxOf,

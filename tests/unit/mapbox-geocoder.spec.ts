@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/plugins/sentry/capture', () => ({ capture: vi.fn() }))
-
-import { capture } from '@/plugins/sentry/capture'
-
 import {
   geocodeLocation,
   lookupAddressNames,
   lookupMapboxPlace,
   type GeocodeLocationArgs,
 } from '@/lib/mapbox/geocoder'
+import { capture } from '@/plugins/sentry/capture'
+
+// Hoisted above every import by vitest, so the geocoder binds the mock.
+vi.mock('@/plugins/sentry/capture', () => ({ capture: vi.fn() }))
 
 /** Stub global fetch with a per-URL handler returning a Geocoding v6-shaped body. */
 function stubFetch(handler: (url: string) => { status?: number; body: unknown }) {
