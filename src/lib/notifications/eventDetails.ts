@@ -7,6 +7,7 @@ import type { LocaleCode } from '@/lib/locales'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { recurrencePhrase } from '@/lib/schedule/summary'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
+import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 import type { Event } from '@/payload-types'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -39,21 +40,26 @@ export function seekerContactLines(
  * ⚠ The request is copied because `createLocalReq` assigns the locale onto the one it is
  * given, so without the copy every later step of the caller's own work runs in this reader's
  * language (`src/collections/AGENTS.md`).
+ *
+ * Memoized per request and language, so a sweep mailing fifty registrants who share one
+ * reads the class once.
  */
-export async function readEventForLocale(
+export function readEventForLocale(
   req: PayloadRequest,
   eventId: number,
   locale: LocaleCode,
 ): Promise<Event | null> {
-  return (await req.payload.findByID({
-    collection: 'events',
-    id: eventId,
-    depth: 0,
-    overrideAccess: true,
-    disableErrors: true,
-    locale,
-    req: localeIsolatedReq(req),
-  })) as Event | null
+  return memoizeOnRequest(req, `eventForLocale:${eventId}:${locale}`, async () => {
+    return (await req.payload.findByID({
+      collection: 'events',
+      id: eventId,
+      depth: 0,
+      overrideAccess: true,
+      disableErrors: true,
+      locale,
+      req: localeIsolatedReq(req),
+    })) as Event | null
+  })
 }
 
 /** One-line address: street, room, city, region, "country postCode". */

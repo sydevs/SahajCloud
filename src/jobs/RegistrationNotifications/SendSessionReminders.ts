@@ -103,20 +103,6 @@ async function loadClient(
   return client
 }
 
-/** The class in one registrant's language, read once however many share it. */
-async function loadEventForLocale(
-  req: PayloadRequest,
-  event: Event,
-  locale: LocaleCode,
-  cache: Map<LocaleCode, Event>,
-): Promise<Event> {
-  const cached = cache.get(locale)
-  if (cached) return cached
-  const read = (await readEventForLocale(req, event.id, locale)) ?? event
-  cache.set(locale, read)
-  return read
-}
-
 /** One registration with reminders due this run, resolved to bare ids. */
 interface DueRegistration {
   submissionId: number
@@ -208,9 +194,6 @@ async function remindForEvent(args: {
   }
   if (pending.length === 0) return
 
-  // Seeded with the copy the sweep already read, in the language it read it: the Jobs UI
-  // hands a task the triggering admin's locale, so that is not always the default.
-  const eventByLocale = new Map<LocaleCode, Event>([[requestLocale(req), event]])
   for (const item of pending) {
     const registrantEmail = item.email
     if (!registrantEmail) {
@@ -227,7 +210,7 @@ async function remindForEvent(args: {
     }
     const registrantName = item.name?.trim() || registrantEmail
     const client = item.clientId ? await loadClient(payload, req, item.clientId, clientCache) : null
-    const registrantEvent = await loadEventForLocale(req, event, item.locale, eventByLocale)
+    const registrantEvent = (await readEventForLocale(req, event.id, item.locale)) ?? event
 
     for (const occurrence of item.due) {
       await sendSessionReminder({
@@ -329,8 +312,8 @@ export const SendSessionReminders: TaskConfig<'sendSessionReminders'> = {
         limit: PAGINATION_LIMIT,
         page,
         // The Jobs UI hands a task the triggering admin's locale, `all` included, which
-        // would read every localized field back as a `{ locale: value }` map. This is the
-        // language the sweep's own copy is in, and what the per-locale cache is keyed on.
+        // would read every localized field back as a `{ locale: value }` map — and this copy
+        // is what a registrant is mailed from when their own read finds the class gone.
         locale: requestLocale(req),
         overrideAccess: true,
         req,
