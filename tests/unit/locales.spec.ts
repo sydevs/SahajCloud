@@ -5,6 +5,8 @@
  * This is separate from accessPlugin which handles permission-based locale filtering.
  */
 
+import type { PayloadRequest } from 'payload'
+
 import { describe, it, expect } from 'vitest'
 
 import {
@@ -132,7 +134,9 @@ describe('localeForRead', () => {
   })
 
   it('answers the default for a code that is no locale, and for none at all', () => {
-    expect(localeForRead({ locale: 'zz' })).toBe('en')
+    // The cast is the case: Payload types `req.locale` as a configured code, and the
+    // ⚠ above the clamp is that the request need not honour that.
+    expect(localeForRead({ locale: 'zz' as PayloadRequest['locale'] })).toBe('en')
     expect(localeForRead({ locale: undefined })).toBe('en')
   })
 })
