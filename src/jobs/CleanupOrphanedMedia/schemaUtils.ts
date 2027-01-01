@@ -298,9 +298,6 @@ function traverseField(
   }
 }
 
-/** Payload's name for the node a block is stored as. */
-const BLOCK_NODE = 'block'
-
 /**
  * The block definitions a Lexical editor accepts, off its sanitized config.
  *
@@ -313,7 +310,7 @@ function lexicalBlocks(editor: unknown): Block[] {
 
   // Asked with no node, as Payload's own import map asks: every block the editor accepts.
   const ask = (node: string) => features?.getSubFields?.get(node)?.({} as never)
-  const blocks = ask(BLOCK_NODE)
+  const blocks = ask('block')
   // ⚠ The node is asked first, and the feature list only settles an editor no resolver
   // answered for: a renamed blocks feature still resolves `block`, and reading the list
   // alone read that editor as blockless.
@@ -596,7 +593,7 @@ export function extractIdsFromLexicalContent(
     if (id !== null) ids.add(id)
   }
 
-  if (contentObj.type === BLOCK_NODE && isRecord(contentObj.fields)) {
+  if (contentObj.type === 'block' && isRecord(contentObj.fields)) {
     const fields = contentObj.fields
     for (const blockRef of reference.lexicalFields?.get(String(fields.blockType)) ?? []) {
       for (const id of extractIdsFromDocument(fields, blockRef, targetCollection)) ids.add(id)
