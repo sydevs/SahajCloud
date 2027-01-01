@@ -1,6 +1,6 @@
 import type { CollectionSlug, Sort, Where } from 'payload'
 
-import { combineWhereConstraints } from 'payload/shared'
+import { combineWhereConstraints, transformWhereQuery } from 'payload/shared'
 
 /**
  * A collection whose list view is a tree, declared on `admin.custom`.
@@ -49,4 +49,18 @@ export function subtreeWhere(
     { id: { not_equals: id } },
     where,
   ])
+}
+
+/**
+ * Whether the visitor has a filter on, which a tree cannot draw.
+ *
+ * ⚠ Not `where`'s own keys: clearing the last condition leaves `{ or: [] }`,
+ * which has one. Payload's hoist reads a `?where[level][equals]=…` deep link
+ * too, and wraps an empty `where` in an empty condition — so the count is of
+ * conditions that constrain something.
+ */
+export function hasFilter(where: undefined | Where): boolean {
+  return (transformWhereQuery(where).or ?? []).some(({ and }) =>
+    and?.some((condition) => Object.keys(condition).length > 0),
+  )
 }

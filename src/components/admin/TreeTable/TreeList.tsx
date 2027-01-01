@@ -5,6 +5,7 @@ import type { ListViewClientProps, PaginatedDocs } from 'payload'
 import { DefaultListView, useListDrawerContext, useListQuery } from '@payloadcms/ui'
 import { useCallback } from 'react'
 
+import { hasFilter } from './config'
 import { DocumentTree } from './DocumentTree'
 
 /**
@@ -39,7 +40,7 @@ export const TreeList = ({
     isGroupingBy ||
     props.viewType !== 'list' ||
     Boolean(query?.search) ||
-    Object.keys(query?.where ?? {}).length > 0
+    hasFilter(query?.where)
 
   return (
     <DefaultListView
