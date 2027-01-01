@@ -86,20 +86,23 @@ describe('discoverReferencesForCollection', () => {
 })
 
 describe('discoverReferencesForCollection, Lexical blocks', () => {
-  /** A richText field whose editor accepts `blocks`, shaped as Payload sanitizes it. */
-  function richTextOver(blocks: Block[]): Field {
-    return {
-      name: 'content',
-      type: 'richText',
-      editor: {
-        editorConfig: {
-          resolvedFeatureMap: new Map<string, unknown>([
-            ['blocks', { sanitizedServerFeatureProps: { blocks } }],
-          ]),
-        },
+  /** A richText field over an editor config, shaped as Payload sanitizes it. */
+  const richText = (editorConfig?: unknown): Field =>
+    ({ name: 'content', type: 'richText', editor: { editorConfig } }) as unknown as Field
+
+  /** One whose editor accepts `blocks`: the blocks feature answers for its `block` node. */
+  const richTextOver = (blocks: Block[]): Field =>
+    richText({
+      features: {
+        enabledFeatures: ['blocks'],
+        getSubFields: new Map([
+          [
+            'block',
+            () => (blocks.length ? [{ name: 'lexical_blocks', type: 'blocks', blocks }] : []),
+          ],
+        ]),
       },
-    } as unknown as Field
-  }
+    })
 
   it('records the path of each block field pointing at the target, and no other', () => {
     const blocks = [
@@ -124,7 +127,24 @@ describe('discoverReferencesForCollection, Lexical blocks', () => {
   })
 
   it('records an empty map for an editor that accepts no blocks', () => {
+    const blockless = { enabledFeatures: ['bold'], getSubFields: new Map() }
+
     expect(walk([richTextOver([])])[0].lexicalFields).toEqual(new Map())
+    expect(walk([richText({ features: blockless })])[0].lexicalFields).toEqual(new Map())
+  })
+
+  it('throws where an editor enables blocks and lists them nowhere it reads', () => {
+    // A shape Payload has moved. Read as "no blocks", it would un-protect every block reference.
+    const moved = [
+      { features: { enabledFeatures: ['blocks'], getSubFields: new Map() } },
+      { features: { getSubFields: new Map() } },
+      { resolvedFeatureMap: new Map() },
+      undefined,
+    ]
+
+    for (const editorConfig of moved) {
+      expect(() => walk([richText(editorConfig)])).toThrow(/enables blocks and lists none/)
+    }
   })
 })
 

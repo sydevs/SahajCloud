@@ -35,8 +35,8 @@ is a file or an image. Reading every id as a reference to both made one
 collection's live document count against the other's trash, and the two
 sequences overlap (#1118). The walk records, per block slug, the **name** of
 each block field pointing at the target — read off the editor's own sanitized
-block definitions, under
-`editor.editorConfig.resolvedFeatureMap.get('blocks').sanitizedServerFeatureProps.blocks`
+block definitions, which
+`editor.editorConfig.features.getSubFields.get('block')` lists when asked with no node
 — and the content walk extracts only those. `payload.config.blocks` is the
 registry for block _references_, which these editors do not use, and is empty.
 
@@ -47,13 +47,13 @@ means "the ids are somewhere in content", and here the path reaches them. It
 is also what gives a block field `hasMany`, a nested array, and a polymorphic
 `relationTo` for free — a matcher of its own would owe all three again.
 
-⚠ **An empty allowlist is invisible except in the integration lane.** If
-Payload moves that shape, `lexicalBlocks` returns nothing, every block
-reference disappears, and the job trashes media a page still shows. The three
-`preserves images referenced in pages …Block` cases in
-`tests/int/cleanup-orphaned-media.int.spec.ts` are what fail when it does. The
-`shortcut:` beside the `?? []` names what triggers a re-check: a
-`@payloadcms/richtext-lexical` upgrade, and the `dryRun` review.
+⚠ **An empty allowlist is never the answer to a shape Payload has moved.** Read
+as "no blocks", it drops every block reference, and the job trashes media a page
+still shows. So `lexicalBlocks` returns nothing only for an editor without the
+blocks feature and throws otherwise, which fails the run before either phase
+writes. One move still reads as blockless: the feature and its node both
+renamed. The three `preserves images referenced in pages …Block` cases in
+`tests/int/cleanup-orphaned-media.int.spec.ts` are what fail then.
 
 An embedded upload or relationship node is the other half: it carries its own
 `relationTo`, so it is matched directly rather than through a block.

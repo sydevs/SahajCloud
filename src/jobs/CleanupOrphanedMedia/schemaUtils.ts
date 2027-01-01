@@ -5,6 +5,7 @@
  * by traversing the configuration schema at runtime.
  */
 
+import type { LexicalRichTextAdapter } from '@payloadcms/richtext-lexical'
 import type {
   ArrayField,
   Block,
@@ -294,6 +295,10 @@ function traverseField(
   }
 }
 
+/** Payload's names for the node a block is stored as, and for the feature that accepts one. */
+const BLOCK_NODE = 'block'
+const BLOCKS_FEATURE = 'blocks'
+
 /**
  * The block definitions a Lexical editor accepts, off its sanitized config.
  *
@@ -302,16 +307,17 @@ function traverseField(
  * empty here.
  */
 function lexicalBlocks(editor: unknown): Block[] {
-  const features = (
-    editor as { editorConfig?: { resolvedFeatureMap?: Map<string, unknown> } } | null
-  )?.editorConfig?.resolvedFeatureMap
-  const blocksFeature = features?.get('blocks') as
-    { sanitizedServerFeatureProps?: { blocks?: Block[] } } | undefined
-  // shortcut: an empty answer means a blockless editor and a shape Payload has
-  // moved alike, and the second un-protects every block reference silently.
-  // Re-check on a @payloadcms/richtext-lexical upgrade, and in the `dryRun`
-  // review src/jobs/AGENTS.md mandates before trusting a run.
-  return blocksFeature?.sanitizedServerFeatureProps?.blocks ?? []
+  const features = (editor as Partial<LexicalRichTextAdapter> | null)?.editorConfig?.features
+  // Asked with no node, as Payload's own import map asks: every block the editor accepts.
+  const subFields = features?.getSubFields?.get(BLOCK_NODE)?.({} as never)
+  if (subFields) return subFields.flatMap((field) => (field.type === 'blocks' ? field.blocks : []))
+  if (features?.enabledFeatures?.includes(BLOCKS_FEATURE) === false) return []
+
+  // ⚠ Never an empty answer. Read as "no blocks", a shape Payload has moved drops
+  // every block reference, and the run trashes media a page still shows.
+  throw new Error(
+    'CleanupOrphanedMedia: a Lexical editor enables blocks and lists none where lexicalBlocks reads them. Nothing was trashed or deleted.',
+  )
 }
 
 /**
