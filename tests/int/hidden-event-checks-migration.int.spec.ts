@@ -1,11 +1,11 @@
 import type { MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
-import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { up } from '@/migrations/20270101_120000_clear_hidden_event_checks'
 
+import { setLifecycleState } from '../utils/lifecycleFixtures'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
@@ -31,13 +31,11 @@ describe('events: clearing the next check of hidden classes', () => {
 
   const seed = async (title: string, status: 'draft' | 'published', stage: string) => {
     const { id } = await testData.createEvent(payload, { title, _status: status } as never)
-    await withSchema(payload, async (tx) => {
-      await tx.execute(sql`
-        UPDATE "events" SET "next_check_at" = ${DUE}, "verification_stage" = ${stage}
-        WHERE "id" = ${id}`)
-      await tx.execute(sql`
-        UPDATE "_events_v" SET "version_next_check_at" = ${DUE}, "version_verification_stage" = ${stage}
-        WHERE "parent_id" = ${id} AND "latest" IS TRUE`)
+    await setLifecycleState({
+      payload,
+      collection: 'events',
+      id,
+      data: { nextCheckAt: DUE, verificationStage: stage },
     })
     return id
   }

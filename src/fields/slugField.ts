@@ -34,11 +34,7 @@ export type SlugFieldOptions = {
   reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
   blankAllowed?: (args: FieldHookArgs) => boolean | Promise<boolean>
-} & {
-  /**
-   * `{sourceField}` in it is replaced with the `useAsSlug` value.
-   * @example 'URL-friendly identifier (auto-generated from {sourceField})'
-   */
+  /** Help text, drawn under the field. */
   description?: string
 }
 
@@ -146,20 +142,17 @@ const composeSlugHook =
     return undefined
   }
 
-/**
- * Refuses a slug a save may not bring: a reserved word, or one another document holds.
- *
- * ⚠ **A hook after the generator, not the field's `validate`.** Payload runs sibling fields side
- * by side, so the slug's `validate` reads it before the generator writes it, and a draft save
- * skips `validate`. The unique index still stands behind this, with Payload's generic message.
- */
+// Refuses a slug a save may not bring: a reserved word, or one another document holds.
+// ⚠ **A hook after the generator, not the field's `validate`**, which reads the slug before the
+// generator beside it has written it, and which a draft save skips. The unique index still stands
+// behind this, with Payload's generic message.
 const judgeSlug =
   (options: {
     reservedSlugs?: ReadonlySet<string>
     slugFieldName: string
     sourceField: string
   }): FieldHook =>
-  async ({ collection, data, operation, originalDoc, req }) => {
+  async ({ collection, data, originalDoc, req }) => {
     const { reservedSlugs, slugFieldName, sourceField } = options
     const slug: unknown = data?.[slugFieldName]
     if (!collection || typeof slug !== 'string' || !slug) return undefined
@@ -170,7 +163,7 @@ const judgeSlug =
           collection: collection.slug,
           errors: [
             {
-              message: `"${slug}" ${reason}. Change the ${sourceField}, or set a different slug.`,
+              message: `"${slug}" ${reason}. Change the ${sourceField}, or ask an admin to set a different slug.`,
               path: slugFieldName,
             },
           ],
@@ -178,9 +171,7 @@ const judgeSlug =
         req.t,
       )
 
-    // On a duplicate, `originalDoc` is the document copied, which the copy must differ from.
-    const stored = operation === 'update' ? originalDoc : undefined
-    const unchanged = slug === stored?.[slugFieldName]
+    const unchanged = slug === originalDoc?.[slugFieldName]
     if (!unchanged && reservedSlugs?.has(slug.toLowerCase())) {
       throw refuse('is reserved and cannot be the slug')
     }
@@ -192,7 +183,7 @@ const judgeSlug =
       where: {
         and: [
           { [slugFieldName]: { equals: slug } },
-          ...(stored?.id != null ? [{ id: { not_equals: stored.id } }] : []),
+          ...(originalDoc?.id != null ? [{ id: { not_equals: originalDoc.id } }] : []),
         ],
       },
       overrideAccess: true,
@@ -204,7 +195,7 @@ const judgeSlug =
     return undefined
   }
 
-/** Payload's own `slugField`, plus a description placeholder and the locks below. */
+/** Payload's own `slugField`, plus a description and the locks below. */
 export function slugField(options: SlugFieldOptions = {}): RowField {
   const {
     blankAllowed,
@@ -214,7 +205,6 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
     ...payloadOptions
   } = options
   const sourceField = options.useAsSlug || 'title'
-  const resolvedDescription = description?.replace('{sourceField}', sourceField)
   const slugFieldName = options.name ?? 'slug'
 
   return payloadSlugField({
@@ -223,13 +213,6 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
     slugify: ({ valueToSlugify }) => slugify(valueToSlugify),
     ...payloadOptions,
     overrides: (field) => {
-      if (resolvedDescription && field.fields[1].type === 'text') {
-        field.fields[1].admin = {
-          ...field.fields[1].admin,
-          description: resolvedDescription,
-        }
-      }
-
       // `create` stays open so a non-admin editor can choose whether to
       // auto-generate on the first save.
       if (field.fields[0].type === 'checkbox') {
@@ -257,6 +240,7 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         field.fields[1].access = { ...field.fields[1].access, update: adminOnlyFieldAccess }
         field.fields[1].admin = {
           ...field.fields[1].admin,
+          ...(description && { description }),
           custom: {
             ...((field.fields[1].admin?.custom as Record<string, unknown>) ?? {}),
             useAsSlug: sourceField,

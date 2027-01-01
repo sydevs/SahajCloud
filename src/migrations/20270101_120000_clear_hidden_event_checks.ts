@@ -5,7 +5,7 @@ import { MigrateDownArgs, MigrateUpArgs, sql } from '@payloadcms/db-postgres'
 //
 // A hidden class on a reminder stage has no next check (#1120): nobody is chased about a class
 // nobody can see. A save clears the date, so this clears it on the rows last saved before that
-// rule, 29 in production on 2026-12-31. `ExpireEvents` cleared each as it came due until now.
+// rule, 29 in production on 2026-12-31. `ExpireEvents` does not check, so it would chase them.
 //
 // ⚠ Of the versions, only the "latest" row is cleared, and only where it is hidden at a reminder
 // stage itself: an event's update loads the document it changes from that row.

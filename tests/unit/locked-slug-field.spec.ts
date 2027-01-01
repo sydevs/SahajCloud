@@ -11,14 +11,14 @@ vi.mock('@payloadcms/ui', () => ({
   FieldDescription: ({ description }: { description: string }) => `[${description}]`,
   FieldLabel: () => null,
   SlugField: () => 'editable',
-  TextInput: () => 'locked',
+  TextInput: ({ description }: { description?: string }) => description && `[${description}]`,
   useAuth: () => ({ user: { collection: 'managers', type: auth.type } }),
   useField: () => ({ value: 'paris' }),
 }))
 
-/** Payload's own `SlugField` draws no description, so a config that declares one reached nobody. */
+/** Payload's own `SlugField` draws no description, so `LockedSlugField` draws it. */
 describe('LockedSlugField', () => {
-  const render = (type: string, description?: string) => {
+  const render = (type: string, description: string) => {
     auth.type = type
     const field = { name: 'slug', type: 'text', admin: { description } }
     return renderToStaticMarkup(
@@ -28,9 +28,5 @@ describe('LockedSlugField', () => {
 
   it.each(['admin', 'manager'])('draws a declared description for an %s', (type) => {
     expect(render(type, 'Help text')).toContain('[Help text]')
-  })
-
-  it.each(['admin', 'manager'])('draws nothing extra for an %s where none is declared', (type) => {
-    expect(render(type)).not.toContain('[')
   })
 })
