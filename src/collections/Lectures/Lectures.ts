@@ -45,11 +45,6 @@ export const Lectures: CollectionConfig = {
               : null,
         }),
     },
-    // ⚠ **The streaming above is aspirational.** WeMeditateWeb renders `lectures/[id]/(full)`
-    // bare, so the panel shows the saved lecture and answers no handshake.
-    // shortcut: unwatched, not blocked; drop this line and the `['lectures']` expectation
-    // in tests/unit/preview-notice-coverage.spec.ts once sydevs/WeMeditateWeb#287 subscribes.
-    custom: { livePreviewSubscribes: false },
   },
   hooks: {
     // resolveClipParent runs first so clip records have their parent resolved
