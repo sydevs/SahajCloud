@@ -714,7 +714,14 @@ describe('class imports', () => {
         req: await reqAs(await testData.authUser(payload, admin)),
       })) as null | { props: { regions: unknown[] } }
       expect(rendered?.props.regions).toEqual([
-        { id: city!.id, name: 'Mysore', parentName: 'Karnataka', classes: 2, removed: false },
+        {
+          id: city!.id,
+          name: 'Mysore',
+          parentName: 'Karnataka',
+          classes: 2,
+          removed: false,
+          rows: [2, 3],
+        },
       ])
     })
 
