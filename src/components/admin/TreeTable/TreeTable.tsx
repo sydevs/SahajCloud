@@ -3,6 +3,7 @@
 import { Button, ChevronIcon } from '@payloadcms/ui'
 import { type CSSProperties, type MouseEvent, type ReactNode, useMemo, useState } from 'react'
 
+import { CountBadge } from '@/components/admin/helpers/CountBadge'
 import { type StackedColumn, StackedTable } from '@/components/admin/helpers/stackedTable'
 import { treeOrder, type TreePlacement, type TreeRow } from '@/lib/utilities/treeOrder'
 
@@ -35,7 +36,10 @@ export function TreeTable({
 }) {
   const placed = useMemo(() => treeOrder(rows), [rows])
   const parentIds = useMemo(
-    () => placed.filter(({ hasChildren }) => hasChildren).map(({ index }) => rows[index].id),
+    () =>
+      placed
+        .filter(({ descendantCount }) => descendantCount > 0)
+        .map(({ index }) => rows[index].id),
     [placed, rows],
   )
   const [collapsed, setCollapsed] = useState<ReadonlySet<number | string>>(
@@ -52,7 +56,7 @@ export function TreeTable({
   const visible = placed.filter(({ ancestorIds }) => !ancestorIds.some((id) => collapsed.has(id)))
   const anyCollapsed = parentIds.some((id) => collapsed.has(id))
 
-  const indented = ({ ancestorIds, hasChildren, index }: TreePlacement, cell: ReactNode) => {
+  const indented = ({ ancestorIds, descendantCount, index }: TreePlacement, cell: ReactNode) => {
     const { id, title } = rows[index]
     const open = !collapsed.has(id)
     return (
@@ -61,7 +65,7 @@ export function TreeTable({
         key={id}
         style={{ '--tree-depth': ancestorIds.length } as CSSProperties}
       >
-        {hasChildren ? (
+        {descendantCount > 0 ? (
           <button
             aria-expanded={open}
             aria-label={`Show what is under ${title}`}
@@ -75,6 +79,11 @@ export function TreeTable({
           parentIds.length > 0 && <span className={styles.spacer} />
         )}
         {cell}
+        {!open && (
+          <span className={styles.count}>
+            <CountBadge value={descendantCount} />
+          </span>
+        )}
       </div>
     )
   }

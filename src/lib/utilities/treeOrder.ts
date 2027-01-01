@@ -11,7 +11,8 @@ export type TreePlacement = {
   index: number
   /** Ancestors within the list, root first, so its length is the row's depth. */
   ancestorIds: (number | string)[]
-  hasChildren: boolean
+  /** How many rows sit anywhere beneath this one. */
+  descendantCount: number
 }
 
 /**
@@ -57,13 +58,11 @@ export function treeOrder(rows: readonly TreeRow[]): TreePlacement[] {
   ) => {
     if (seen.has(index)) return
     seen.add(index)
-    const children = childrenByParent.get(id) ?? []
-    placed.push({
-      index,
-      ancestorIds,
-      hasChildren: children.some((child) => !seen.has(child.index)),
-    })
-    children.forEach((child) => place(child, [...ancestorIds, id]))
+    const placement = { index, ancestorIds, descendantCount: 0 }
+    placed.push(placement)
+    const before = placed.length
+    childrenByParent.get(id)?.forEach((child) => place(child, [...ancestorIds, id]))
+    placement.descendantCount = placed.length - before
   }
 
   roots.forEach((row) => place(row, []))

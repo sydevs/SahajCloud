@@ -52,9 +52,9 @@ describe('treeOrder', () => {
     expect(drawn([row(1, 99), row(11, 1)])).toEqual(['1@0', '11@1'])
   })
 
-  it('marks only the rows with children', () => {
-    const placed = treeOrder([row(1), row(2), row(11, 1)])
-    expect(placed.map(({ hasChildren }) => hasChildren)).toEqual([true, false, false])
+  it('counts every row beneath each, at any depth', () => {
+    const placed = treeOrder([row(1), row(2), row(11, 1), row(111, 11)])
+    expect(placed.map(({ descendantCount }) => descendantCount)).toEqual([2, 1, 0, 0])
   })
 
   it('keeps every row of a loop of parents, once each', () => {

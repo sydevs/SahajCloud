@@ -48,6 +48,13 @@
   color: var(--theme-elevation-800);
 }
 
+/* The negative margin keeps a row's height the same open and collapsed. */
+.count {
+  flex: none;
+  margin-block: calc(var(--base) * -0.2);
+  margin-inline-start: calc(var(--base) * 0.25);
+}
+
 /* The column picker, above the toolbar, as a relationship table shows it. */
 .columns {
   padding-block-end: var(--base);
