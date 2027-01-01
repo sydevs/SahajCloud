@@ -11,10 +11,7 @@ export const Authors: CollectionConfig = {
   },
   fields: [
     // Slug auto-generated from name
-    slugField({
-      useAsSlug: 'name',
-      description: 'URL-friendly identifier (auto-generated from name)',
-    }),
+    slugField({ useAsSlug: 'name' }),
     {
       name: 'name',
       type: 'text',

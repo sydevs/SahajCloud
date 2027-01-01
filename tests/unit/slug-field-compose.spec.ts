@@ -42,17 +42,26 @@ describe('slugField: the help text and its source field', () => {
     return text
   }
 
-  it('declares the description its caller wrote', () => {
-    const text = textField({
-      useAsSlug: 'name',
-      description: 'URL-friendly identifier (auto-generated from name)',
-    })
-    expect(text.admin?.description).toBe('URL-friendly identifier (auto-generated from name)')
+  it('names the source field in the text it defaults', () => {
+    expect(textField({ useAsSlug: 'name' }).admin?.description).toBe(
+      'URL-friendly identifier (auto-generated from name)',
+    )
+    expect(textField().admin?.description).toBe(
+      'URL-friendly identifier (auto-generated from title)',
+    )
   })
 
-  it('declares no description for a caller that passes none', () => {
-    // `pages` is that caller, and its slug must draw no empty element.
-    expect(textField({ useAsSlug: 'title' }).admin?.description).toBeUndefined()
+  it('lets a caller word its own', () => {
+    const text = textField({
+      description: 'Stable identifier for Atlas routing',
+      useAsSlug: 'label',
+    })
+    expect(text.admin?.description).toBe('Stable identifier for Atlas routing')
+  })
+
+  it('declares none for a caller that blanks it', () => {
+    // The opt-out, so a slug can still draw no empty element.
+    expect(textField({ description: '' }).admin?.description).toBeUndefined()
   })
 
   it('hands the component the field a slug is generated from', () => {
