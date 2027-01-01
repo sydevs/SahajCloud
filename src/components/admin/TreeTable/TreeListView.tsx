@@ -28,9 +28,11 @@ const TreeListView = async ({
   visibleEntities: _visibleEntities,
   ...clientProps
 }: ListViewServerProps) => {
-  // Payload's own flat table in the trash, and for a search or filter, whose
-  // matches a collapsed parent could hide.
-  if (clientProps.viewType !== 'list' || hasFilter(searchParams)) {
+  // Payload's own flat table in the trash, for a search or filter, whose matches a
+  // collapsed parent could hide, and for a page that does not hold every row: an
+  // old link's `limit`, say, which would otherwise draw part of a tree.
+  const split = data.totalDocs > data.docs.length
+  if (clientProps.viewType !== 'list' || split || hasFilter(searchParams)) {
     return <TreeList {...clientProps} />
   }
 
