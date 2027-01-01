@@ -23,7 +23,7 @@ export type Confirmation = {
 
 /**
  * What a delivered link earns: its confirmation, or the notice that says why
- * not. Any of the three kinds arrives as `?token=`, and {@link preflight} is
+ * not. Either kind arrives as `?token=`, and {@link preflight} is
  * the whole of what it has to pass — the same checks the redeem route spends
  * against, so no button is offered that the click then refuses.
  *
@@ -76,8 +76,6 @@ export async function deliveredLink(
         detail: [address, `opens “${delivered.claims.label}”`].filter(Boolean).join(' · '),
         submitLabel: 'Continue',
       }
-    // shortcut: a legacy invitation signs in to the dashboard; delete with `INVITE_TOKEN_KIND`.
-    case 'invite':
     case 'signin':
       return {
         ...confirmation,
@@ -94,7 +92,7 @@ export async function deliveredLink(
  * `?error=`, and this page already asks for a link. Only the reasons those
  * routes distinguish: naming the failed check would describe it to a prober.
  */
-type NoticeReason = 'expired' | 'invalid' | 'invite-expired' | 'link-expired'
+type NoticeReason = 'expired' | 'invalid' | 'link-expired'
 
 /** The reasons an authentic token is refused for age alone, which a fresh link fixes. */
 const EXPIRED_REASONS = new Set<string>(Object.values(EXPIRED_REASON))
@@ -109,11 +107,6 @@ const NOTICES: Record<NoticeReason, SignInNotice> = {
     tone: 'error',
     title: 'This link is not valid',
     message: 'It may already have been used. Ask for a fresh one below.',
-  },
-  'invite-expired': {
-    tone: 'warning',
-    title: 'This link has expired',
-    message: 'We can email you a fresh one.',
   },
   // An emailed page link lasts 30 days, so whoever opens one this late may not
   // remember the email at all: the renew button sends a fresh one to the same

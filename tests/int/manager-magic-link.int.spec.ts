@@ -21,7 +21,6 @@ import {
   createSession,
   mintSignInLink,
   REQUEST_LINK_THROTTLE_MS,
-  signInviteToken,
   signSigninToken,
 } from '@/plugins/login'
 
@@ -408,26 +407,6 @@ describe('manager magic-link sign-in', () => {
         stamp,
       )
       expectRefused(await consume(aged), 'expired')
-    })
-
-    it('opens a legacy invitation by its own rules, leaving the sign-in link outstanding', async () => {
-      const manager = await activeManager()
-      const link = await linkTokenFor(manager.email)
-
-      // Same claims, same instant, valid signature — only the audience differs.
-      // The audience picks the rules: a legacy invitation spends nothing, so
-      // the sign-in link it mimics is left outstanding.
-      const invite = await signInviteToken(
-        {
-          collection: 'managers',
-          issuedAt: new Date((await stampOf(manager.id))!).getTime(),
-          userId: manager.id,
-        },
-        payload.secret,
-      )
-
-      expectSignedIn(await consume(invite))
-      expectSignedIn(await consume(link))
     })
 
     it('refuses a manager deactivated after the link was sent', async () => {

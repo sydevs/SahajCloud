@@ -78,7 +78,6 @@ export function describeRefusal(status: number, location: null | string): string
   switch (reason) {
     case 'expired':
     case 'link-expired':
-    case 'invite-expired':
       return 'The link has expired. Request a new one.'
     case 'invalid':
       // The route answers `invalid` for a spent sign-in link too: it has no

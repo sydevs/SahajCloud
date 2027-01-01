@@ -11,7 +11,6 @@ import { readAnyLoginToken } from './token'
  * Each kind's lifetime differs, so the sign-in page words each differently.
  */
 export const EXPIRED_REASON = {
-  invite: 'invite-expired',
   link: 'link-expired',
   signin: 'expired',
 } as const satisfies Record<LoginTokenKind, string>
@@ -50,10 +49,6 @@ function rulesFor(config: LoginCollectionConfig, token: LoginToken): KindRules {
         // when the token was read.
         redirectTo: token.claims.to,
       }
-    case 'invite':
-      // shortcut: a legacy invitation opens the dashboard like a page link,
-      // reusable until its 7 days run out; delete with `INVITE_TOKEN_KIND`.
-      return { isUnspent: () => true }
     case 'link': {
       // ⚠ **Not single-use.** A reminder is re-read and clicked twice, and it
       // names a page rather than granting anything a sign-in link would not.

@@ -12,8 +12,8 @@ export const REDEEM_PATH = '/redeem'
 /**
  * `POST /api/<slug>/redeem?token=…` — spend any delivered link for a session, and redirect.
  *
- * ⚠ **One route for all three kinds, and the audiences stay separate.** The token's own
- * audience picks its reader, which verifies that audience again, so an invitation cannot
+ * ⚠ **One route for both kinds, and the audiences stay separate.** The token's own
+ * audience picks its reader, which verifies that audience again, so a page link cannot
  * be spent as a sign-in link. What differs by kind is {@link preflight}'s per-kind rules.
  *
  * ⚠ **`POST` is the whole defence against a mail scanner spending the token.** Defender

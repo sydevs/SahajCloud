@@ -22,7 +22,6 @@ import {
   mintSignInLink,
   pageLinkUrl,
   readSigninToken,
-  signInviteToken,
 } from '@/plugins/login'
 import { captureFailure } from '@/plugins/sentry/captureFailure'
 
@@ -232,11 +231,8 @@ describe('manager sign-in page', () => {
       })
     })
 
-    it('opens a legacy invitation as a sign-in, and names the page a reminder opens', async () => {
+    it('names the page a reminder opens', async () => {
       const manager = await testData.createManager(payload, { name: 'Jane Doe' })
-      const now = new Date()
-      const claims = { collection: 'managers', issuedAt: now.getTime(), userId: manager.id }
-      const invite = await signInviteToken(claims, payload.secret, now)
       const link = await pageLinkUrl(
         managersLogin,
         manager.id,
@@ -244,11 +240,6 @@ describe('manager sign-in page', () => {
         payload.secret,
       )
 
-      // An invitation still in an inbox from before page links replaced it.
-      expect(await deliveredLink(invite, payload)).toMatchObject({
-        heading: 'Sign in as Jane Doe',
-        submitLabel: 'Continue',
-      })
       expect(await deliveredLink(tokenOf(link), payload)).toMatchObject({
         heading: 'Sign in as Jane Doe',
         detail: `${manager.email} · opens “Spring retreat”`,

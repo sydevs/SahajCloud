@@ -22,8 +22,6 @@ import type { Manager } from '@/payload-types'
 import {
   createSession,
   INVITATION_DELAY_MS,
-  INVITE_TOKEN_TTL_MS,
-  signInviteToken,
   signLinkToken,
   signSigninToken,
 } from '@/plugins/login'
@@ -153,13 +151,10 @@ describe('responsibility email', () => {
     expect(answer.headers.get('Set-Cookie')).toBeTruthy()
   }
 
-  const expectRefused = (
-    answer: { headers: Headers; status: number },
-    reason: 'invalid' | 'invite-expired',
-  ) => {
+  const expectRefused = (answer: { headers: Headers; status: number }) => {
     expect(answer.status).toBe(302)
     expect(answer.headers.get('Location')).toBe(
-      `${getServerUrl()}${MANAGER_SIGNIN_PATH}?error=${reason}`,
+      `${getServerUrl()}${MANAGER_SIGNIN_PATH}?error=invalid`,
     )
     expect(answer.headers.get('Set-Cookie')).toBeNull()
   }
@@ -573,37 +568,16 @@ describe('responsibility email', () => {
         payload.secret,
       )
 
-      expectRefused(await open(signin), 'invalid')
+      expectRefused(await open(signin))
       expect(await verifiedFlag(manager.id)).toBeFalsy()
-    })
-
-    it('still opens an invitation mailed before page links replaced it', async () => {
-      const manager = await bare()
-      const legacy = await signInviteToken(
-        { collection: 'managers', issuedAt: Date.now(), userId: manager.id },
-        payload.secret,
-      )
-
-      // On the dashboard, and as often as it is clicked, until its 7 days run out.
-      expectSignedIn(await open(legacy))
-      expectSignedIn(await open(legacy))
-      expect(await verifiedFlag(manager.id)).toBe(true)
-
-      const past = new Date(Date.now() - INVITE_TOKEN_TTL_MS - 60_000)
-      const aged = await signInviteToken(
-        { collection: 'managers', issuedAt: past.getTime(), userId: manager.id },
-        payload.secret,
-        past,
-      )
-      expectRefused(await open(aged), 'invite-expired')
     })
 
     it('refuses a tampered link, and one carrying no token at all', async () => {
       const { link } = await invite()
       const [header, body, signature] = link.split('.')
 
-      expectRefused(await open(`${header}.${body}.${signature!.slice(0, -2)}xx`), 'invalid')
-      expectRefused(await anon(REDEEM_PATH, { method: 'POST' }), 'invalid')
+      expectRefused(await open(`${header}.${body}.${signature!.slice(0, -2)}xx`))
+      expectRefused(await anon(REDEEM_PATH, { method: 'POST' }))
     })
 
     it('refuses a session until the address is confirmed, then honours one', async () => {
@@ -635,7 +609,7 @@ describe('responsibility email', () => {
         data: { type: 'inactive' },
       })
 
-      expectRefused(await open(link), 'invalid')
+      expectRefused(await open(link))
       expect(await verifiedFlag(manager.id)).toBeFalsy()
     })
   })
@@ -679,7 +653,7 @@ describe('responsibility email', () => {
       const token = await linkFor(manager.id)
       await payload.update({ collection: 'managers', id: manager.id, data: { type: 'inactive' } })
 
-      expectRefused(await open(token), 'invalid')
+      expectRefused(await open(token))
     })
   })
 
