@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { localeLanguages } from '@/lib/locales'
 import {
   geocodeLocation,
   lookupAddressNames,
@@ -904,6 +905,12 @@ describe('lookupAddressNames', () => {
     const many = Array.from({ length: 25 }, (_, i) => `l${i}`)
     await settled(lookupAddressNames({ mapboxId: ID, cityLanguages: many, streetLanguages: [] }))
     expect(languagesOf(String(fetchSpy.mock.calls[0][0]))?.split(',')).toHaveLength(20)
+  })
+
+  it('fits every locale’s language inside that cap', () => {
+    // A 21st is cut in silence: its towns come back named in English, and an import row naming
+    // a town only in it is refused. The locale that trips this needs a second request first.
+    expect(new Set(['en', ...localeLanguages()]).size).toBeLessThanOrEqual(20)
   })
 
   it('falls back to English when Mapbox refuses the list', async () => {
