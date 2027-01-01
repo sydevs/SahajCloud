@@ -5,7 +5,6 @@ import type { ListViewClientProps, PaginatedDocs } from 'payload'
 import { DefaultListView, useListDrawerContext, useListQuery } from '@payloadcms/ui'
 import { useCallback } from 'react'
 
-import { hasFilter } from './config'
 import { DocumentTree } from './DocumentTree'
 
 /**
@@ -16,28 +15,23 @@ export const TreeList = ({
   parentById,
   ...props
 }: ListViewClientProps & {
-  /** Each document's parent, read by `TreeListView`. */
-  parentById: Record<string, null | number | string>
+  /** Each document's parent, or absent where `TreeListView` wants Payload's flat table. */
+  parentById?: Record<string, null | number | string>
 }) => {
-  const { data, query } = useListQuery()
+  const { data } = useListQuery()
+  // Only the browser knows a list opened in a picker drawer, where a row is for
+  // choosing and the flat table knows how.
   const { isInDrawer } = useListDrawerContext()
   const parentOf = useCallback(
-    (doc: PaginatedDocs['docs'][number]) => parentById[String(doc.id)] ?? null,
+    (doc: PaginatedDocs['docs'][number]) => parentById?.[String(doc.id)] ?? null,
     [parentById],
   )
-
-  // Payload's own flat table in a picker drawer, in the trash, and for a search
-  // or filter, whose matches a collapsed parent could hide.
-  const flat =
-    isInDrawer || props.viewType !== 'list' || Boolean(query?.search) || hasFilter(query?.where)
 
   return (
     <DefaultListView
       {...props}
       Table={
-        flat ? (
-          props.Table
-        ) : (
+        parentById && !isInDrawer ? (
           <DocumentTree
             collectionSlug={props.collectionSlug}
             columns={props.columnState}
@@ -45,6 +39,8 @@ export const TreeList = ({
             enableRowSelections={props.enableRowSelections}
             parentOf={parentOf}
           />
+        ) : (
+          props.Table
         )
       }
     />

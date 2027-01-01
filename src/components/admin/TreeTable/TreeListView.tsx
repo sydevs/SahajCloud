@@ -1,8 +1,8 @@
-import type { TreeListConfig } from './config'
 import type { ListViewServerProps, TypedLocale } from 'payload'
 
 import { relationId } from '@/lib/utilities/relationId'
 
+import { hasFilter, type TreeListConfig } from './config'
 import { TreeList } from './TreeList'
 
 /**
@@ -22,11 +22,17 @@ const TreeListView = async ({
   locale,
   params: _params,
   payload,
-  searchParams: _searchParams,
+  searchParams,
   user,
   visibleEntities: _visibleEntities,
   ...clientProps
 }: ListViewServerProps) => {
+  // Payload's own flat table in the trash, and for a search or filter, whose
+  // matches a collapsed parent could hide.
+  if (clientProps.viewType !== 'list' || hasFilter(searchParams)) {
+    return <TreeList {...clientProps} />
+  }
+
   const { parentField } = (collectionConfig.admin.custom as TreeListConfig).tree
   // ⚠ The list's own read selects only the columns it shows
   // (`admin.enableListViewSelectAPI`), so its rows carry no parent.

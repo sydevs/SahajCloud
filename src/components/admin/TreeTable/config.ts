@@ -1,6 +1,6 @@
 import type { Sort, Where } from 'payload'
 
-import { combineWhereConstraints, transformWhereQuery } from 'payload/shared'
+import { combineWhereConstraints } from 'payload/shared'
 
 /**
  * How many documents one tree holds, in a list or a tab. A tree needs all of
@@ -48,14 +48,12 @@ export function subtreeWhere(
 }
 
 /**
- * Whether a list's `where` filters anything.
+ * Whether a list's address searches or filters it.
  *
- * ⚠ Do not count its keys: removing the last filter leaves `{ or: [] }`.
- * `transformWhereQuery` also reads a `?where[level][equals]=…` link, and wraps
- * an empty `where` in an empty condition, which is why empty ones are skipped.
+ * ⚠ Ask it of the address the rows were read by, on the server. The browser's
+ * own query runs ahead of them, and a tree drawn from that as a search clears
+ * would open on the few rows that matched.
  */
-export function hasFilter(where: undefined | Where): boolean {
-  return (transformWhereQuery(where ?? {}).or ?? []).some(({ and }) =>
-    and?.some((condition) => Object.keys(condition).length > 0),
-  )
+export function hasFilter(searchParams: Record<string, unknown> | undefined): boolean {
+  return Object.keys(searchParams ?? {}).some((key) => key === 'search' || key.startsWith('where'))
 }
