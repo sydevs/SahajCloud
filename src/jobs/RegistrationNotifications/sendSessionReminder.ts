@@ -30,10 +30,10 @@ export async function sendSessionReminder(args: {
   payload: Payload
   event: Event
   /** Client service the registration came through; `null` uses the Atlas brand. */
-  client?: EmailClient | null
+  client: EmailClient | null
   registrantName: string
   registrantEmail: string
-  locale?: LocaleCode | null
+  locale: LocaleCode
   /** Registration id — signed into the unsubscribe link. */
   submissionId: number
   /** ISO start of the occurrence being reminded about. */

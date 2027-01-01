@@ -1,7 +1,7 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
 import { runQueueSoon } from '@/lib/jobs/runQueueSoon'
-import { DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
+import { localeForRead } from '@/lib/locales'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
 import type { Event } from '@/payload-types'
 
@@ -50,7 +50,7 @@ export const queueAddressLocalization: CollectionAfterChangeHook<Event> = async 
     task: 'localizeEventAddress',
     input: {
       eventId: Number(doc.id),
-      sourceLocale: req.locale && isValidLocale(req.locale) ? req.locale : DEFAULT_LOCALE,
+      sourceLocale: localeForRead(req),
       copySource,
     },
     queue: 'default',

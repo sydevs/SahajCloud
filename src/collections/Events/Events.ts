@@ -43,7 +43,7 @@ import {
   type VerificationStage,
 } from '@/lib/eventVerification/stages'
 import { livePreviewUrl } from '@/lib/livePreview/url'
-import { getLanguageOptions } from '@/lib/locales'
+import { getLanguageOptions, localeForRead } from '@/lib/locales'
 import { EVENT_REGISTRATION_QUESTIONS } from '@/lib/registrations/questions'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 import type { Region } from '@/payload-types'
@@ -876,7 +876,9 @@ export const Events: CollectionConfig = {
             readOnly: true,
             disableListColumn: true,
             disableListFilter: true,
-            description: 'Subscribable calendar address. Anyone holding it can subscribe.',
+            description:
+              'Calendar address for this class. Anyone who has it can subscribe. ' +
+              'The calendar uses the language selected on this page.',
           },
           hooks: {
             // ⚠ The token is the feed's only access control, so it is minted for a
@@ -888,12 +890,14 @@ export const Events: CollectionConfig = {
                 if (findMany || !data?.id) return null
                 // The feed's own rule, so no address is handed out for a class it
                 // refuses or answers a cancellation for.
-                if (calendarFeedAnswer(data, req.locale, new Date()) !== 'live') return null
+                if (calendarFeedAnswer(data, new Date()) !== 'live') return null
                 const token = await signEventCalendarToken(
                   { eventId: Number(data.id) },
                   req.payload.secret,
                 )
-                return `${getServerUrl()}/api/events/calendar/${token}.ics`
+                // The language this document was read in. Calendar servers send none, so the
+                // address must carry it.
+                return `${getServerUrl()}/api/events/calendar/${token}.ics?locale=${localeForRead(req)}`
               },
             ],
           },

@@ -48,6 +48,7 @@ describe('eventsGeoJson endpoint', () => {
     query: Record<string, unknown>,
     user: TestUser = client,
     headers: Headers = new Headers(),
+    locale?: string,
   ): Promise<{ status: number; headers: Headers; body: GeoJsonBody }> {
     const req = {
       payload,
@@ -55,6 +56,7 @@ describe('eventsGeoJson endpoint', () => {
       headers,
       routeParams: {},
       context: {},
+      locale,
       user,
     } as unknown as PayloadRequest
     const response = (await eventsGeoJson.handler(req)) as Response
@@ -250,6 +252,18 @@ describe('eventsGeoJson endpoint', () => {
   })
 
   describe('feature collection', () => {
+    it('answers `locale=all` in the default language rather than as a map', async () => {
+      const { body } = await callGeoJson(
+        { select: { address: { city: true } }, depth: 1 },
+        client,
+        new Headers(),
+        'all',
+      )
+
+      const offline = body.features?.find((feature) => feature.id === offlineEventId)
+      expect(offline?.properties).toMatchObject({ address: { city: 'London' } })
+    })
+
     it('returns a FeatureCollection with pagination metadata', async () => {
       const { status, body } = await callGeoJson(SELECT)
       expect(status).toBe(200)

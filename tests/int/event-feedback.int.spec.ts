@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { asLog } from '@/fields'
 import { SendPostEventFollowUps } from '@/jobs/RegistrationNotifications/SendPostEventFollowUps'
 import { readCommunityFeedback } from '@/lib/eventVerification/communityFeedback'
 import type { Event, Manager, UserSubmission } from '@/payload-types'
@@ -384,6 +385,54 @@ describe('Event feedback (registrant voting)', () => {
       const second = await runJob(new Date())
       expect(second.sent).toBe(0)
       expect(sendEmail).not.toHaveBeenCalled()
+    })
+
+    /**
+     * The mail names the class in the registrant's language. The ledger row beside the send
+     * is a manager's to read, so it names the class by `label`.
+     */
+    it('names the class in the registrant’s language, and the ledger by its label', async () => {
+      const event = await createUnverifiedEvent()
+      await payload.update({
+        collection: 'events',
+        id: event.id,
+        data: {
+          languages: ['en', 'es'],
+          titleTranslations: [
+            { language: 'en', value: 'Lantern Sitting' },
+            { language: 'es', value: 'Sesión del Farol' },
+          ],
+        },
+        context: { skipVerifyHook: true },
+        overrideAccess: true,
+      })
+      const registration = await createRegistration(event.id, {
+        startingAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+        submissionData: [
+          { field: 'name', value: 'Elena' },
+          { field: 'locale', value: 'es' },
+        ],
+      })
+
+      await runJob(new Date())
+
+      const message = (sendEmail.mock.calls as [{ to: string; subject: string }][])
+        .map(([sent]) => sent)
+        .find((sent) => sent.to === registration.senderEmail)
+      expect(message?.subject).toContain('Sesión del Farol')
+
+      const after = (await payload.findByID({
+        collection: 'user-submissions',
+        id: registration.id,
+        depth: 0,
+        overrideAccess: true,
+      })) as UserSubmission
+      const activity = asLog(after.activityLog)
+        .map((entry) => entry.cells.activity)
+        .filter((cell): cell is string => typeof cell === 'string')
+        .join(' | ')
+      expect(activity).toContain('Lantern Sitting')
+      expect(activity).not.toContain('Sesión del Farol')
     })
 
     it('skips registrations for verified events (nothing to ask yet)', async () => {

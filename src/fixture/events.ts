@@ -21,6 +21,7 @@ export const EVENT_IDS = {
   denied: 1_025_009,
   draft: 1_025_010,
   garden: 1_025_012,
+  bilingual: 1_025_018,
 } as const
 
 const TZ = 'Europe/London' as const
@@ -546,6 +547,55 @@ export default fixture('events', [
       registrationMode: 'sahaj-atlas',
       verificationStage: 'unverified',
       systemMeta: { sync: { sourceUpdatedAt: '2026-11-30T09:00:00.000000Z' } },
+    },
+  },
+
+  // Offered in two languages, with its name, its text and its town filed in each: the
+  // class a registrant's mail and the calendar feed read in the reader's own language.
+  {
+    id: EVENT_IDS.bilingual,
+    data: {
+      _status: 'published',
+      languages: ['en', 'es'],
+      titleTranslations: [
+        { language: 'en', value: 'Fixture Riverside Sitting' },
+        { language: 'es', value: 'Sesión Fixture junto al Río' },
+      ],
+      descriptionTranslations: [
+        { language: 'en', value: rich('An hour of stillness by the river, every Saturday.') },
+        { language: 'es', value: rich('Una hora de quietud junto al río, todos los sábados.') },
+      ],
+      region: ID.regions.city,
+      eventType: 'offline',
+      address: address(
+        'Fixture Riverside Hall',
+        '6 Riverside Terrace',
+        'Fixture Riverton',
+        51.47,
+        -0.09,
+        'FX1 8JK',
+      ),
+      schedule: {
+        firstDate: at({ days: -28, hour: 11 }),
+        firstDate_tz: TZ,
+        endTime: '12:00',
+        recurrenceType: 'WEEKLY',
+        interval: 1,
+        weekdays: ['SA'],
+      },
+      registrationMode: 'sahaj-atlas',
+      registrationQuestions: { experience: true },
+      manager: ID.managers.eventManager,
+      verificationStage: 'verified',
+      nextCheckAt: at({ days: 30, hour: 4 }),
+      activityLog: [verification('verify-action', tamsin, -2)],
+    },
+    // `address.street` and `address.city` are localized, so the Spanish names of the
+    // street and town are a write in that locale, not a translation row.
+    locales: {
+      es: {
+        address: { street: '6 Terraza del Río', city: 'Fixture Riverton (ES)' },
+      },
     },
   },
 

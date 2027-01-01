@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { checkEmailAllowed, checkNoUrls } from '@/lib/antiSpam/antiSpamGuard'
 import type { AntiSpamCode, AntiSpamResult } from '@/lib/antiSpam/antiSpamGuard'
-import { DEFAULT_LOCALE, type LocaleCode, matchLocale } from '@/lib/locales'
+import { type LocaleCode, localeForLanguage } from '@/lib/locales'
 import type { RegistrationAnswer } from '@/lib/registrations/questions'
 import {
   buildRegistrationAnswers,
@@ -338,11 +338,15 @@ export function readSubmissionValue(entries: unknown, key: string): string | und
 }
 
 /**
- * The locale the sender read the widget in, which is the language a proposal's
- * copy is written in: the default where the row names none we serve.
+ * The locale the sender read the widget in: the language a proposal's copy is written in,
+ * and the one every registrant email and its class are read in. The default where the row
+ * names none we serve.
+ *
+ * ⚠ Always use this before the locale names a read: the sender chose the text, and it reaches
+ * a database query. It is a `submissionData` pair on every type: do not add a column for it.
  */
 export function submissionLocale(entries: unknown): LocaleCode {
-  return matchLocale(readSubmissionValue(entries, 'locale')) ?? DEFAULT_LOCALE
+  return localeForLanguage(readSubmissionValue(entries, 'locale')?.trim())
 }
 
 /**

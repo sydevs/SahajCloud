@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { audiencesQueryParamSchema } from '@/lib/audiences/audiencesQueryParam'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
+import { localeForRead } from '@/lib/locales'
 import {
   audiencesIdsParam,
   CLIENT_FORBIDDEN,
@@ -155,6 +156,7 @@ export const appCardsForAudience: Endpoint = {
       // fire across the pool. Destination relationships populate but their
       // expensive fields are gated by defaultPopulate on target collections (#560).
       select: APP_CARD_SELECT,
+      locale: localeForRead(req),
       req: asTrustedReq(req),
     })
 

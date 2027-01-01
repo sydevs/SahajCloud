@@ -30,6 +30,14 @@ export function seekerContactLines(
     .filter(Boolean)
 }
 
+/**
+ * What a manager's mail or log calls a class: the stored `label` the admin lists it under.
+ * ⚠ Never `title`, which is computed in whichever language the class was read in.
+ */
+export function managerEventName(event: Pick<Event, 'id' | 'label'>): string {
+  return event.label || `Event #${event.id}`
+}
+
 /** One-line address: street, room, city, region, "country postCode". */
 export function addressOneLine(address: Address): string {
   const countryLine = [address.country, address.postCode].filter(Boolean).join(' ')
@@ -119,7 +127,7 @@ export async function buildEventEmailDetails(args: {
   )?.at
 
   return {
-    title: typeof event.title === 'string' ? event.title : `Event #${event.id}`,
+    title: managerEventName(event),
     locationLabel: isOnline ? 'Online' : 'Address',
     location: isOnline ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
     schedule: scheduleOneLine(event.schedule),

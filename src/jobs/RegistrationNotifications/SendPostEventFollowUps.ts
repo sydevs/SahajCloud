@@ -8,25 +8,26 @@ import { PostEventFollowUpEmail } from '@/emails/PostEventFollowUpEmail'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { isFeedbackOpen } from '@/lib/eventVerification/communityFeedback'
 import { runClock } from '@/lib/jobs/runClock'
-import type { LocaleCode } from '@/lib/locales'
+import { managerEventName } from '@/lib/notifications/eventDetails'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildFeedbackEmailLink, signFeedbackToken } from '@/lib/registrations/feedbackLinks'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
-import type { Event, UserSubmission } from '@/payload-types'
+import type { UserSubmission } from '@/payload-types'
 import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
 
 const PAGINATION_LIMIT = 200
+
+/** `type` slug for follow-up entries in the registration's `activityLog`. */
+const FOLLOW_UP_LOG_EVENT = 'post-event-follow-up'
 
 /**
  * How far back the sweep looks for un-followed-up registrations. Bounds the
  * scan (rows outside the window are never revisited) and keeps the ask timely:
  * a "did it take place?" three months late is noise.
  */
-/** `type` slug for follow-up entries in the registration's `activityLog`. */
-const FOLLOW_UP_LOG_EVENT = 'post-event-follow-up'
-
 const FOLLOW_UP_WINDOW_DAYS = 30
 
 interface FollowUpResult {
@@ -59,8 +60,6 @@ async function sendFollowUp(
   registration: UserSubmission,
   now: Date,
 ): Promise<boolean> {
-  const event = registration.event as Event | number
-
   // The address is the row's own column and the name a submission pair — the
   // authoritative copy, not the `users` value derived from it.
   // `senderEmail` is deliberately optional (an anonymous submission is
@@ -68,8 +67,11 @@ async function sendFollowUp(
   const registrantEmail = registration.senderEmail?.trim()
   const registrantName = readSubmissionValue(registration.submissionData, 'name')
 
-  // Depth-1 load below populates the event; a bare id means the relation is broken.
-  if (typeof event !== 'object' || !registrantEmail) return false
+  if (!registrantEmail) return false
+
+  const context = await loadRegistrantContext(req, registration)
+  if (!context) return false
+  const { event, client, locale } = context
 
   // Today's only follow-up content is the feedback ask, which applies solely
   // to unverified, still-published events. Anything else has no sections →
@@ -89,16 +91,8 @@ async function sendFollowUp(
   // Registrant mail: the client service's brand, the registrant's own locale,
   // replies routed to the service. Same shape as the confirmation and reminder
   // — see the checklist in `docs/rules/email.md`.
-  const client = typeof registration.client === 'object' ? registration.client : null
   const brand = getSeekerEmailBrand(client)
-  const strings = await resolveEmailStrings({
-    payload,
-    // `locale` is a submission pair now, not a column — `deliverRegistration`
-    // reads it the same way. Do not add a column for it.
-    locale: (readSubmissionValue(registration.submissionData, 'locale') ??
-      null) as LocaleCode | null,
-    req,
-  })
+  const strings = await resolveEmailStrings({ payload, locale, req })
 
   const t = createTranslator(strings)
   const templateProps = {
@@ -142,7 +136,7 @@ async function sendFollowUp(
       type: FOLLOW_UP_LOG_EVENT,
       key: String(registration.id),
       cells: {
-        activity: `Post-event follow-up for “${templateProps.eventTitle}”`,
+        activity: `Post-event follow-up for “${managerEventName(event)}”`,
         sentTo: { label: 'email', text: registrantEmail },
       },
     },
@@ -186,7 +180,9 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
 
     let page = 1
     let hasNextPage = true
-    const dueIds: number[] = []
+    // Collected before any send: each send stamps its row out of `dueWhere`, which would
+    // shift the pages still to read.
+    const due: UserSubmission[] = []
     while (hasNextPage) {
       const batch = await payload.find({
         collection: 'user-submissions',
@@ -197,27 +193,20 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
         overrideAccess: true,
         req,
       })
-      dueIds.push(...batch.docs.map((doc) => doc.id))
+      due.push(...batch.docs)
       hasNextPage = batch.hasNextPage
       page++
     }
 
-    for (const id of dueIds) {
+    for (const registration of due) {
       result.scanned++
       try {
-        const registration = (await payload.findByID({
-          collection: 'user-submissions',
-          id,
-          depth: 1,
-          overrideAccess: true,
-          req,
-        })) as UserSubmission
         if (await sendFollowUp(payload, req, registration, now)) result.sent++
       } catch (error) {
         result.failed++
         req.payload.logger.warn({
           msg: 'SendPostEventFollowUps: per-registration failure — continuing',
-          submissionId: id,
+          submissionId: registration.id,
           error: error instanceof Error ? error.message : String(error),
         })
       }

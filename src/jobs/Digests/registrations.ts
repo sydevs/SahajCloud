@@ -6,6 +6,7 @@ import {
 } from '@/collections/UserSubmissions/submissionData'
 import type { DigestRegistrationGroup } from '@/emails/DigestEmail'
 import { formatShortDate } from '@/lib/datetime'
+import { managerEventName } from '@/lib/notifications/eventDetails'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { adminDocUrl } from '@/lib/utilities/adminUrl'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
@@ -24,7 +25,7 @@ async function digestEvents(req: PayloadRequest, managerId: number) {
     req: localeIsolatedReq(req),
     select: {
       schedule: { firstDate_tz: true },
-      title: true,
+      label: true,
     },
   })
   return docs
@@ -116,7 +117,7 @@ export async function registrationGroups(args: {
         return {
           allTime: totalDocs,
           allUrl: adminDocUrl('events', `${event.id}/registrations`),
-          title: event.title?.trim() || `Event #${event.id}`,
+          title: managerEventName(event),
           rows,
         }
       }),

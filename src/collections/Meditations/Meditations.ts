@@ -12,7 +12,7 @@ import { extractAudioDuration } from '@/lib/audio/duration'
 import { deleteChildren } from '@/lib/cascadeDeletion'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { livePreviewUrl, wmWebLocalePath } from '@/lib/livePreview/url'
-import { LOCALES } from '@/lib/locales'
+import { LOCALES, localeForRead } from '@/lib/locales'
 import {
   getFrameDiagnosticsLogContext,
   hasFrameNormalizationIssues,
@@ -79,7 +79,7 @@ const virtualJoinField = ({ name, on }: { name: string; on: string }): JSONField
               collection: 'user-choices',
               where: { [on]: { equals: data.id }, isParent: { not_equals: true } },
               select: { title: true },
-              locale: req.locale || 'en',
+              locale: localeForRead(req),
               depth: 0,
               limit: 50,
             })

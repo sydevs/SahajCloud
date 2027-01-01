@@ -5,8 +5,12 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 import { INVALID_TEXT_REPRESENTATION, mapPostgresCastError } from '@/lib/databaseErrors'
 import { readFailureResponse, requireActiveClient } from '@/lib/endpoints'
 import { drawnOnMapWhere } from '@/lib/events/mapVisibility'
-import { LOCALE_CODES } from '@/lib/locales'
-import { CLIENT_READ_PARAMETERS, LIST_PARAMETERS } from '@/lib/openapi/clientReadParametersDocs'
+import { localeForRead } from '@/lib/locales'
+import {
+  CLIENT_READ_PARAMETERS,
+  LIST_PARAMETERS,
+  singleLocaleParameter,
+} from '@/lib/openapi/clientReadParametersDocs'
 import { CLIENT_FORBIDDEN, errorResponseDoc, refResponse } from '@/lib/openapi/operations'
 import type { Event } from '@/payload-types'
 import { publicReadCacheHeaders } from '@/plugins/cache'
@@ -81,18 +85,10 @@ const openapi = {
       description: 'Field to sort by; prefix `-` for descending, e.g. `-createdAt`.',
       schema: { type: 'string' },
     },
-    {
-      name: 'locale',
-      in: 'query',
-      required: false,
-      // `all` is deliberately absent: a map draws one language, and every
-      // locale of the address is on `GET /api/events` for a consumer that
-      // wants them (`clientReadParametersDocs.ts`).
-      description:
-        'Locale for localized fields: the street and town of each class. ' +
-        '`webUrl` follows it too, onto the owning service’s page in that language.',
-      schema: { type: 'string', enum: LOCALE_CODES },
-    },
+    singleLocaleParameter(
+      'Locale for localized fields: the street and town of each class. `webUrl` follows it ' +
+        'too, onto the owning service’s page in that language.',
+    ),
   ],
   responses: {
     '200': refResponse('EventFeatureCollection', 'A GeoJSON FeatureCollection of events.'),
@@ -143,6 +139,8 @@ export const eventsGeoJson: Endpoint = {
         // returned. `GET /api/events` with an explicit `where` on `schedule.lastDate` is
         // the opt-out (`excludeFinishedEvents`).
         overrideAccess: false,
+        // A map draws one language, so `?locale=all` answers the default one.
+        locale: localeForRead(req),
         req,
       })
 

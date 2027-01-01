@@ -4,6 +4,7 @@ import type { CustomEndpointDocumentation } from 'payload-oapi'
 import { z } from 'zod'
 
 import { requireCollectionPermission } from '@/lib/endpoints'
+import { localeForRead } from '@/lib/locales'
 import { docsResponse, errorResponseDoc, pathIdParam } from '@/lib/openapi/operations'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
@@ -101,6 +102,7 @@ export const framesByNarrator: Endpoint = {
       limit: FRAMES_LIMIT,
       depth: 1,
       overrideAccess: false,
+      locale: localeForRead(req),
       req: trustedReq,
     })
 

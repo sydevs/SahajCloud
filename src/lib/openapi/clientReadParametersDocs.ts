@@ -126,6 +126,21 @@ const localeParameter = {
 } satisfies Parameter
 
 /**
+ * The `locale` parameter for an endpoint that renders **one** language, each saying in its own
+ * words which of its fields follow it. `all` is absent on purpose: these answer a shape with no
+ * room for a `{ locale: value }` map, and every locale of a field is on the collection's own read
+ * for a consumer that wants them.
+ */
+export function singleLocaleParameter(description: string): Parameter {
+  return {
+    ...PARAMETER_BASE,
+    name: 'locale',
+    schema: { type: 'string', enum: LOCALE_CODES },
+    description,
+  }
+}
+
+/**
  * Map of all client-read parameters by name. Used by `injectClientReadParameters`
  * in `specFilter.ts` to register reusable definitions under
  * `components.parameters` and to look up which ones to attach per HTTP method.

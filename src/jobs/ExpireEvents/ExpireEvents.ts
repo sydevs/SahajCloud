@@ -22,6 +22,7 @@ import {
   sendNotification,
   type ReminderPayload,
 } from '@/lib/notifications'
+import { managerEventName } from '@/lib/notifications/eventDetails'
 import { shouldFinish } from '@/lib/schedule/scheduleStatus'
 import type { TransitionWrite } from '@/lib/stateMachine/transition'
 import { transition } from '@/lib/stateMachine/transition'
@@ -267,7 +268,7 @@ async function processEvent(args: {
   for (const recipient of recipients) {
     if (hasReminderForStage(known, stage, recipient.manager.id)) continue
 
-    const eventTitle = typeof event.title === 'string' ? event.title : `Event #${event.id}`
+    const eventTitle = managerEventName(event)
     const links = await reminderLinks({
       event: { id: event.id, title: eventTitle },
       eventUrl,

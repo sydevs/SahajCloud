@@ -22,10 +22,12 @@ import type { Event } from '@/payload-types'
 import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
 import { pageLinkUrl } from '@/plugins/login'
 
+import { managerEventName } from './eventDetails'
+
 export async function sendRegistrationNotification(args: {
   payload: Payload
   recipient: RegistrationRecipient
-  event: Pick<Event, 'id' | 'title'>
+  event: Pick<Event, 'id' | 'label'>
   registrantName: string
   registrantEmail: string
   /** Start of the session the registrant chose (ISO), when supplied. */
@@ -62,7 +64,7 @@ export async function sendRegistrationNotification(args: {
   }
 
   const brand = getEmailBrand('sahaj-atlas')
-  const eventTitle = typeof event.title === 'string' ? event.title : `Event #${event.id}`
+  const eventTitle = managerEventName(event)
   const startDate = startingAt ? formatLongDate(startingAt, timeZone) || null : null
 
   await payload.sendEmail({

@@ -60,6 +60,8 @@ const CASES: {
       sendRegistrationConfirmation({
         payload,
         event,
+        client: null,
+        locale: 'en',
         registrantName: 'Asha',
         registrantEmail: REGISTRANT,
       }),
@@ -72,6 +74,8 @@ const CASES: {
       sendSessionReminder({
         payload,
         event,
+        client: null,
+        locale: 'en',
         registrantName: 'Asha',
         registrantEmail: REGISTRANT,
         submissionId: 12,
@@ -86,7 +90,7 @@ const CASES: {
       sendRegistrationNotification({
         payload,
         recipient,
-        event: { id: event.id, title: event.title },
+        event: { id: event.id, label: event.title },
         registrantName: 'Asha',
         registrantEmail: REGISTRANT,
       }),
@@ -171,7 +175,7 @@ describe('transactional senders pick their envelope by audience', () => {
     await sendRegistrationNotification({
       payload,
       recipient,
-      event: { id: event.id, title: event.title },
+      event: { id: event.id, label: event.title },
       registrantName: 'Asha',
       registrantEmail: REGISTRANT,
     })

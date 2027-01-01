@@ -51,10 +51,10 @@ export async function sendRegistrationConfirmation(args: {
   payload: Payload
   event: Event
   /** Client service the registration came through; `null` uses the Atlas brand. */
-  client?: EmailClient | null
+  client: EmailClient | null
   registrantName: string
   registrantEmail: string
-  locale?: LocaleCode | null
+  locale: LocaleCode
   /** Stable per-registration id, so a re-send updates the calendar entry. */
   registrationUuid?: string | null
   req?: PayloadRequest

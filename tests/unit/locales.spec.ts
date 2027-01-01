@@ -5,6 +5,8 @@
  * This is separate from accessPlugin which handles permission-based locale filtering.
  */
 
+import type { PayloadRequest } from 'payload'
+
 import { describe, it, expect } from 'vitest'
 
 import {
@@ -12,6 +14,7 @@ import {
   buildPayloadLocales,
   localeForLanguage,
   matchLocale,
+  localeForRead,
   LOCALES,
 } from '../../src/lib/locales'
 
@@ -112,5 +115,28 @@ describe('localeForLanguage', () => {
     expect(matchLocale('pt')).toBe('pt-BR')
     expect(matchLocale('zz')).toBeNull()
     expect(matchLocale(null)).toBeNull()
+  })
+})
+
+describe('localeForRead', () => {
+  it('takes the locale the request names', () => {
+    expect(localeForRead({ locale: 'es' })).toBe('es')
+    expect(localeForRead({ locale: 'pt-BR' })).toBe('pt-BR')
+  })
+
+  /**
+   * `?locale=all` names every language at once, and a read under it answers each localized
+   * field as a `{ locale: value }` map — which a caller expecting text mishandles, often by
+   * calling a string method on an object. Payload keeps it verbatim on `req.locale`.
+   */
+  it('answers the default for `all`, which names no single language', () => {
+    expect(localeForRead({ locale: 'all' })).toBe('en')
+  })
+
+  it('answers the default for a code that is no locale, and for none at all', () => {
+    // The cast is the case: Payload types `req.locale` as a configured code, and the
+    // ⚠ above the clamp is that the request need not honour that.
+    expect(localeForRead({ locale: 'zz' as PayloadRequest['locale'] })).toBe('en')
+    expect(localeForRead({ locale: undefined })).toBe('en')
   })
 })

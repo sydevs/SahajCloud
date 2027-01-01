@@ -4,7 +4,7 @@ import type { RequestingPage } from './requestingPage'
 import type { PayloadRequest } from 'payload'
 
 import { serverEnv } from '@/lib/env'
-import { baseLanguage, DEFAULT_LOCALE } from '@/lib/locales'
+import { baseLanguage, DEFAULT_LOCALE, isValidLocale } from '@/lib/locales'
 import type { LocaleCode } from '@/lib/locales'
 
 import { buildCanonicalUrl, canonicalTargetForHost } from './canonicalUrl'
@@ -67,13 +67,15 @@ export function ownerPageTarget(
 /**
  * The locale this request named for itself, or `undefined` where it named none. `req.locale` alone
  * cannot say: Payload resolves an absent or empty `?locale=` to the default, so a read that named
- * nothing looks like one that named English. `all` (what `*` becomes) names no single language.
+ * nothing looks like one that named English. `all` and `*` name no single language.
  *
  * A nested read names none: `localeIsolatedReq` drops the parameter from its copy.
  */
-export function requestedLocale(req: PayloadRequest): string | undefined {
-  if (!req.searchParams?.get('locale')) return undefined
-  return req.locale === 'all' ? undefined : req.locale
+export function requestedLocale(req: PayloadRequest): LocaleCode | undefined {
+  // Read off the URL alone: a nested read naming a locale overwrites `req.locale`.
+  const named = req.searchParams?.get('locale')
+  if (!named || named === 'all' || named === '*') return undefined
+  return isValidLocale(named) ? named : DEFAULT_LOCALE
 }
 
 /**

@@ -2,7 +2,9 @@ import type { Endpoint } from 'payload'
 import type { CustomEndpointDocumentation } from 'payload-oapi'
 
 import { isPublished } from '@/fields/publicUrlFields'
+import { localeForRead } from '@/lib/locales'
 import { addressOneLine } from '@/lib/notifications/eventDetails'
+import { singleLocaleParameter } from '@/lib/openapi/clientReadParametersDocs'
 import { errorResponseDoc } from '@/lib/openapi/operations'
 import { lexicalToPlainText } from '@/lib/richEditor/lexicalToPlainText'
 import type { EventCalendarInput } from '@/lib/schedule/icsBuilder'
@@ -120,15 +122,11 @@ export interface CalendarFeedSubject {
  * here: two spellings let the field advertise a class the feed refuses, and no
  * spec would fail.
  */
-export function calendarFeedAnswer(
-  event: CalendarFeedSubject,
-  locale: string | undefined,
-  now: Date,
-): CalendarFeedAnswer {
+export function calendarFeedAnswer(event: CalendarFeedSubject, now: Date): CalendarFeedAnswer {
   // Every answer, a cancellation included, is built from a recurrence.
   if (!hasRecurrence(event.schedule)) return 'none'
 
-  if (!isPublished(event._status, locale) || event.deletedAt != null) {
+  if (!isPublished(event._status, undefined) || event.deletedAt != null) {
     // ⚠ An unpublished class has no takedown timestamp of its own, so the window runs
     // from `updatedAt`, which any later write restarts. A class someone keeps editing
     // while unpublished therefore answers CANCELLED past 90 days — the harmless
@@ -167,6 +165,12 @@ const openapi = {
       description: 'The signed feed token plus `.ics`, from `calendarFeedUrl`.',
       schema: { type: 'string', pattern: '\\.ics$' },
     },
+    singleLocaleParameter(
+      'Language for the class itself: its name, its description, and the street and town of ' +
+        '`LOCATION`. `URL:` follows it too, onto the owning service’s page in that language. ' +
+        '`calendarFeedUrl` carries the language it was read in, so a subscribing calendar ' +
+        'server needs to send nothing.',
+    ),
   ],
   responses: {
     '200': {
@@ -213,13 +217,18 @@ export const eventCalendarFeed: Endpoint = {
       disableErrors: true,
       overrideAccess: true,
       select: FEED_SELECT,
+      locale: localeForRead(req),
       // The nightly sweep withdraws a class by setting `deletedAt` rather than
       // deleting it, and that row is exactly what the cancelled feed answers from.
       trash: true,
+      // Forwarded for `webUrl`, which reads `?locale=` off `req.searchParams` to pick the
+      // owning service's page in the reader's language — a `locale` argument alone leaves
+      // `URL:` in the default one.
+      req,
     })) as Event | null
     if (!event) return notFound()
 
-    const answer = calendarFeedAnswer(event, req.locale, new Date())
+    const answer = calendarFeedAnswer(event, new Date())
     if (answer === 'none') return notFound()
 
     const document = buildEventCalendar({

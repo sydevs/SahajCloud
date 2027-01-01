@@ -1,14 +1,13 @@
 import type { Metadata } from 'next'
 
 import { notFound } from 'next/navigation'
-import { getPayload } from 'payload'
+import { createLocalReq, getPayload } from 'payload'
 
-import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
-import type { LocaleCode } from '@/lib/locales'
+import { submissionLocale } from '@/collections/UserSubmissions/submissionData'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { readUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
-import type { Event } from '@/payload-types'
 import { getProjectEmailIcon } from '@/plugins/access'
 import { getEmailBrand } from '@/plugins/email'
 
@@ -52,7 +51,7 @@ export default async function UnsubscribePage({
     .findByID({
       collection: 'user-submissions',
       id: result.claims.submissionId,
-      depth: 1,
+      depth: 0,
       overrideAccess: true,
     })
     .catch(() => null)
@@ -60,13 +59,8 @@ export default async function UnsubscribePage({
   // The token is valid but the registration is gone — nothing to unsubscribe.
   if (!registration) notFound()
 
-  const strings = await resolveEmailStrings({
-    payload,
-    // `locale` is a `submissionData` pair on this collection, not a column —
-    // `deliverRegistration` reads it the same way. Do not add a column for it.
-    locale: (readSubmissionValue(registration.submissionData, 'locale') ??
-      null) as LocaleCode | null,
-  })
+  const locale = submissionLocale(registration.submissionData)
+  const strings = await resolveEmailStrings({ payload, locale })
 
   // Already unsubscribed — show the done card straight away (the flow is idempotent).
   if (registration.unsubscribedAt) {
@@ -81,8 +75,9 @@ export default async function UnsubscribePage({
     )
   }
 
-  const event = typeof registration.event === 'object' ? (registration.event as Event) : null
-  const eventTitle = event && typeof event.title === 'string' ? event.title : 'your class'
+  // Named as the reminder that linked here named it: in the registrant's language.
+  const context = await loadRegistrantContext(await createLocalReq({}, payload), registration)
+  const eventTitle = context?.event.title || 'your class'
   const t = createTranslator(strings)
 
   return (

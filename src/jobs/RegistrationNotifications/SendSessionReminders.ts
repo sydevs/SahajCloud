@@ -6,12 +6,10 @@ import { asLog, hasLogEntry } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { formatDateTime } from '@/lib/datetime'
 import { runClock } from '@/lib/jobs/runClock'
-import type { LocaleCode } from '@/lib/locales'
-import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
-import { relationId } from '@/lib/utilities/relationId'
-import type { Event } from '@/payload-types'
+import type { Event, UserSubmission } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 import type { EventSchedule } from '@/types/schedule'
 
@@ -23,23 +21,14 @@ const REMINDER_LOG_EVENT = 'session-reminder'
 
 const PAGINATION_LIMIT = 200
 
-const CLIENT_BRAND_SELECT = {
-  title: true,
-  site: true,
-  color1: true,
-  color2: true,
-  logo: true,
-  supportEmail: true,
-} as const
-
 interface ReminderResult {
   /** Published, registration-taking events examined. */
   processedEvents: number
   /** Reminders delivered. */
   remindersSent: number
-  /** Registrations skipped for a missing email address. */
+  /** Registrations skipped for a missing email address, or a class that has gone. */
   skipped: number
-  /** Events whose processing threw. */
+  /** Events, or single registrations of one, whose processing threw. */
   failed: number
 }
 
@@ -72,44 +61,9 @@ function occurrencesForRegistration(occurrences: string[], startingAt?: string |
   return occurrences.filter((iso) => new Date(iso).getTime() === target)
 }
 
-/** Load a client's branding fields once per run, `depth: 1` so its logo resolves. */
-async function loadClient(
-  payload: Payload,
-  req: PayloadRequest,
-  clientId: number,
-  cache: Map<number, EmailClient | null>,
-): Promise<EmailClient | null> {
-  const cached = cache.get(clientId)
-  if (cached !== undefined) return cached
-  let client: EmailClient | null = null
-  try {
-    client = (await payload.findByID({
-      collection: 'clients',
-      id: clientId,
-      depth: 1,
-      select: CLIENT_BRAND_SELECT,
-      overrideAccess: true,
-      req,
-    })) as EmailClient
-  } catch (error) {
-    payload.logger.warn({
-      msg: 'SendSessionReminders: could not load client branding; using default brand',
-      clientId,
-      error: error instanceof Error ? error.message : String(error),
-    })
-  }
-  cache.set(clientId, client)
-  return client
-}
-
-/** One registration with reminders due this run, resolved to bare ids. */
+/** One registration with reminders due this run. */
 interface DueRegistration {
-  submissionId: number
-  /** The registrant's address, off the row's own column — no `users` join. */
-  email: string | null
-  name: string | null
-  clientId: number | null
-  locale: LocaleCode | null
+  registration: Pick<UserSubmission, 'client' | 'event' | 'id' | 'senderEmail' | 'submissionData'>
   /** Occurrences due (in window, matching startingAt, not already reminded). */
   due: string[]
 }
@@ -118,20 +72,18 @@ interface DueRegistration {
 async function remindForEvent(args: {
   payload: Payload
   req: PayloadRequest
-  event: Event
+  event: Pick<Event, 'id' | 'schedule'>
   now: Date
   window: ReminderWindow
-  clientCache: Map<number, EmailClient | null>
   result: ReminderResult
 }): Promise<void> {
-  const { payload, req, event, now, window, clientCache, result } = args
+  const { payload, req, event, now, window, result } = args
 
   const occurrences = upcomingOccurrences(event.schedule, window)
   if (occurrences.length === 0) return
 
-  // Collect the registrations with a reminder due, as bare ids — reading at
-  // depth 0 so users/clients aren't populated for registrations that send
-  // nothing this run; the registrant users are batch-loaded once below.
+  // Collect the registrations with a reminder due, at depth 0: the class and the client
+  // are loaded below, and only for a registration that is mailed.
   const pending: DueRegistration[] = []
   let page = 1
   let hasNextPage = true
@@ -159,6 +111,7 @@ async function remindForEvent(args: {
       page,
       select: {
         client: true,
+        event: true,
         startingAt: true,
         senderEmail: true,
         submissionData: true,
@@ -174,28 +127,20 @@ async function remindForEvent(args: {
         (occurrence) => !hasLogEntry(log, REMINDER_LOG_EVENT, occurrence),
       )
       if (due.length === 0) continue
-      pending.push({
-        submissionId: registration.id,
-        // ⚠ `senderEmail` is `virtual: 'user.email'` (#630), so this is the
-        // Registrant's address through the join. Payload resolves a
-        // relationship-path virtual in the query, so the `select` above needs
-        // no `user` beside it — pinned by this job's own spec.
-        email: registration.senderEmail?.trim() || null,
-        name: readSubmissionValue(registration.submissionData, 'name') ?? null,
-        clientId: relationId(registration.client),
-        locale: (readSubmissionValue(registration.submissionData, 'locale') ??
-          null) as LocaleCode | null,
-        due,
-      })
+      pending.push({ registration, due })
     }
 
     hasNextPage = batch.hasNextPage
     page++
   }
-  if (pending.length === 0) return
 
-  for (const item of pending) {
-    const registrantEmail = item.email
+  for (const { registration, due } of pending) {
+    const submissionId = registration.id
+    // ⚠ `senderEmail` is `virtual: 'user.email'` (#630), so this is the
+    // Registrant's address through the join. Payload resolves a
+    // relationship-path virtual in the query, so the `select` above needs
+    // no `user` beside it — pinned by this job's own spec.
+    const registrantEmail = registration.senderEmail?.trim()
     if (!registrantEmail) {
       // ⚠ Still a real case. `senderEmail` is deliberately optional — an
       // anonymous submission is allowed — so the guard moved from the join to
@@ -203,47 +148,67 @@ async function remindForEvent(args: {
       result.skipped++
       payload.logger.warn({
         msg: 'SendSessionReminders: registration has no email; skipping',
-        submissionId: item.submissionId,
+        submissionId,
         eventId: event.id,
       })
       continue
     }
-    const registrantName = item.name?.trim() || registrantEmail
-    const client = item.clientId ? await loadClient(payload, req, item.clientId, clientCache) : null
+    // Each registrant alone: one that fails every hour must not block those behind it.
+    try {
+      const context = await loadRegistrantContext(req, registration)
+      if (!context) {
+        // Deleted or trashed since the sweep listed it, so there is no session to remind of.
+        result.skipped++
+        payload.logger.info({
+          msg: 'SendSessionReminders: the class is gone; skipping',
+          submissionId,
+          eventId: event.id,
+        })
+        continue
+      }
+      const registrantName =
+        readSubmissionValue(registration.submissionData, 'name')?.trim() || registrantEmail
 
-    for (const occurrence of item.due) {
-      await sendSessionReminder({
-        payload,
-        event,
-        client,
-        registrantName,
-        registrantEmail,
-        locale: item.locale,
-        submissionId: item.submissionId,
-        occurrenceIso: occurrence,
-        req,
-      })
+      for (const occurrence of due) {
+        await sendSessionReminder({
+          payload,
+          ...context,
+          registrantName,
+          registrantEmail,
+          submissionId,
+          occurrenceIso: occurrence,
+          req,
+        })
 
-      // Persist the ledger entry immediately — it's the exactly-once marker, so
-      // a crash mid-run resumes without re-sending what already went out.
-      // ⚠ Appended in the database rather than written back from the copy read
-      // above: a writer that dropped this entry is a reminder sent twice.
-      await appendLogEntry({
-        payload,
-        collection: 'user-submissions',
-        id: item.submissionId,
-        entry: {
-          at: now.toISOString(),
-          type: REMINDER_LOG_EVENT,
-          key: occurrence,
-          cells: {
-            activity: `Session reminder for ${formatDateTime(occurrence, 'UTC')}`,
-            sentTo: { label: 'email', text: registrantEmail },
+        // Persist the ledger entry immediately — it's the exactly-once marker, so
+        // a crash mid-run resumes without re-sending what already went out.
+        // ⚠ Appended in the database rather than written back from the copy read
+        // above: a writer that dropped this entry is a reminder sent twice.
+        await appendLogEntry({
+          payload,
+          collection: 'user-submissions',
+          id: submissionId,
+          entry: {
+            at: now.toISOString(),
+            type: REMINDER_LOG_EVENT,
+            key: occurrence,
+            cells: {
+              activity: `Session reminder for ${formatDateTime(occurrence, 'UTC')}`,
+              sentTo: { label: 'email', text: registrantEmail },
+            },
           },
-        },
-        req,
+          req,
+        })
+        result.remindersSent++
+      }
+    } catch (error) {
+      result.failed++
+      capture({
+        error,
+        message: 'SendSessionReminders: per-registration failure — continuing',
+        extra: { eventId: event.id, submissionId },
+        logger: payload.logger,
       })
-      result.remindersSent++
     }
   }
 }
@@ -290,7 +255,6 @@ export const SendSessionReminders: TaskConfig<'sendSessionReminders'> = {
       skipped: 0,
       failed: 0,
     }
-    const clientCache = new Map<number, EmailClient | null>()
 
     // Only published, non-trashed events that take native registrations can have
     // reminders. Reminder sends mutate registrations (not events), so event
@@ -310,14 +274,17 @@ export const SendSessionReminders: TaskConfig<'sendSessionReminders'> = {
         depth: 0,
         limit: PAGINATION_LIMIT,
         page,
+        // The schedule alone: each registrant's mail reads the class in their own language
+        // (`loadRegistrantContext`), so this copy holds no text to send by mistake.
+        select: { schedule: true },
         overrideAccess: true,
         req,
       })
 
-      for (const event of batch.docs as Event[]) {
+      for (const event of batch.docs) {
         result.processedEvents++
         try {
-          await remindForEvent({ payload, req, event, now, window, clientCache, result })
+          await remindForEvent({ payload, req, event, now, window, result })
         } catch (error) {
           result.failed++
           capture({
