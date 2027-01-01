@@ -115,10 +115,11 @@
   width: 100%;
 }
 
-/* A refused slug says what to do about it. Payload cuts a field's error to one line, and hides
-   it in a window up to 1024px wide. Anchored by its foot, so a second line grows upwards, off
-   the input. */
-.slug-field-component .field-error.tooltip {
+/* Payload 3 hides every field's error in a window up to 1024px wide, and cuts it to one line in
+   a wider one. Anchored by its foot, so a second line grows upwards, off the input.
+   shortcut: it can cover the field's label, delete once on Payload 4, which wraps and shows
+   errors itself (payloadcms/payload#20873 is the fix for 3.x, small windows only). */
+.field-error.tooltip {
   display: block;
   top: auto;
   bottom: 100%;
