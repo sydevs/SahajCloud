@@ -23,6 +23,7 @@ const progress = read('src/components/admin/TranslationsRow/TranslationsProgress
 describe('the Payload tab markup the admin reaches by class', () => {
   it('classes a tab’s button `tabs-field__tab-button`', () => {
     expect(tab).toContain("const baseClass = 'tabs-field__tab-button'")
+    expect(tab).toMatch(/\[baseClass,[^\]]*\]\.filter\(Boolean\)/)
   })
 
   it('holds a form’s buttons in `tabs-field__tabs`', () => {
