@@ -15,12 +15,7 @@ import { signInLinkUrl } from './links'
 import { emailFrom, generateEmail, SIGNIN_SUBJECT } from './mail'
 import { recordReached } from './reached'
 import { createSession } from './session'
-import {
-  type ExpiredLinkClaims,
-  isAdminPath,
-  readAnyLoginToken,
-  SIGNIN_TOKEN_TTL_MS,
-} from './token'
+import { isAdminPath, readAnyLoginToken, SIGNIN_TOKEN_TTL_MS } from './token'
 
 /**
  * How long an account must wait between sign-in link requests.
@@ -194,8 +189,9 @@ export async function renewExpiredLink({
   token: null | string | undefined
 }): Promise<void> {
   const read = await readAnyLoginToken(token, payload.secret)
-  const claims: ExpiredLinkClaims | undefined = read.status === 'expired' ? read.claims : undefined
-  if (!claims || claims.collection !== config.slug) return
+  if (read.status !== 'expired') return
+  const { claims } = read.token
+  if (claims.collection !== config.slug) return
 
   const account = await payload
     .findByID({

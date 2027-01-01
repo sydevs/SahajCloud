@@ -60,7 +60,7 @@ Payload publishes the state and renders nothing for it. `Form` holds `processing
 
 ⚠ **Every explanation a panel shows comes from one vocabulary, `src/lib/livePreview/unavailable.ts`, and its server half and client half must stay disjoint.** Browser code composes one only through `composePanelNotice` (`src/components/admin/helpers/panelUrl.ts`). `trackPanelUrl` tells a composed URL from a server-resolved one by its text, so a reason both sides emit makes them byte-identical and the panel keeps the previous document's default. `live-preview-unavailable.spec.ts` pins the split.
 
-⚠ **An entity whose consumer mounts no live-preview subscriber declares `admin.custom.livePreviewSubscribes: false` beside its `livePreview`**, or its working preview is called blocked after the budget. It is an opt-**out**: a new surface is covered by declaring nothing, and the panel URL cannot answer this, which is why the entity does. Grep `livePreviewSubscribes: false` for who opts out. `lectures` is parked: sydevs/WeMeditateWeb#287 mounts its subscriber, and its line comes out with it.
+⚠ **An entity whose consumer mounts no live-preview subscriber declares `admin.custom.livePreviewSubscribes: false` beside its `livePreview`**, or its working preview is called blocked after the budget. It is an opt-**out**: a new surface is covered by declaring nothing, and the panel URL cannot answer this, which is why the entity does. Grep `livePreviewSubscribes: false` for who opts out.
 
 ### `Drawer` must mount unconditionally, or it won't animate
 

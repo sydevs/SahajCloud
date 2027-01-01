@@ -14,14 +14,10 @@ import { decodeJwt } from 'jose'
 import { describe, expect, it } from 'vitest'
 
 import {
-  INVITE_TOKEN_TTL_MS,
   LINK_TOKEN_TTL_MS,
   readAnyLoginToken,
-  readInviteToken,
   readLinkToken,
-  readSigninToken,
   returnPath,
-  signInviteToken,
   signLinkToken,
   signSigninToken,
   SIGNIN_TOKEN_TTL_MS,
@@ -41,12 +37,10 @@ const followClaims = { ...claims, url: 'https://atlas.test/lyon/tuesday' }
 describe('login token kinds', () => {
   it('mints each link type under its own audience, and none collides', async () => {
     const signin = decodeJwt(await signSigninToken(claims, SECRET, NOW))
-    const invite = decodeJwt(await signInviteToken(claims, SECRET, NOW))
     const page = decodeJwt(await signLinkToken(link, SECRET, NOW))
     const follow = decodeJwt(await signFollowToken(followClaims, SECRET, NOW))
 
     expect(signin.aud).toBe('manager-signin')
-    expect(invite.aud).toBe('manager-invite')
     expect(page.aud).toBe('manager-link')
     expect(follow.aud).toBe('manager-follow')
 
@@ -54,7 +48,6 @@ describe('login token kinds', () => {
     // nothing this spec has.
     const kinds = [
       signin.aud,
-      invite.aud,
       page.aud,
       follow.aud,
       'submission-feedback',
@@ -64,38 +57,14 @@ describe('login token kinds', () => {
     expect(new Set(kinds).size).toBe(kinds.length)
   })
 
-  it('refuses an invitation read as a sign-in link, and the reverse', async () => {
+  it('reports a sign-in link past its lifetime as expired', async () => {
     const signin = await signSigninToken(claims, SECRET, NOW)
-    const invite = await signInviteToken(claims, SECRET, NOW)
-
-    // Both are authentic and unexpired — only the audience differs, and the
-    // answer is `invalid` rather than `expired`, which is what stops a caller
-    // learning that an aged invitation exists.
-    await expect(readSigninToken(invite, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
-    await expect(readInviteToken(signin, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
-
-    await expect(readSigninToken(signin, SECRET, NOW)).resolves.toEqual({
-      status: 'valid',
-      claims,
-    })
-  })
-
-  it('gives each kind its own lifetime, and reports an aged token as expired', async () => {
-    const signin = await signSigninToken(claims, SECRET, NOW)
-    const invite = await signInviteToken(claims, SECRET, NOW)
 
     const justInsideSignin = new Date(NOW.getTime() + SIGNIN_TOKEN_TTL_MS - 1000)
     const pastSignin = new Date(NOW.getTime() + SIGNIN_TOKEN_TTL_MS + 1000)
 
-    expect((await readSigninToken(signin, SECRET, justInsideSignin)).status).toBe('valid')
-    expect((await readSigninToken(signin, SECRET, pastSignin)).status).toBe('expired')
-
-    // The invitation is still good long after the sign-in link has lapsed.
-    expect((await readInviteToken(invite, SECRET, pastSignin)).status).toBe('valid')
-    expect(
-      (await readInviteToken(invite, SECRET, new Date(NOW.getTime() + INVITE_TOKEN_TTL_MS + 1000)))
-        .status,
-    ).toBe('expired')
+    expect((await readAnyLoginToken(signin, SECRET, justInsideSignin)).status).toBe('valid')
+    expect((await readAnyLoginToken(signin, SECRET, pastSignin)).status).toBe('expired')
   })
 
   it('refuses a tampered token, and one signed with another secret', async () => {
@@ -108,12 +77,12 @@ describe('login token kinds', () => {
     ).toString('base64url')
 
     await expect(
-      readSigninToken(`${header}.${forgedBody}.${signature}`, SECRET, NOW),
+      readAnyLoginToken(`${header}.${forgedBody}.${signature}`, SECRET, NOW),
     ).resolves.toEqual({ status: 'invalid' })
     await expect(
-      readSigninToken(`${header}.${body}.${signature}`, 'other-secret', NOW),
+      readAnyLoginToken(`${header}.${body}.${signature}`, 'other-secret', NOW),
     ).resolves.toEqual({ status: 'invalid' })
-    await expect(readSigninToken(null, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
+    await expect(readAnyLoginToken(null, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
   })
 
   it('refuses a token carrying an older claim shape', async () => {
@@ -125,19 +94,19 @@ describe('login token kinds', () => {
       SECRET,
       NOW,
     )
-    await expect(readSigninToken(stale, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
+    await expect(readAnyLoginToken(stale, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
   })
 
   it('carries the page a sign-in link returns to, and refuses one outside the admin', async () => {
     const back = { ...claims, to: '/admin/collections/events/7?locale=fr' }
     await expect(
-      readSigninToken(await signSigninToken(back, SECRET, NOW), SECRET, NOW),
-    ).resolves.toEqual({ status: 'valid', claims: back })
+      readAnyLoginToken(await signSigninToken(back, SECRET, NOW), SECRET, NOW),
+    ).resolves.toEqual({ status: 'valid', token: { kind: 'signin', claims: back } })
 
     // `returnPath` keeps these out at signing; the reader refuses them anyway.
     for (const to of ['https://evil.example/admin/', '//evil.example/admin/', '/api/managers']) {
       const token = await signSigninToken({ ...claims, to }, SECRET, NOW)
-      await expect(readSigninToken(token, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
+      await expect(readAnyLoginToken(token, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
     }
   })
 })
@@ -189,13 +158,10 @@ describe('page links', () => {
     })
   })
 
-  it('is refused by the sign-in and invitation readers, and refuses their tokens', async () => {
-    const page = await signLinkToken(link, SECRET, NOW)
-
-    await expect(readSigninToken(page, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
-    await expect(readInviteToken(page, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
+  it('refuses a sign-in token', async () => {
+    // Authentic and unexpired. Only the audience differs.
     await expect(
-      readLinkToken(await signInviteToken(claims, SECRET, NOW), SECRET, NOW),
+      readLinkToken(await signSigninToken(claims, SECRET, NOW), SECRET, NOW),
     ).resolves.toEqual({ status: 'invalid' })
   })
 
@@ -254,10 +220,6 @@ describe('readAnyLoginToken', () => {
       status: 'valid',
       token: { kind: 'signin', claims },
     })
-    await expect(read(await signInviteToken(claims, SECRET, NOW))).resolves.toEqual({
-      status: 'valid',
-      token: { kind: 'invite', claims },
-    })
     await expect(read(await signLinkToken(link, SECRET, NOW))).resolves.toEqual({
       status: 'valid',
       token: { kind: 'link', claims: link },
@@ -265,9 +227,8 @@ describe('readAnyLoginToken', () => {
   })
 
   it('refuses a token whose audience it does not verify', async () => {
-    // The kind is read off the audience *before* verifying, so this is the
-    // property that makes that safe: a relabelled audience fails the signature.
-    const [header, , signature] = (await signInviteToken(claims, SECRET, NOW)).split('.')
+    // A page link relabelled as a sign-in link: the audience is signed, so it fails.
+    const [header, , signature] = (await signLinkToken(link, SECRET, NOW)).split('.')
     const relabelled = Buffer.from(
       JSON.stringify({ ...claims, aud: 'manager-signin', exp: NOW.getTime() / 1000 + 60 }),
     ).toString('base64url')
@@ -287,26 +248,24 @@ describe('readAnyLoginToken', () => {
   })
 
   it('names the kind and holder of an expired token, so the page can offer a fresh one', async () => {
-    const aged = new Date(NOW.getTime() + INVITE_TOKEN_TTL_MS + 1000)
+    const aged = new Date(NOW.getTime() + SIGNIN_TOKEN_TTL_MS + 1000)
 
     await expect(
-      readAnyLoginToken(await signInviteToken(claims, SECRET, NOW), SECRET, aged),
+      readAnyLoginToken(await signSigninToken(claims, SECRET, NOW), SECRET, aged),
     ).resolves.toEqual({
       status: 'expired',
-      kind: 'invite',
-      claims: { collection: 'managers', userId: 42 },
+      token: { kind: 'signin', claims },
     })
   })
 
-  it('keeps an expired page link’s landing page, and only inside the admin', async () => {
+  it('keeps an expired page link’s landing page', async () => {
     const aged = new Date(NOW.getTime() + LINK_TOKEN_TTL_MS + 1000)
 
     const result = await readAnyLoginToken(await signLinkToken(link, SECRET, NOW), SECRET, aged)
 
     expect(result).toEqual({
       status: 'expired',
-      kind: 'link',
-      claims: { collection: 'managers', userId: 42, to: link.to },
+      token: { kind: 'link', claims: link },
     })
   })
 

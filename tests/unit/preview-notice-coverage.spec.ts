@@ -38,7 +38,7 @@ const onGlobal = (global: GlobalConfig) =>
   global.admin?.components?.elements?.beforeDocumentControls ?? []
 
 describe('previewNoticePlugin', () => {
-  it('leaves every previewing collection in the repo carrying the notice, bar the silent one', () => {
+  it('leaves every previewing collection in the repo carrying the notice', () => {
     const previewing = (
       apply({ collections: collections as CollectionConfig[] }).collections ?? []
     ).filter((c) => c.admin?.livePreview)
@@ -46,7 +46,7 @@ describe('previewNoticePlugin', () => {
     expect(previewing.length).toBeGreaterThan(0)
     expect(
       previewing.filter((c) => !onCollection(c).includes(LIVE_PREVIEW_NOTICE)).map((c) => c.slug),
-    ).toEqual(['lectures'])
+    ).toEqual([])
   })
 
   it('watches the translations globals, whose consumers answer the handshake, and not the config', () => {

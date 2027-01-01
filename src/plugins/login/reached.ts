@@ -65,9 +65,9 @@ export async function recordReachedByToken({
   token: null | string | undefined
 }): Promise<void> {
   const read = await readAnyLoginToken(token, payload.secret)
-  const claims =
-    read.status === 'valid' ? read.token.claims : read.status === 'expired' ? read.claims : null
-  if (!claims || claims.collection !== config.slug) return
+  if (read.status === 'invalid') return
+  const { claims } = read.token
+  if (claims.collection !== config.slug) return
   await recordReachedById({ config, id: claims.userId, payload })
 }
 

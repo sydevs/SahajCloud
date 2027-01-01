@@ -1,5 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
+import { LOCALE_CODES } from '@/lib/locales'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
@@ -12,6 +13,15 @@ import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 
 /** Locales that take no path prefix: the default, and the all-locales read. */
 const UNPREFIXED = new Set(['en', 'all'])
+
+/**
+ * The slugs no page may take. ⚠ WeMeditateWeb reads a first path segment spelled like a
+ * language as that language, so a page slugged `it` would hand its own address, and its
+ * children's, to Italian. Refused at any depth, because a page can move to the top.
+ */
+export const LANGUAGE_SLUGS: ReadonlySet<string> = new Set(
+  LOCALE_CODES.map((code) => code.toLowerCase()),
+)
 
 /**
  * How many pages a page may sit under.

@@ -8,7 +8,7 @@ import React from 'react'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 
 /**
- * Payload's own slug field, plus the help text `slugField()` resolves into
+ * Payload's own slug field, plus the help text `slugField()` writes to
  * `admin.description` and `SlugField` draws nowhere.
  *
  * ⚠ It reads read-only from `field.admin` alone, and nothing folds a custom

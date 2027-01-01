@@ -59,7 +59,8 @@ export async function signToken(
 }
 
 /**
- * Verify a token's signature, audience and expiry. The claims are returned
+ * Verify a token's signature, audience and expiry. Given several kinds, it accepts any of
+ * them, and the verified `aud` claim says which. The claims are returned
  * as-parsed — the caller narrows them (they were self-signed, so the shape is
  * trusted once the signature checks out).
  *
@@ -70,7 +71,7 @@ export async function signToken(
  */
 export async function verifyToken<T = Record<string, unknown>>(
   token: string | null | undefined,
-  kind: string,
+  kind: string | string[],
   secret: string,
   now: Date = new Date(),
 ): Promise<SignedTokenResult<T>> {

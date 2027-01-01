@@ -953,6 +953,34 @@ describe('Event verification lifecycle', () => {
     })
   })
 
+  describe('a class whose manager account is gone', () => {
+    it('is not chased once hidden, and needs a manager to be published again', async () => {
+      const leaver = await testData.createManager(payload, { name: 'Leaver' })
+      const event = await createEvent({ manager: leaver.id, _status: 'published' })
+      await payload.delete({ collection: 'managers', id: leaver.id })
+      const save = (data: Partial<Event>) =>
+        payload.update({ collection: 'events', id: event.id, overrideAccess: true, data })
+
+      const before = await getEvent(payload, event.id)
+      expect(before).toMatchObject({ manager: null, verificationStage: 'verified' })
+      expect(before.nextCheckAt).toBeTruthy()
+
+      // The admin's Unpublish, the one save validation lets hide a class with no manager.
+      const hidden = await payload.update({
+        collection: 'events',
+        id: event.id,
+        overrideAccess: true,
+        unpublishAllLocales: true,
+        data: { _status: 'draft' },
+      })
+      expect(hidden.nextCheckAt ?? null).toBeNull()
+
+      await expect(save({ _status: 'published' })).rejects.toThrow(/manager/i)
+      const adopted = await save({ _status: 'published', manager: eventManager.id })
+      expect(adopted.nextCheckAt).toBeTruthy()
+    })
+  })
+
   describe('pre-adoption stages (unverified / denied)', () => {
     it('a grooming save leaves a managerless unverified event untouched', async () => {
       const event = await createEvent({

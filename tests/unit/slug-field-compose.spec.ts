@@ -42,10 +42,10 @@ describe('slugField: the help text and its source field', () => {
     return text
   }
 
-  it('resolves {sourceField} to the field the slug is generated from', () => {
+  it('declares the description its caller wrote', () => {
     const text = textField({
       useAsSlug: 'name',
-      description: 'URL-friendly identifier (auto-generated from {sourceField})',
+      description: 'URL-friendly identifier (auto-generated from name)',
     })
     expect(text.admin?.description).toBe('URL-friendly identifier (auto-generated from name)')
   })

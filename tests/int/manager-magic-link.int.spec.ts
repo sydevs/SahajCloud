@@ -4,11 +4,6 @@
  * Driven through `handleEndpoints` **anonymously** — a manager who cannot sign
  * in is exactly who calls these endpoints, so the assertions cover what the
  * responses do *not* reveal as much as what they do.
- *
- * ⚠ **`activeManager()` is `_verified: true` on purpose, and every test that
- * asks for a LINK uses it.** An unaccepted manager is sent their invitation
- * instead (#839), so a bare `testData.createManager` would exercise
- * `manager-invite.int.spec.ts`'s flow while looking like this one.
  */
 import type { Payload } from 'payload'
 
@@ -21,7 +16,6 @@ import {
   createSession,
   mintSignInLink,
   REQUEST_LINK_THROTTLE_MS,
-  signInviteToken,
   signSigninToken,
 } from '@/plugins/login'
 
@@ -89,13 +83,10 @@ describe('manager magic-link sign-in', () => {
     expect(answer.headers.get('Set-Cookie')).toBeTruthy()
   }
 
-  const expectRefused = (
-    answer: { headers: Headers; status: number },
-    reason: 'expired' | 'invalid',
-  ) => {
+  const expectRefused = (answer: { headers: Headers; status: number }) => {
     expect(answer.status).toBe(302)
-    expect(answer.headers.get('Location')).toBe(
-      `${getServerUrl()}${MANAGER_SIGNIN_PATH}?error=${reason}`,
+    expect(answer.headers.get('Location')).toContain(
+      `${getServerUrl()}${MANAGER_SIGNIN_PATH}?token=`,
     )
     expect(answer.headers.get('Set-Cookie')).toBeNull()
   }
@@ -306,7 +297,7 @@ describe('manager magic-link sign-in', () => {
 
       expectSignedIn(await consume(token))
 
-      expectRefused(await consume(token), 'invalid')
+      expectRefused(await consume(token))
     })
 
     it('signs in only one of two concurrent redeems of one link', async () => {
@@ -359,7 +350,7 @@ describe('manager magic-link sign-in', () => {
         payload,
       })
 
-      expectRefused(await consume(mailed), 'invalid')
+      expectRefused(await consume(mailed))
       expectSignedIn(await consume(decodeURIComponent(link.match(SIGN_IN_URL)![1])))
     })
 
@@ -382,7 +373,7 @@ describe('manager magic-link sign-in', () => {
       const fresh = await linkTokenFor(manager.email)
       expect(fresh).not.toBe(stale)
 
-      expectRefused(await consume(stale), 'invalid')
+      expectRefused(await consume(stale))
       expectSignedIn(await consume(fresh))
     })
 
@@ -391,7 +382,7 @@ describe('manager magic-link sign-in', () => {
       const token = await linkTokenFor(manager.email)
       const [header, body, signature] = token.split('.')
 
-      expectRefused(await consume(`${header}.${body}.${signature.slice(0, -2)}xx`), 'invalid')
+      expectRefused(await consume(`${header}.${body}.${signature.slice(0, -2)}xx`))
 
       // An authentic token whose clock ran out — minted 16 minutes in the past,
       // outside the 15-minute lifetime, and matching the stored stamp so that
@@ -407,27 +398,7 @@ describe('manager magic-link sign-in', () => {
         payload.secret,
         stamp,
       )
-      expectRefused(await consume(aged), 'expired')
-    })
-
-    it('opens a legacy invitation by its own rules, leaving the sign-in link outstanding', async () => {
-      const manager = await activeManager()
-      const link = await linkTokenFor(manager.email)
-
-      // Same claims, same instant, valid signature — only the audience differs.
-      // The audience picks the rules: a legacy invitation spends nothing, so
-      // the sign-in link it mimics is left outstanding.
-      const invite = await signInviteToken(
-        {
-          collection: 'managers',
-          issuedAt: new Date((await stampOf(manager.id))!).getTime(),
-          userId: manager.id,
-        },
-        payload.secret,
-      )
-
-      expectSignedIn(await consume(invite))
-      expectSignedIn(await consume(link))
+      expectRefused(await consume(aged))
     })
 
     it('refuses a manager deactivated after the link was sent', async () => {
@@ -440,7 +411,7 @@ describe('manager magic-link sign-in', () => {
         data: { type: 'inactive' },
       })
 
-      expectRefused(await consume(token), 'invalid')
+      expectRefused(await consume(token))
     })
 
     it('signs in a manager who was never verified, and verifies them', async () => {
@@ -451,23 +422,7 @@ describe('manager magic-link sign-in', () => {
       const before = await payload.findByID({ collection: 'managers', id: manager.id })
       expect(before._verified, 'the fixture is already verified — this proves nothing').toBeFalsy()
 
-      // ⚠ Minted here rather than requested. An unaccepted manager who ASKS for
-      // a link is sent their invitation instead (#839), so a sign-in token for
-      // one is only reachable from a link issued before the flag was cleared —
-      // which this route must still honour.
-      const stamp = new Date()
-      await payload.update({
-        collection: 'managers',
-        id: manager.id,
-        data: { magicLinkIssuedAt: stamp.toISOString() },
-      })
-      const token = await signSigninToken(
-        { collection: 'managers', issuedAt: stamp.getTime(), userId: manager.id },
-        payload.secret,
-        stamp,
-      )
-
-      const response = await consume(token)
+      const response = await consume(await linkTokenFor(manager.email))
       expect(response.status).toBe(302)
 
       const cookie = response.headers.get('Set-Cookie')
@@ -480,7 +435,7 @@ describe('manager magic-link sign-in', () => {
     })
 
     it('refuses a request carrying no token at all', async () => {
-      expectRefused(await anon(REDEEM_PATH, { method: 'POST' }), 'invalid')
+      expectRefused(await anon(REDEEM_PATH, { method: 'POST' }))
     })
 
     it('survives a mail scanner opening the link first', async () => {

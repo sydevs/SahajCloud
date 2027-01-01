@@ -26,25 +26,15 @@ export type SlugFieldOptions = {
   position?: 'sidebar'
   overrides?: (field: RowField) => RowField
   /**
-   * Set it to check uniqueness before the write, so a duplicate is refused with
-   * this field's own message instead of the adapter's generic one. Both are
-   * 400s — `handleUpsertError` in `@payloadcms/drizzle` maps PostgreSQL `23505`
-   * to a `ValidationError`, so the constraint was never a 500.
-   */
-  collectionSlug?: string
-  /**
-   * Words a slug may not be, such as a route word that would shadow a document.
-   * Judged with the uniqueness check, so it applies only with `collectionSlug`.
-   * A slug already stored is left alone: a row that predates a word still saves.
+   * Words a slug may not be, such as a route word that would shadow a document. Refused on
+   * the save that brings one, typed or generated. ⚠ On a draft save too: with a status per
+   * locale, a later write in another locale puts a draft's slug on the live page. A slug
+   * already stored is left alone, so a row that predates a word still saves.
    */
   reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
   blankAllowed?: (args: FieldHookArgs) => boolean | Promise<boolean>
-} & {
-  /**
-   * `{sourceField}` in it is replaced with the `useAsSlug` value.
-   * @example 'URL-friendly identifier (auto-generated from {sourceField})'
-   */
+  /** Help text, drawn under the field. */
   description?: string
 }
 
@@ -152,18 +142,69 @@ const composeSlugHook =
     return undefined
   }
 
-/** Payload's own `slugField`, plus a description placeholder and the locks below. */
+// Refuses a slug a save may not bring: a reserved word, or one another document holds.
+// ⚠ **A hook after the generator, not the field's `validate`**, which reads the slug before the
+// generator beside it has written it, and which a draft save skips. The unique index still stands
+// behind this, with Payload's generic message.
+const judgeSlug =
+  (options: {
+    reservedSlugs?: ReadonlySet<string>
+    slugFieldName: string
+    sourceField: string
+  }): FieldHook =>
+  async ({ collection, data, originalDoc, req }) => {
+    const { reservedSlugs, slugFieldName, sourceField } = options
+    const slug: unknown = data?.[slugFieldName]
+    if (!collection || typeof slug !== 'string' || !slug) return undefined
+
+    const refuse = (reason: string) =>
+      new ValidationError(
+        {
+          collection: collection.slug,
+          errors: [
+            {
+              message: `"${slug}" ${reason}. Change the ${sourceField}, or ask an admin to set a different slug.`,
+              path: slugFieldName,
+            },
+          ],
+        },
+        req.t,
+      )
+
+    const unchanged = slug === originalDoc?.[slugFieldName]
+    if (!unchanged && reservedSlugs?.has(slug.toLowerCase())) {
+      throw refuse('is reserved and cannot be the slug')
+    }
+
+    // A draft already holding another page's slug stays editable. Its publish is refused.
+    if (unchanged && !isPublished(data?._status, req.locale ?? undefined)) return undefined
+    const { totalDocs } = await req.payload.count({
+      collection: collection.slug as CollectionSlug,
+      where: {
+        and: [
+          { [slugFieldName]: { equals: slug } },
+          ...(originalDoc?.id != null ? [{ id: { not_equals: originalDoc.id } }] : []),
+        ],
+      },
+      overrideAccess: true,
+      // The unique index counts a trashed row too.
+      trash: true,
+      req: localeIsolatedReq(req),
+    })
+    if (totalDocs > 0) throw refuse('is already in use')
+    return undefined
+  }
+
+/** Payload's own `slugField`, plus a description and the locks below. */
 export function slugField(options: SlugFieldOptions = {}): RowField {
   const {
     blankAllowed,
-    collectionSlug,
     description,
     overrides: userOverrides,
     reservedSlugs,
     ...payloadOptions
   } = options
   const sourceField = options.useAsSlug || 'title'
-  const resolvedDescription = description?.replace('{sourceField}', sourceField)
   const slugFieldName = options.name ?? 'slug'
 
   return payloadSlugField({
@@ -172,13 +213,6 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
     slugify: ({ valueToSlugify }) => slugify(valueToSlugify),
     ...payloadOptions,
     overrides: (field) => {
-      if (resolvedDescription && field.fields[1].type === 'text') {
-        field.fields[1].admin = {
-          ...field.fields[1].admin,
-          description: resolvedDescription,
-        }
-      }
-
       // `create` stays open so a non-admin editor can choose whether to
       // auto-generate on the first save.
       if (field.fields[0].type === 'checkbox') {
@@ -187,15 +221,16 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         const blank = blankSlugHooks({ blankAllowed, slugFieldName, sourceField })
         field.fields[0].hooks = {
           ...field.fields[0].hooks,
-          // ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the spelling
-          // that gets stored.** That validate runs in `beforeChange`, so composing there let a
-          // decomposed paste of a taken slug reach the UNIQUE index, answering the adapter's
-          // generic refusal rather than the message `collectionSlug` exists to give.
           beforeValidate: [
             ...(field.fields[0].hooks?.beforeValidate ?? []),
             composeSlugHook(slugFieldName),
           ],
-          beforeChange: [blank.before, ...(field.fields[0].hooks?.beforeChange ?? []), blank.after],
+          beforeChange: [
+            blank.before,
+            ...(field.fields[0].hooks?.beforeChange ?? []),
+            blank.after,
+            judgeSlug({ reservedSlugs, slugFieldName, sourceField }),
+          ],
         }
       }
 
@@ -205,6 +240,7 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         field.fields[1].access = { ...field.fields[1].access, update: adminOnlyFieldAccess }
         field.fields[1].admin = {
           ...field.fields[1].admin,
+          ...(description && { description }),
           components: {
             ...(field.fields[1].admin?.components ?? {}),
             // `clientProps` is how Payload's own slug field hands the component
@@ -216,38 +252,9 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
           },
         }
 
-        // Refused here, so the message names this field rather than the column.
-        if (collectionSlug) {
-          field.fields[1].validate = (async (
-            value: string | null | undefined,
-            opts: {
-              id?: string | number | null
-              previousValue?: string | null
-              req?: { payload?: { find: (...args: unknown[]) => Promise<{ totalDocs: number }> } }
-            },
-          ) => {
-            const { id, previousValue, req } = opts
-            if (value && value !== previousValue && reservedSlugs?.has(value.toLowerCase())) {
-              return `"${value}" is a reserved word. Please choose a different slug.`
-            }
-            if (!value || !req?.payload) return true
-            const existing = await req.payload.find({
-              collection: collectionSlug as CollectionSlug,
-              where: {
-                and: [
-                  { [slugFieldName]: { equals: value } },
-                  ...(id != null ? [{ id: { not_equals: id } }] : []),
-                ],
-              },
-              limit: 1,
-              depth: 0,
-              overrideAccess: true,
-            } as unknown)
-            return existing.totalDocs > 0
-              ? 'This slug is already in use. Please choose a different one.'
-              : true
-          }) as TextField['validate']
-        }
+        // Payload's own validator would refuse a `required` slug the generator beside it has yet
+        // to write. `settleBlank` and `judgeSlug` answer for both rules, once it has.
+        field.fields[1].validate = () => true as const
       }
 
       return userOverrides ? userOverrides(field) : field

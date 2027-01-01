@@ -1,14 +1,18 @@
-import type { CollectionSlug, TaskConfig, Payload, PayloadRequest, Where } from 'payload'
+import type {
+  CollectionSlug,
+  GlobalSlug,
+  TaskConfig,
+  Payload,
+  PayloadRequest,
+  Where,
+} from 'payload'
 
 import type { Image } from '@/payload-types'
 
 import {
   discoverReferencesForCollection,
   extractIdsFromDocument,
-  extractIdsFromLexicalContent,
-  localeValues,
-  groupByCollection,
-  type FieldReference,
+  groupBySource,
 } from './schemaUtils'
 
 /** Image tag enum values (inline strings from the Images collection). */
@@ -550,49 +554,40 @@ async function getAllReferencedIds(
   payload.logger.info({
     msg: `Discovered ${references.length} field references to ${targetCollection}`,
     references: references.map((r) => ({
-      collection: r.collection,
+      source: r.source,
       fieldPath: r.fieldPath,
-      isLexicalBlock: r.isLexicalBlock,
     })),
   })
 
-  // One pass per source collection, whatever mix of references it holds. The
+  // One pass per source, whatever mix of references it holds. The
   // read is `locale: 'all'` over every stored copy and every latest version, so
-  // a second pass for the same collection's rich text doubles the most
+  // a second pass for the same source's rich text doubles the most
   // expensive read this job makes.
-  for (const [collectionSlug, collectionRefs] of groupByCollection(references)) {
-    await forEachStoredDoc(
+  for (const refs of groupBySource(references)) {
+    const { kind, slug } = refs[0].source
+    const forEach = kind === 'global' ? forEachStoredGlobalDoc : forEachStoredDoc
+    await forEach(
       payload,
-      collectionSlug,
-      collectionRefs.map((ref) => ref.fieldPath),
-      (doc) => {
-        for (const ref of collectionRefs) {
-          for (const id of idsFromStoredDoc(doc, ref, targetCollection)) referencedIds.add(id)
+      slug,
+      refs.map((ref) => ref.fieldPath),
+      (doc, docId) => {
+        try {
+          for (const ref of refs) {
+            for (const id of extractIdsFromDocument(doc, ref, targetCollection)) {
+              referencedIds.add(id)
+            }
+          }
+        } catch (error) {
+          // Names the document, or nobody could find the one that holds up every run.
+          const reason = error instanceof Error ? error.message : String(error)
+          const where = [slug, docId].filter(Boolean).join(' ')
+          throw new Error(`CleanupOrphanedMedia: cannot read ${where}: ${reason}`, { cause: error })
         }
       },
     )
   }
 
   return referencedIds
-}
-
-/** Every target id one discovered reference reaches in one stored document. */
-function idsFromStoredDoc(
-  doc: Record<string, unknown>,
-  reference: FieldReference,
-  targetCollection: string,
-): Set<number> {
-  if (!reference.isLexicalBlock) return extractIdsFromDocument(doc, reference, targetCollection)
-
-  const ids = new Set<number>()
-  // The read addresses the field by its whole path as one key, so a localized
-  // rich text is marked at the first segment or unreachable.
-  for (const content of localeValues(doc[reference.fieldPath], reference.localizedAt.includes(0))) {
-    for (const id of extractIdsFromLexicalContent(content, reference, targetCollection)) {
-      ids.add(id)
-    }
-  }
-  return ids
 }
 
 /**
@@ -613,7 +608,7 @@ async function forEachStoredDoc(
   payload: Payload,
   collectionSlug: string,
   fieldPaths: string[],
-  visit: (doc: Record<string, unknown>) => void,
+  visit: (doc: Record<string, unknown>, docId?: unknown) => void,
 ): Promise<void> {
   const collection = collectionSlug as CollectionSlug
   const select = selectRootsOf(fieldPaths)
@@ -640,15 +635,34 @@ async function forEachStoredDoc(
         ? await payload.findVersions({
             ...read,
             page,
-            select: { version: select },
+            select: { parent: true, version: select },
             where: { latest: { equals: true } },
           })
         : await payload.find({ ...read, page, select })
       for (const doc of result.docs) {
-        visit((versions ? (doc as { version: unknown }).version : doc) as Record<string, unknown>)
+        const { id, parent, version } = doc as Record<string, unknown>
+        if (versions) visit(version as Record<string, unknown>, parent)
+        else visit(doc as unknown as Record<string, unknown>, id)
       }
       hasMore = result.hasNextPage
       page++
     }
+  }
+}
+
+/** The same for a global, which is one document: its stored copy and, with drafts on, its pending draft. */
+async function forEachStoredGlobalDoc(
+  payload: Payload,
+  globalSlug: string,
+  fieldPaths: string[],
+  visit: (doc: Record<string, unknown>, docId?: unknown) => void,
+): Promise<void> {
+  const slug = globalSlug as GlobalSlug
+  const select = selectRootsOf(fieldPaths)
+  const read = { slug, depth: 0, locale: 'all', select } as const
+  // A global without drafts answers its stored copy to both.
+  for (const draft of [false, true]) {
+    const doc: unknown = await payload.findGlobal({ ...read, draft })
+    visit(doc as Record<string, unknown>)
   }
 }

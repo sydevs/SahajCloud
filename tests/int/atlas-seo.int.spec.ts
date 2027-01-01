@@ -434,7 +434,7 @@ describe('atlasSeo endpoint', () => {
     })
 
     // The compose runs at `beforeValidate`, ahead of the slug's own uniqueness
-    // `validate`, so a decomposed paste of a slug already taken is refused with
+    // check, so a decomposed paste of a slug already taken is refused with
     // the 400 that check exists to give rather than the UNIQUE index's 500.
     it('refuses a decomposed slug that composes onto one already taken, as a 400', async () => {
       const neighbour = await createRegion({
