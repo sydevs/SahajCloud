@@ -115,19 +115,6 @@
   width: 100%;
 }
 
-/* Payload 3 hides every field's error in a window up to 1024px wide, and cuts it to one line in
-   a wider one. Anchored by its foot, so a second line grows upwards, off the input.
-   shortcut: it can cover the field's label, delete once on Payload 4, which wraps and shows
-   errors itself (payloadcms/payload#20873 is the fix for 3.x, small windows only). */
-.field-error.tooltip {
-  display: block;
-  top: auto;
-  bottom: 100%;
-  width: max-content;
-  max-width: 100%;
-  white-space: normal;
-}
-
 /* Shared CMS presentation. Keep status colours, focus rings and disabled
    states owned by Payload. */
 
