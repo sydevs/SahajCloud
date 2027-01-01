@@ -1,8 +1,8 @@
-import type { Payload } from 'payload'
+import type { Field, Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { regionAreasQuery } from '@/components/admin/RegionAreas/regionAreasQuery'
+import { subtreeWhere, type TreeTableTab } from '@/components/admin/TreeTable/subtreeWhere'
 import { serverEnv } from '@/lib/env'
 import type { Manager, Region } from '@/payload-types'
 
@@ -10,7 +10,8 @@ import { createData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * Regions child tabs — Regions & Cities (`regionAreasQuery`) and Venues (`childrenVenues`) —
+ * Regions child tabs — Regions & Cities (its `admin.custom` declaration) and Venues
+ * (`childrenVenues`) —
  * match `breadcrumbs.doc`, the denormalized nested-docs ancestor path, and not `parent`, so each
  * must list every descendant at its levels at any depth. The suite's tree hangs two region
  * branches off countryA, proving scoping (regionA must not see cityB) on top of recursion.
@@ -31,14 +32,42 @@ describe('Regions child tabs: recursive descendants', () => {
   const venueIds = ({ childrenVenues }: Region): number[] =>
     (childrenVenues?.docs ?? []).map((entry) => (typeof entry === 'number' ? entry : entry.id))
 
-  /** What the Regions & Cities tab reads, as the manager reading it. */
+  /**
+   * What the Regions & Cities tab reads, as the manager reading it.
+   *
+   * The declaration is read off the booted config rather than restated, so this
+   * asks the database exactly the question `TreeTableField` asks it.
+   */
+  const areasTab = (): TreeTableTab => {
+    const find = (fields: Field[]): Field | undefined => {
+      for (const field of fields) {
+        if ('name' in field && field.name === 'areas') return field
+        if ('fields' in field) {
+          const found = find(field.fields)
+          if (found) return found
+        }
+        if ('tabs' in field) {
+          const found = find(field.tabs.flatMap((tab) => tab.fields))
+          if (found) return found
+        }
+      }
+    }
+    const field = find(payload.collections.regions.config.fields)
+    return (field?.admin?.custom ?? {}) as TreeTableTab
+  }
+
   const readAreas = async (id: number, locale: 'en' | 'cs' = 'en') => {
+    const tab = areasTab()
     const { docs } = await payload.find({
-      ...regionAreasQuery(id),
       collection: 'regions',
+      depth: 0,
       locale,
       overrideAccess: false,
+      pagination: false,
+      select: { label: true, level: true, parent: true },
+      sort: tab.sort,
       user: { ...admin, collection: 'managers' },
+      where: subtreeWhere(tab, id),
     })
     return docs
   }

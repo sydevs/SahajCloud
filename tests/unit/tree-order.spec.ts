@@ -20,6 +20,28 @@ describe('treeOrder', () => {
     ])
   })
 
+  it('takes its sibling order from the list, which the query sorted', () => {
+    // The same three rows, sorted the other way by the list's own column sort.
+    expect(drawn([row(1), row(12, 1), row(11, 1)])).toEqual(['1@0', '12@1', '11@1'])
+  })
+
+  it('nests rows the table keys by its own strings, as an import\u2019s lines are', () => {
+    const lines = [
+      { id: 'region-5', parentId: null },
+      { id: 'draft-2', parentId: 'region-5' },
+      { id: 'no-city', parentId: null },
+      { id: 'error-3', parentId: 'no-city' },
+    ]
+    expect(
+      treeOrder(lines).map(({ index, ancestorIds }) => [lines[index].id, ancestorIds]),
+    ).toEqual([
+      ['region-5', []],
+      ['draft-2', ['region-5']],
+      ['no-city', []],
+      ['error-3', ['no-city']],
+    ])
+  })
+
   it('nests past one level, and names every ancestor, root first', () => {
     const rows = [row(3, 2), row(2, 1), row(1)]
     expect(drawn(rows)).toEqual(['1@0', '2@1', '3@2'])

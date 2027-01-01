@@ -1,3 +1,4 @@
+import type { RegionResultRow, ResultRow, ResultStatus } from './importTree'
 import type { JSONFieldServerComponent } from 'payload'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
@@ -8,12 +9,7 @@ import type { Manager, Region } from '@/payload-types'
 import { skippedRowsCsv } from '@/plugins/eventImport/csv/template'
 import type { ImportResultRow } from '@/plugins/eventImport/results'
 
-import {
-  type RegionResultRow,
-  type ResultRow,
-  type ResultStatus,
-  ImportResultsTable,
-} from './ImportResultsTable'
+import { ImportResultsTable } from './ImportResultsTable'
 import { csvScheduleSummary, liveScheduleSummary } from './scheduleSummary'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
@@ -197,6 +193,7 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
       parentName,
       classes: rows.filter((row) => live.has(eventOfRow.get(row) ?? -1)).length,
       removed: !region,
+      rows,
     }
   })
 

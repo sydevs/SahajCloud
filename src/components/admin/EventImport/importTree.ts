@@ -1,0 +1,90 @@
+export type ResultStatus = 'draft' | 'duplicate' | 'error' | 'published' | 'removed'
+
+export interface ResultRow {
+  row: number
+  status: ResultStatus
+  eventId?: number
+  title: string
+  city: string
+  /** The schedule in a few words (`scheduleSummary.ts`). */
+  schedule: string
+  /** Who looks after the class (`id` when there is a record to open), or null for nobody. */
+  manager: null | { id?: number; name: string }
+  /** Published with no manager, so the Atlas lists it as unverified. */
+  unverified?: boolean
+  /** Placed at the street or town, not the building: published one at a time, after a look. */
+  approximate?: boolean
+  /** When the class was created (a draft) or first published, as ISO. */
+  at: null | string
+  /** Why a row failed, for `error`. */
+  error?: string
+  /** What a `duplicate` row repeats: an earlier row, or a class (absent once deleted). */
+  duplicateOf?: { row?: number; event?: { id: number; title: string } }
+  /** The town a row was skipped for having no city region. */
+  missingCity?: { name: string }
+}
+
+/** A city region the import created, as it stands now. */
+export interface RegionResultRow {
+  id: number
+  name: string
+  /** The region it was filed under. */
+  parentName: string
+  /** Classes its rows created that still exist. */
+  classes: number
+  /** Deleted since the import. */
+  removed: boolean
+  /** The file's rows whose classes were filed under it. */
+  rows: number[]
+}
+
+/** The group a row with no city at all sits in. */
+const NO_CITY = 'no-city'
+
+/**
+ * One line of the import's tree: a city, or a class filed under one.
+ *
+ * `cityId` is also the city line's own id, which is what the table draws as a
+ * row's `data-id` — so a created city keeps the `region-`/`removed-` prefix the
+ * stylesheet colours by.
+ */
+export type ImportTreeLine = {
+  /** Set where the import created this city, on the city's line and its classes'. */
+  city?: RegionResultRow
+  cityId: string
+  /** The city's name, on a city's line only. */
+  name: string
+  /** Absent on a city's line. */
+  row?: ResultRow
+}
+
+/**
+ * Every row of the file under the city it was filed in, in file order.
+ *
+ * A created city is matched by the rows it took, never by its name: an editor
+ * may have renamed it since the run, and the file still says what it said.
+ */
+export function importTreeLines(
+  rows: readonly ResultRow[],
+  regions: readonly RegionResultRow[],
+): ImportTreeLine[] {
+  const createdByRow = new Map<number, RegionResultRow>()
+  for (const region of regions) for (const row of region.rows) createdByRow.set(row, region)
+
+  const lines: ImportTreeLine[] = []
+  const grouped = new Set<string>()
+  for (const row of rows) {
+    const city = createdByRow.get(row.row)
+    const cityId = city
+      ? `${city.removed ? 'removed' : 'region'}-${city.id}`
+      : row.city
+        ? `city-${row.city}`
+        : NO_CITY
+    if (!grouped.has(cityId)) {
+      grouped.add(cityId)
+      lines.push({ city, cityId, name: city?.name ?? row.city })
+    }
+    lines.push({ city, cityId, name: '', row })
+  }
+  return lines
+}

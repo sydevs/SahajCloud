@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
 import type { DocumentTreeConfig } from '@/components/admin/TreeTable/DocumentTree'
-import type { TreeTableTab } from '@/components/admin/TreeTable/TreeTableField'
+import type { TreeTableTab } from '@/components/admin/TreeTable/subtreeWhere'
 import {
   defaultFromQueryParam,
   hideUntilCreated,

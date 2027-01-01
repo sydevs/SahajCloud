@@ -147,10 +147,11 @@ export const VIEWS: ViewRegistry = {
     doc('regions', REGION_CITY),
   ),
   '@/components/admin/NewChildDocumentButton#default': links(doc('regions', REGION_CITY)),
-  '@/components/admin/RegionAreas#default': links(
+  '@/components/admin/TreeTable/TreeTableField#default': links(
     doc('regions', REGION_COUNTRY),
     doc('regions', REGION_REGION),
   ),
+  '@/components/admin/TreeTable/TreeListView#default': links(list('regions'), list('pages')),
   '@/components/admin/LockedSlugField#default': links(
     doc('regions', REGION_CITY),
     doc('pages', 1_014_001),

@@ -1,13 +1,6 @@
 'use client'
 
-import type {
-  CollectionSlug,
-  Column,
-  PaginatedDocs,
-  Sort,
-  UIFieldClientComponent,
-  Where,
-} from 'payload'
+import type { Column, PaginatedDocs, Sort, UIFieldClientComponent, Where } from 'payload'
 
 import {
   AnimateHeight,
@@ -30,26 +23,9 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { useDrawerLink } from '@/components/admin/helpers/useDrawerLink'
 import { NewChildDocumentButton } from '@/components/admin/NewChildDocumentButton'
 
-import { DocumentTree, type DocumentTreeConfig } from './DocumentTree'
+import { DocumentTree } from './DocumentTree'
+import { subtreeWhere, type TreeTableTab } from './subtreeWhere'
 import styles from './TreeTable.module.css'
-
-/**
- * A tab listing one collection's subtree, declared on the `ui` field's
- * `admin.custom`. Payload serializes that, so every value here is data.
- */
-export type TreeTableTab = DocumentTreeConfig & {
-  collectionSlug: CollectionSlug
-  /** The field matching every descendant — `breadcrumbs.doc` on a nested collection. */
-  descendantsField: string
-  /** The words shown when the subtree is empty. */
-  emptyLabel: string
-  /** The field whose stored value decides which "New …" buttons show. */
-  levelField?: string
-  newChildren?: { label: string; params?: Record<string, string>; under?: string[] }[]
-  sort?: Sort
-  /** Narrows the subtree — to the levels this tab lists, say. */
-  where?: Where
-}
 
 /**
  * How many descendants one tab draws.
@@ -80,16 +56,10 @@ const DrawerCell = ({ onOpen }: { onOpen: (id: number) => void }) => {
  * reloading the form around it.
  */
 const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
-  const {
-    collectionSlug,
-    descendantsField,
-    emptyLabel,
-    levelField,
-    newChildren,
-    parentField,
-    sort,
-    where,
-  } = (field.admin?.custom ?? {}) as TreeTableTab
+  // Memoized on the serialized declaration, which the client config holds by
+  // reference: a fresh object here would reload the tree on every render.
+  const tab = useMemo(() => (field.admin?.custom ?? {}) as TreeTableTab, [field.admin?.custom])
+  const { collectionSlug, emptyLabel, levelField, newChildren, parentField, sort } = tab
   const { id, savedDocumentData } = useDocumentInfo()
   const { getTableState } = useServerFunctions()
   const { t } = useTranslation()
@@ -101,17 +71,7 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
   const [query, setQuery] = useState<{ columns?: string[]; sort?: Sort }>()
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  const subtree = useMemo<Where>(
-    () => ({
-      and: [
-        { [descendantsField]: { equals: id } },
-        // A breadcrumb trail ends with the document itself, so its own row matches too.
-        { id: { not_equals: id } },
-        ...(where ? [where] : []),
-      ],
-    }),
-    [descendantsField, id, where],
-  )
+  const subtree = useMemo<Where>(() => subtreeWhere(tab, id!), [tab, id])
 
   const load = useCallback(async () => {
     const answer = await getTableState({
