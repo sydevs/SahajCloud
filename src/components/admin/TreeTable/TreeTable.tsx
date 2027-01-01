@@ -34,9 +34,8 @@ export function TreeTable({
   columns: StackedColumn[]
   rows: TreeTableRow[]
   /** The accessor of the column carrying the indent and the chevron. */
-  treeColumn?: string
+  treeColumn: string
 }) {
-  const indentIn = treeColumn ?? columns[0]?.accessor
   const placed = useMemo(() => treeOrder(rows), [rows])
   const parentIds = useMemo(
     () => placed.filter(({ hasChildren }) => hasChildren).map(({ index }) => rows[index].id),
@@ -104,7 +103,7 @@ export function TreeTable({
         columns={columns.map((column) => ({
           ...column,
           cells: visible.map((placement) =>
-            column.accessor === indentIn
+            column.accessor === treeColumn
               ? indented(placement, column.cells[placement.index])
               : column.cells[placement.index],
           ),

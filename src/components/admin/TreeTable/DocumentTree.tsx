@@ -81,7 +81,9 @@ export function DocumentTree({
       actions={actions}
       columns={treeColumns}
       rows={rows}
-      treeColumn={treeColumns.find(({ accessor }) => accessor !== '_select')?.accessor}
+      // Payload's own first column, not the tree's: with row selections on the
+      // tree's first is `_select`, and the chevron belongs beside a name.
+      treeColumn={columns.find(({ active }) => active)?.accessor ?? ''}
     />
   )
 }
