@@ -60,7 +60,7 @@ export function subtreeWhere(
  * conditions that constrain something.
  */
 export function hasFilter(where: undefined | Where): boolean {
-  return (transformWhereQuery(where).or ?? []).some(({ and }) =>
+  return (transformWhereQuery(where ?? {}).or ?? []).some(({ and }) =>
     and?.some((condition) => Object.keys(condition).length > 0),
   )
 }
