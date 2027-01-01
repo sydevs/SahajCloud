@@ -44,11 +44,8 @@ describe('sessionTokenFrom', () => {
 })
 
 describe('describeRefusal', () => {
-  it('words each refusal the redeem route redirects with', () => {
-    const at = (error: string) => `https://cloud.example.com/admin/login?error=${error}`
-    expect(describeRefusal(302, at('expired'))).toMatch(/expired/)
-    expect(describeRefusal(302, at('invalid'))).toMatch(/already used/)
-    expect(describeRefusal(302, at('link-expired'))).toMatch(/expired/)
-    expect(describeRefusal(500, null)).toBe('The server answered 500 and set no session.')
+  it('tells a refused link from a failing server', () => {
+    expect(describeRefusal(302)).toMatch(/refused the link/)
+    expect(describeRefusal(500)).toBe('The server answered 500 and set no session.')
   })
 })

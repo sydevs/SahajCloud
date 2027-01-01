@@ -3,7 +3,8 @@ import type { Endpoint } from 'payload'
 
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 
-import { preflight, type RefusalReason } from '../preflight'
+import { signInPageUrl } from '../links'
+import { preflight } from '../preflight'
 import { recordReached } from '../reached'
 import { createSession, sessionCookie } from '../session'
 
@@ -23,22 +24,20 @@ export const REDEEM_PATH = '/redeem'
  * Auth: **intentionally anonymous** — the token is the credential; absent from the client spec.
  */
 export function redeem(config: LoginCollectionConfig): Endpoint {
-  const { requestPagePath, slug } = config
+  const { slug } = config
 
   /**
-   * Every refusal goes back to the page the link came from, which explains it and offers
-   * the form that fixes it. Only an authentic-but-elapsed token is told apart: tampered,
-   * spent, deleted or ineligible are all `invalid`, because separating them would describe
-   * our checks to whoever is probing them.
+   * Every refusal goes back to the page the link opened, still carrying it. That page runs
+   * {@link preflight} itself, so it says why and offers the fix: a fresh link, or the form.
    */
-  const refuse = (reason: RefusalReason) =>
+  const refuse = (token: null | string) =>
     new Response(null, {
       status: 302,
       headers: {
         // `no-store` is load-bearing: the URL this answers carries the
         // credential in its query string.
         'Cache-Control': 'no-store',
-        Location: `${getServerUrl()}${requestPagePath}?error=${reason}`,
+        Location: signInPageUrl(config, token ?? ''),
         'Referrer-Policy': 'no-referrer',
       },
     })
@@ -48,15 +47,12 @@ export function redeem(config: LoginCollectionConfig): Endpoint {
     method: 'post',
     handler: async (req) => {
       const { payload } = req
-      const checked = await preflight({
-        config,
-        payload,
-        // ⚠ The token arrives in the query string, not the body: a custom Payload
-        // endpoint is handed no parsed form body — `parseBody` reads JSON, which a form
-        // submit does not send. The page's form carries the token in its action.
-        token: typeof req.query?.token === 'string' ? req.query.token : null,
-      })
-      if (checked.status === 'refused') return refuse(checked.reason)
+      // ⚠ The token arrives in the query string, not the body: a custom Payload
+      // endpoint is handed no parsed form body — `parseBody` reads JSON, which a form
+      // submit does not send. The page's form carries the token in its action.
+      const token = typeof req.query?.token === 'string' ? req.query.token : null
+      const checked = await preflight({ config, payload, token })
+      if (checked.status === 'refused') return refuse(token)
       const { account, rules } = checked
 
       // ⚠ One conditional UPDATE, because `preflight`'s spent check is a read:
@@ -71,7 +67,7 @@ export function redeem(config: LoginCollectionConfig): Endpoint {
           data: { magicLinkIssuedAt: null },
           options: { atomic: true },
         })
-        if (!spent) return refuse('invalid')
+        if (!spent) return refuse(token)
       }
 
       // ⚠ Its own operation, not joined to `req`'s transaction: burning the token must

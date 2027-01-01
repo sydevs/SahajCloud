@@ -6,16 +6,13 @@ import { hasAcceptedFlag } from './reached'
 import { seedTabPreference } from './tabPreference'
 import { readAnyLoginToken } from './token'
 
-/**
- * The `?error=` an authentic-but-elapsed token of each kind is sent back with.
- * Each kind's lifetime differs, so the sign-in page words each differently.
- */
+/** Each kind's lifetime differs, so the sign-in page words each expiry differently. */
 const EXPIRED_REASON = {
   link: 'link-expired',
   signin: 'expired',
 } as const satisfies Record<LoginTokenKind, string>
 
-/** Every `?error=` a refused link is sent back with. */
+/** Why a link is refused, as the sign-in page words it. */
 export type RefusalReason = 'invalid' | (typeof EXPIRED_REASON)[LoginTokenKind]
 
 /** What one kind of token does differently once it checks out. */
@@ -108,7 +105,8 @@ export async function preflight({
   token: null | string
 }): Promise<Preflight> {
   const read = await readAnyLoginToken(token, payload.secret)
-  if (read.status === 'expired') return { reason: EXPIRED_REASON[read.kind], status: 'refused' }
+  if (read.status === 'expired')
+    return { reason: EXPIRED_REASON[read.token.kind], status: 'refused' }
   // ⚠ The claim names its own collection, and this equality is what keeps the
   // audiences from having to. A token minted for one served collection cannot
   // sign anyone into another.
@@ -120,22 +118,19 @@ export async function preflight({
   // Only where the collection has the column — see `hasAcceptedFlag`.
   const acceptedFlag = hasAcceptedFlag(payload, config.slug) ? { _verified: true } : {}
 
-  let account: LoginDocument
-  try {
-    account = (await payload.findByID({
-      collection: config.slug,
-      id: read.token.claims.userId,
-      depth: 0,
-      // `joins` narrows per collection, so over the slug union it collapses to
-      // `undefined`; the result widens for the same reason.
-      joins: false as never,
-      overrideAccess: true,
-      select: { ...acceptedFlag, ...rules.select, ...select, ...config.select },
-    })) as unknown as LoginDocument
-  } catch {
-    // A deleted account. `findByID` throws `NotFound` rather than returning null.
-    return { reason: 'invalid', status: 'refused' }
-  }
+  const account = (await payload.findByID({
+    collection: config.slug,
+    id: read.token.claims.userId,
+    depth: 0,
+    // Null for a deleted account. Any other failure throws: a good link is not `invalid`.
+    disableErrors: true,
+    // `joins` narrows per collection, so over the slug union it collapses to
+    // `undefined`; the result widens for the same reason.
+    joins: false as never,
+    overrideAccess: true,
+    select: { ...acceptedFlag, ...rules.select, ...select, ...config.select },
+  })) as unknown as LoginDocument | null
+  if (!account) return { reason: 'invalid', status: 'refused' }
 
   // Re-checked here, not only at request time: an account deactivated while a
   // token was outstanding must not be able to spend it.

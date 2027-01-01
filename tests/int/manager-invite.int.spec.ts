@@ -147,8 +147,8 @@ describe('responsibility email', () => {
 
   const expectRefused = (answer: { headers: Headers; status: number }) => {
     expect(answer.status).toBe(302)
-    expect(answer.headers.get('Location')).toBe(
-      `${getServerUrl()}${MANAGER_SIGNIN_PATH}?error=invalid`,
+    expect(answer.headers.get('Location')).toContain(
+      `${getServerUrl()}${MANAGER_SIGNIN_PATH}?token=`,
     )
     expect(answer.headers.get('Set-Cookie')).toBeNull()
   }

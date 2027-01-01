@@ -80,9 +80,8 @@ export async function deliveredLink(
 
 /**
  * A refused link, stated above the form that fixes it. ⚠ **The retry is the
- * form, not a button to elsewhere** — the redeem route redirects here with
- * `?error=`, and this page already asks for a link. Only the reasons those
- * routes distinguish: naming the failed check would describe it to a prober.
+ * form, not a button to elsewhere** — this page already asks for a link. Only an
+ * expired link is told apart: naming any other failed check would describe it to a prober.
  */
 const NOTICES: Record<RefusalReason, SignInNotice> = {
   expired: {
@@ -103,14 +102,4 @@ const NOTICES: Record<RefusalReason, SignInNotice> = {
     title: 'This link has expired',
     message: 'We can email you a fresh one that opens the same page.',
   },
-}
-
-/**
- * Narrows a `?error=` value to a notice, so an unknown one shows nothing.
- *
- * ⚠ `Object.hasOwn`, never `in`: the value is request-supplied, and `in` walks
- * the prototype chain — `?error=constructor` would hand the page a function.
- */
-export function linkNotice(reason: string | undefined): SignInNotice | null {
-  return reason && Object.hasOwn(NOTICES, reason) ? NOTICES[reason as RefusalReason] : null
 }

@@ -36,7 +36,6 @@ export {
   LINK_TOKEN_TTL_MS,
   readAnyLoginToken,
   readLinkToken,
-  readSigninToken,
   signLinkToken,
   signSigninToken,
   SIGNIN_TOKEN_TTL_MS,
