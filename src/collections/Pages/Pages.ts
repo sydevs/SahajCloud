@@ -94,7 +94,6 @@ export const Pages: CollectionConfig = {
     },
     slugField({
       useAsSlug: 'title',
-      description: 'URL-friendly identifier (auto-generated from title)',
       reservedSlugs: LANGUAGE_SLUGS,
       // The home page, served at `/`, keeps `''` — a WeMeditateWeb contract
       // (`src/globals/AGENTS.md`).

@@ -10,11 +10,7 @@ export const Authors: CollectionConfig = {
     defaultColumns: ['name', 'photo', 'articles'],
   },
   fields: [
-    // Slug auto-generated from name
-    slugField({
-      useAsSlug: 'name',
-      description: 'URL-friendly identifier (auto-generated from name)',
-    }),
+    slugField({ useAsSlug: 'name' }),
     {
       name: 'name',
       type: 'text',

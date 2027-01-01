@@ -1,53 +1,32 @@
 'use client'
 
-import type { SlugFieldClientProps, TextFieldClient, TextFieldClientProps } from 'payload'
+import type { SlugFieldClientProps } from 'payload'
 
-import {
-  FieldDescription,
-  FieldLabel,
-  SlugField,
-  TextInput,
-  useAuth,
-  useField,
-} from '@payloadcms/ui'
+import { FieldDescription, SlugField } from '@payloadcms/ui'
 import React from 'react'
 
-import { fieldId } from '@/components/admin/helpers/fieldId'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 
-const LockedSlugField: React.FC<TextFieldClientProps> = (props) => {
-  const { field, path } = props
-  const { name, label } = field as TextFieldClient
-  const { user } = useAuth()
-  const resolvedPath = path ?? name
-  const { showError, value } = useField<string>({ path: resolvedPath })
-  const useAsSlug =
-    (field.admin?.custom as { useAsSlug?: string } | undefined)?.useAsSlug ?? 'title'
-
-  const description = field.admin?.description
-
-  if (user?.collection === 'managers' && (user as { type?: string }).type === 'admin') {
-    return (
-      <>
-        <SlugField {...(props as unknown as SlugFieldClientProps)} useAsSlug={useAsSlug} />
-        {/* Payload's `SlugField` draws none of its own. */}
-        <FieldDescription description={description} path={resolvedPath} />
-      </>
-    )
-  }
+/**
+ * Payload's own slug field, plus the help text `slugField()` writes to
+ * `admin.description` and `SlugField` draws nowhere.
+ *
+ * ⚠ It reads read-only from `field.admin` alone, and nothing folds a custom
+ * Field's server-derived `readOnly` back in, so the prop is written there below.
+ */
+const LockedSlugField: React.FC<SlugFieldClientProps> = (props) => {
+  const { field, path, readOnly } = props
 
   return (
-    <div className="field-type slug-field-component" style={mergeFieldStyles(field.admin)}>
-      <div className="label-wrapper">
-        <FieldLabel htmlFor={fieldId(resolvedPath)} label={label || undefined} />
-      </div>
-      <TextInput
-        description={description}
-        path={resolvedPath}
-        readOnly
-        showError={showError}
-        value={value ?? ''}
+    // This root stands in for the field in its row: the description cannot go
+    // inside `SlugField`, and a sibling of its root would be a second flex item.
+    <div className="field-type" style={mergeFieldStyles(field.admin)}>
+      {/* Spread, so an `@experimental` component's own props stay its contract. */}
+      <SlugField
+        {...props}
+        field={readOnly ? { ...field, admin: { ...field.admin, readOnly: true } } : field}
       />
+      <FieldDescription description={field.admin?.description} path={path} />
     </div>
   )
 }

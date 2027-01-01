@@ -34,7 +34,10 @@ export type SlugFieldOptions = {
   reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
   blankAllowed?: (args: FieldHookArgs) => boolean | Promise<boolean>
-  /** Help text, drawn under the field. */
+  /**
+   * Help text, drawn under the field. Defaults to the sentence naming the
+   * source field; `''` draws none.
+   */
   description?: string
 }
 
@@ -206,6 +209,7 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
   } = options
   const sourceField = options.useAsSlug || 'title'
   const slugFieldName = options.name ?? 'slug'
+  const helpText = description ?? `URL-friendly identifier (auto-generated from ${sourceField})`
 
   return payloadSlugField({
     // Default for every slugField: native letters in any script, where
@@ -240,14 +244,15 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         field.fields[1].access = { ...field.fields[1].access, update: adminOnlyFieldAccess }
         field.fields[1].admin = {
           ...field.fields[1].admin,
-          ...(description && { description }),
-          custom: {
-            ...((field.fields[1].admin?.custom as Record<string, unknown>) ?? {}),
-            useAsSlug: sourceField,
-          },
+          ...(helpText && { description: helpText }),
           components: {
             ...(field.fields[1].admin?.components ?? {}),
-            Field: '@/components/admin/LockedSlugField',
+            // `clientProps` is how Payload's own slug field hands the component
+            // the field a slug is generated from, so it needs no second default.
+            Field: {
+              clientProps: { useAsSlug: sourceField },
+              path: '@/components/admin/LockedSlugField',
+            },
           },
         }
 
