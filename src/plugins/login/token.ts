@@ -8,8 +8,6 @@
  * `submission-feedback` or `submission-unsubscribe` (`tests/unit/login-token.spec.ts`).
  */
 
-import { decodeJwt } from 'jose'
-
 import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/signedToken'
 
 /** An emailed sign-in link. Short-lived: the holder asked for it seconds ago. */
@@ -245,8 +243,7 @@ export type LoginTokenKind = 'link' | 'signin'
 
 /** A verified token of any kind, with the claims that kind carries. */
 export type LoginToken =
-  | { claims: LinkTokenClaims; kind: 'link' }
-  | { claims: LoginTokenClaims; kind: 'signin' }
+  { claims: LinkTokenClaims; kind: 'link' } | { claims: LoginTokenClaims; kind: 'signin' }
 
 /**
  * Who an expired link was for, and where it led — enough to mail its holder a
@@ -259,49 +256,29 @@ export type AnyLoginTokenResult =
   | { status: 'invalid' }
   | { status: 'valid'; token: LoginToken }
 
-const KIND_BY_AUDIENCE: Record<string, LoginTokenKind> = {
-  [LINK_TOKEN_KIND]: 'link',
-  [SIGNIN_TOKEN_KIND]: 'signin',
-}
-
 /**
  * Read a delivered token of whichever kind it is — what the sign-in page and
  * the redeem route both do, so neither needs a route or a parameter per kind.
  *
- * ⚠ **The kind is read off the token's audience before it is verified**, and
- * that is safe because the kind only chooses the reader: that kind's own reader
- * then checks the signature *and the same audience*. A forged audience fails
- * the signature; one naming no login kind — `submission-feedback`, say — picks
- * no reader. So the audiences stay exactly as separate as before: a 30-day
- * page link still cannot be spent as a 15-minute sign-in link.
+ * ⚠ **Each reader is tried in turn, and at most one answers anything but `invalid`**:
+ * a reader checks the signature and its own audience before the clock. So the audiences
+ * stay separate, and a 30-day page link still cannot be spent as a 15-minute sign-in link.
  */
 export async function readAnyLoginToken(
   token: null | string | undefined,
   secret: string,
   now: Date = new Date(),
 ): Promise<AnyLoginTokenResult> {
-  let kind: LoginTokenKind | undefined
-  try {
-    const { aud } = decodeJwt(token ?? '')
-    kind =
-      typeof aud === 'string' && Object.hasOwn(KIND_BY_AUDIENCE, aud)
-        ? KIND_BY_AUDIENCE[aud]
-        : undefined
-  } catch {
-    // Not a JWT at all.
-  }
-  if (!kind) return { status: 'invalid' }
+  const link = await readLinkToken(token, secret, now)
+  if (link.status === 'valid')
+    return { status: 'valid', token: { kind: 'link', claims: link.claims } }
+  if (link.status === 'expired') return expired('link', link.claims)
 
-  if (kind === 'link') {
-    const result = await readLinkToken(token, secret, now)
-    if (result.status === 'valid')
-      return { status: 'valid', token: { kind, claims: result.claims } }
-    return result.status === 'expired' ? expired(kind, result.claims) : result
+  const signin = await readSigninToken(token, secret, now)
+  if (signin.status === 'valid') {
+    return { status: 'valid', token: { kind: 'signin', claims: signin.claims } }
   }
-
-  const result = await readSigninToken(token, secret, now)
-  if (result.status === 'valid') return { status: 'valid', token: { kind, claims: result.claims } }
-  return result.status === 'expired' ? expired(kind, result.claims) : result
+  return signin.status === 'expired' ? expired('signin', signin.claims) : signin
 }
 
 /** An expired result, carrying who it named only when that reads as one of ours. */
