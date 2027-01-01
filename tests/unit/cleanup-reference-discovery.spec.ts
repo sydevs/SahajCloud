@@ -3,7 +3,7 @@
  * reads. Both halves decide whether a file in use reads as an orphan, and
  * CleanupOrphanedMedia trashes orphans (#977).
  */
-import type { Block, Field, Payload } from 'payload'
+import type { Field, Payload } from 'payload'
 
 import { describe, expect, it } from 'vitest'
 
@@ -29,10 +29,7 @@ function reference(fieldPath: string, localizedAt: number[]): FieldReference {
   return {
     source: { kind: 'collection', slug: 'lessons' },
     fieldPath,
-    fieldType: 'upload',
-    hasMany: false,
     relationTo: 'files',
-    isLexicalBlock: false,
     localizedAt,
   }
 }
@@ -75,6 +72,14 @@ describe('discoverReferencesForCollection', () => {
     ])
   })
 
+  it('reads a block row as it reads an array row, with no segment for the block', () => {
+    const fields: Field[] = [
+      { name: 'rows', type: 'blocks', blocks: [{ slug: 'message', fields: [media] }] },
+    ]
+
+    expect(walk(fields)).toEqual([reference('rows.*.media', [])])
+  })
+
   it('names a field under a named tab without a leading dot', () => {
     // AppCards nests named tabs inside unnamed ones, so the path starts empty
     // and `.default.media` was never a key any document had.
@@ -93,77 +98,6 @@ describe('discoverReferencesForCollection', () => {
     expect(walk(fields)).toEqual([
       expect.objectContaining({ fieldPath: 'default.media', localizedAt: [] }),
     ])
-  })
-})
-
-describe('discoverReferencesForCollection, Lexical blocks', () => {
-  /** A richText field over an editor config, shaped as Payload sanitizes it. */
-  const richText = (editorConfig?: unknown): Field =>
-    ({ name: 'content', type: 'richText', editor: { editorConfig } }) as unknown as Field
-
-  /** One whose editor accepts `blocks`: the blocks feature answers for its `block` node. */
-  const richTextOver = (blocks: Block[]): Field =>
-    richText({
-      features: {
-        getSubFields: new Map([
-          [
-            'block',
-            () => (blocks.length ? [{ name: 'lexical_blocks', type: 'blocks', blocks }] : []),
-          ],
-        ]),
-      },
-    })
-
-  it('records every block, each with the fields that point at the target and no other', () => {
-    const blocks = [
-      { slug: 'textbox', fields: [{ name: 'image', type: 'upload', relationTo: 'images' }] },
-      { slug: 'layout', fields: [{ name: 'items', type: 'array', fields: [media] }] },
-    ] as Block[]
-
-    const references = walk([richTextOver(blocks)])
-
-    expect(references).toHaveLength(1)
-    expect(references[0].lexicalFields).toEqual(
-      new Map([
-        ['textbox', []],
-        ['layout', [reference('items.*.media', [])]],
-      ]),
-    )
-  })
-
-  it('leaves a block reference unmarked, so the path is what reads it', () => {
-    const blocks = [{ slug: 'layout', fields: [media] }] as Block[]
-
-    const [blockRef] = walk([richTextOver(blocks)])[0].lexicalFields!.get('layout')!
-
-    expect(blockRef.isLexicalBlock).toBe(false)
-  })
-
-  it('records no block for an editor that accepts none, or whose shape Payload has moved', () => {
-    // The scan refuses the first block it meets in either (`extractIdsFromLexicalContent`).
-    const moved = {
-      features: { getSubFields: new Map([['block', () => [{ name: 'blocks', type: 'group' }]]]) },
-    }
-
-    expect(walk([richTextOver([])])[0].lexicalFields).toEqual(new Map())
-    for (const editorConfig of [{ features: { getSubFields: new Map() } }, moved, undefined]) {
-      expect(walk([richText(editorConfig)])[0].lexicalFields).toEqual(new Map())
-    }
-  })
-
-  it('records inline blocks beside blocks, joining two of one slug', () => {
-    const answer = (fields: Field[]) => () => [
-      { name: 'lexical', type: 'blocks', blocks: [{ slug: 'badge', fields }] },
-    ]
-    const icon: Field = { name: 'icon', type: 'upload', relationTo: 'files' }
-    const getSubFields = new Map([
-      ['block', answer([media])],
-      ['inlineBlock', answer([icon])],
-    ])
-
-    expect(walk([richText({ features: { getSubFields } })])[0].lexicalFields).toEqual(
-      new Map([['badge', [reference('media', []), reference('icon', [])]]]),
-    )
   })
 })
 

@@ -33,23 +33,17 @@ like `'1748234234_abcdef'` were parsed as valid IDs.
 ⚠ **A block stores a bare id**, so the content alone cannot say whether `14`
 is a file or an image. Reading every id as a reference to both made one
 collection's live document count against the other's trash, and the two
-sequences overlap (#1118). The walk records, per block slug, the **name** of
-each block field pointing at the target — off `lexicalBlocks`, the one reader of
-the editor's own sanitized block definitions — and the content walk extracts only
-those. `payload.config.blocks` is the registry for block _references_, which
-these editors do not use, and is empty.
+sequences overlap (#1118). So at each block node the content walk asks that
+field's own editor for the block's fields (`blockFieldsOf`), and reads only those
+that point at the target.
 
 A block node's `fields` is shaped like a document of that block's own schema,
 so those are ordinary `FieldReference`s over it and `extractIdsFromDocument`
-reads them. That is why they are **not** marked `isLexicalBlock`: the flag
-means "the ids are somewhere in content", and here the path reaches them. It
-is also what gives a block field `hasMany`, a nested array, and a polymorphic
-`relationTo` for free — a matcher of its own would owe all three again.
+reads them. That is what gives a block field `hasMany`, a nested array, and a
+polymorphic `relationTo` for free — a matcher of its own would owe all three again.
 
-⚠ **A block the editor does not declare fails the run.** Read as holding no media, a
-retired block type, or a shape Payload has moved, would trash a file a page still
-shows. The scan finishes before either phase writes, so nothing is trashed. Remove the
-block from the page, or declare it again.
+⚠ **A block the editor does not declare fails the run**, before anything is trashed. The
+error names the document: remove the block from it, or declare it again.
 
 An embedded upload or relationship node is the other half: it carries its own
 `relationTo`, so it is matched directly rather than through a block.

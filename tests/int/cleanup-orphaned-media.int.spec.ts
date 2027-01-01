@@ -312,12 +312,54 @@ describe('CleanupOrphanedMedia Job', () => {
 
       try {
         await expect(runCleanupJob(payload)).rejects.toThrow(
-          'pages.content holds a "retired" block',
+          `cannot read pages ${page.id}: content holds a "retired" block`,
         )
         expect(await fileInTrash(payload, orphan.id)).toBe(false)
       } finally {
         await payload.delete({ collection: 'pages', id: page.id })
       }
+    })
+
+    it('preserves a file embedded only in the message block of a form', async () => {
+      const file = await testData.createFile(payload)
+      await backdateCreatedAt(payload, 'files', file.id)
+      const upload = {
+        type: 'upload',
+        version: 3,
+        id: uniqueId(),
+        fields: {},
+        format: '',
+        relationTo: 'files',
+        value: file.id,
+      }
+      const message = {
+        root: {
+          type: 'root',
+          version: 1,
+          direction: null,
+          format: '',
+          indent: 0,
+          children: [upload],
+        },
+      }
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          title: 'Retreat sign-up',
+          confirmationType: 'redirect',
+          redirect: { url: '/thanks' },
+          fields: [
+            { blockType: 'email', name: 'email', label: 'Email' },
+            { blockType: 'textarea', name: 'body', label: 'Message' },
+            { blockType: 'message', message },
+          ],
+        } as never,
+      })
+
+      await runCleanupJob(payload)
+      await payload.delete({ collection: 'forms', id: form.id })
+
+      expect(await fileInTrash(payload, file.id)).toBe(false)
     })
 
     it('preserves files only a global references', async () => {

@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Field, Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -46,10 +46,7 @@ describe('Schema Introspection Utilities', () => {
         (r) => r.source.slug === 'lessons' && r.fieldPath === 'introAudio',
       )
       expect(introAudioRef).toBeDefined()
-      expect(introAudioRef?.fieldType).toBe('upload')
-      expect(introAudioRef?.hasMany).toBe(false)
       expect(introAudioRef?.relationTo).toBe('files')
-      expect(introAudioRef?.isLexicalBlock).toBe(false)
     })
 
     it('discovers array-nested upload fields', () => {
@@ -60,8 +57,6 @@ describe('Schema Introspection Utilities', () => {
         (r) => r.source.slug === 'lessons' && r.fieldPath === 'panels.*.media',
       )
       expect(panelsMediaRef).toBeDefined()
-      expect(panelsMediaRef?.fieldType).toBe('upload')
-      expect(panelsMediaRef?.hasMany).toBe(false)
       expect(panelsMediaRef?.relationTo).toBe('files')
     })
 
@@ -71,7 +66,6 @@ describe('Schema Introspection Utilities', () => {
       // authors.photo is an upload field to images
       const photoRef = refs.find((r) => r.source.slug === 'authors' && r.fieldPath === 'photo')
       expect(photoRef).toBeDefined()
-      expect(photoRef?.fieldType).toBe('upload')
       expect(photoRef?.relationTo).toBe('images')
 
       // lectures.thumbnail
@@ -94,17 +88,18 @@ describe('Schema Introspection Utilities', () => {
     it('discovers Lexical richText fields that may contain image references', () => {
       const refs = discoverReferencesForCollection(payload, 'images')
 
-      // Filter to only Lexical marker references from pages.content
-      // The new approach creates a single marker reference for richText fields
-      // that indicates the field contains Lexical content needing generic traversal
-      const lexicalRefs = refs.filter((r) => r.source.slug === 'pages' && r.isLexicalBlock)
+      // One reference for the whole field: its editor says what each block holds.
+      const contentRef = refs.find((r) => r.source.slug === 'pages' && r.fieldPath === 'content')
+      expect(contentRef?.editor).toBeDefined()
+    })
 
-      expect(lexicalRefs.length).toBeGreaterThan(0)
+    it('reads a rich text inside a block by the path its rows really have', () => {
+      const refs = discoverReferencesForCollection(payload, 'files')
 
-      // Should have a marker reference for the content field
-      const contentRef = lexicalRefs.find((r) => r.fieldPath === 'content')
-      expect(contentRef).toBeDefined()
-      expect(contentRef?.isLexicalBlock).toBe(true)
+      const message = refs.find(
+        (r) => r.source.slug === 'forms' && r.fieldPath === 'fields.*.message',
+      )
+      expect(message?.editor).toBeDefined()
     })
 
     it('does not include fields referencing other collections', () => {
@@ -165,10 +160,7 @@ describe('Schema Introspection Utilities', () => {
       const ref: FieldReference = {
         source: { kind: 'collection', slug: 'lessons' },
         fieldPath: 'introAudio',
-        fieldType: 'upload',
-        hasMany: false,
         relationTo: 'files',
-        isLexicalBlock: false,
         localizedAt: [],
       }
 
@@ -183,10 +175,7 @@ describe('Schema Introspection Utilities', () => {
       const ref: FieldReference = {
         source: { kind: 'collection', slug: 'lessons' },
         fieldPath: 'panels.*.media',
-        fieldType: 'upload',
-        hasMany: false,
         relationTo: 'files',
-        isLexicalBlock: false,
         localizedAt: [],
       }
 
@@ -202,10 +191,7 @@ describe('Schema Introspection Utilities', () => {
       const ref: FieldReference = {
         source: { kind: 'collection', slug: 'gallery' },
         fieldPath: 'items',
-        fieldType: 'upload',
-        hasMany: true,
         relationTo: 'images',
-        isLexicalBlock: false,
         localizedAt: [],
       }
 
@@ -222,10 +208,7 @@ describe('Schema Introspection Utilities', () => {
       const ref: FieldReference = {
         source: { kind: 'collection', slug: 'authors' },
         fieldPath: 'photo',
-        fieldType: 'upload',
-        hasMany: false,
         relationTo: 'images',
-        isLexicalBlock: false,
         localizedAt: [],
       }
 
@@ -238,12 +221,9 @@ describe('Schema Introspection Utilities', () => {
       const ref = (fieldPath: string, localizedAt: number[]): FieldReference => ({
         source: { kind: 'global', slug: 'translations' },
         fieldPath,
-        fieldType: 'upload',
-        hasMany: true,
         relationTo: 'images',
-        isLexicalBlock: true,
         localizedAt,
-        lexicalFields: new Map(),
+        editor: {},
       })
 
       const grouped = { emails: { intro: { en: text(1), fr: text(2) } } }
@@ -258,33 +238,23 @@ describe('Schema Introspection Utilities', () => {
   // --- extractIdsFromLexicalContent ---
 
   describe('extractIdsFromLexicalContent', () => {
-    /** A reference to one field inside a block, as the schema walk records it. */
-    function blockField(fieldPath: string, hasMany: boolean = false): FieldReference {
-      return {
-        source: { kind: 'collection', slug: 'pages' },
-        fieldPath,
-        fieldType: 'upload',
-        hasMany,
-        relationTo: 'images',
-        isLexicalBlock: false,
-        localizedAt: [],
-      }
-    }
+    const upload = (name: string, hasMany = false) =>
+      ({ name, type: 'upload', relationTo: 'images', hasMany }) as Field
 
-    /** The marker reference the schema walk records for a richText field. */
-    function lexicalRef(
-      lexicalFields: Record<string, FieldReference[]>,
-      relationTo: string = 'images',
-    ): FieldReference {
+    /** The reference the schema walk records for a rich text field whose editor accepts `blocks`. */
+    function lexicalRef(blocks: Record<string, Field[]>, relationTo = 'images'): FieldReference {
+      const fieldsOf = ({ node }: { node: { fields: { blockType: string } } }) =>
+        blocks[node.fields.blockType]
+      const getSubFields = new Map([
+        ['block', fieldsOf],
+        ['inlineBlock', fieldsOf],
+      ])
       return {
         source: { kind: 'collection', slug: 'pages' },
         fieldPath: 'content',
-        fieldType: 'upload',
-        hasMany: true,
         relationTo,
-        isLexicalBlock: true,
         localizedAt: [],
-        lexicalFields: new Map(Object.entries(lexicalFields)),
+        editor: { editorConfig: { features: { getSubFields } } },
       }
     }
 
@@ -293,7 +263,7 @@ describe('Schema Introspection Utilities', () => {
 
       const ids = extractIdsFromLexicalContent(
         content,
-        lexicalRef({ textbox: [blockField('image')] }),
+        lexicalRef({ textbox: [upload('image')] }),
         'images',
       )
       expect(ids.has(100)).toBe(true)
@@ -304,7 +274,7 @@ describe('Schema Introspection Utilities', () => {
 
       const ids = extractIdsFromLexicalContent(
         content,
-        lexicalRef({ layout: [blockField('items.*.image')] }),
+        lexicalRef({ layout: [{ name: 'items', type: 'array', fields: [upload('image')] }] }),
         'images',
       )
       expect(ids.has(201)).toBe(true)
@@ -317,7 +287,7 @@ describe('Schema Introspection Utilities', () => {
 
       const ids = extractIdsFromLexicalContent(
         content,
-        lexicalRef({ 'image-gallery': [blockField('items', true)] }),
+        lexicalRef({ 'image-gallery': [upload('items', true)] }),
         'images',
       )
       expect(ids.has(301)).toBe(true)
@@ -333,7 +303,7 @@ describe('Schema Introspection Utilities', () => {
 
       const ids = extractIdsFromLexicalContent(
         content,
-        lexicalRef({ textbox: [] }, 'files'),
+        lexicalRef({ textbox: [upload('image')] }, 'files'),
         'files',
       )
       expect(ids.size).toBe(0)
@@ -345,7 +315,7 @@ describe('Schema Introspection Utilities', () => {
 
       const ids = extractIdsFromLexicalContent(
         content,
-        lexicalRef({ badge: [blockField('image')] }),
+        lexicalRef({ badge: [upload('image')] }),
         'images',
       )
       expect([...ids]).toEqual([55])
@@ -355,7 +325,13 @@ describe('Schema Introspection Utilities', () => {
       // Read as holding no media, a retired block would have the run trash its image.
       expect(() =>
         extractIdsFromLexicalContent(createLexicalWithTextBoxBlock(100), lexicalRef({}), 'images'),
-      ).toThrow('pages.content holds a "textbox" block')
+      ).toThrow('content holds a "textbox" block')
+
+      // An editor whose shape Payload has moved answers for no block either.
+      const moved = { ...lexicalRef({}), editor: {} }
+      expect(() =>
+        extractIdsFromLexicalContent(createLexicalWithTextBoxBlock(100), moved, 'images'),
+      ).toThrow('holds a "textbox" block')
     })
 
     it('reads an embedded upload node that names this collection', () => {
@@ -388,7 +364,7 @@ describe('Schema Introspection Utilities', () => {
     })
 
     it('handles empty content gracefully', () => {
-      const ref = lexicalRef({ textbox: [blockField('image')] })
+      const ref = lexicalRef({ textbox: [upload('image')] })
       const ids = extractIdsFromLexicalContent(null, ref, 'images')
       expect(ids.size).toBe(0)
 
@@ -415,7 +391,7 @@ describe('Schema Introspection Utilities', () => {
       }
       const ids = extractIdsFromLexicalContent(
         content,
-        lexicalRef({ gallery: [blockField('items', true)] }),
+        lexicalRef({ gallery: [upload('items', true)] }),
         'images',
       )
       expect(ids.size).toBe(0)
@@ -444,7 +420,7 @@ describe('Schema Introspection Utilities', () => {
       }
       const ids = extractIdsFromLexicalContent(
         content,
-        lexicalRef({ textbox: [blockField('image')], gallery: [blockField('items', true)] }),
+        lexicalRef({ textbox: [upload('image')], gallery: [upload('items', true)] }),
         'images',
       )
       expect(ids.has(11)).toBe(true)
@@ -461,28 +437,19 @@ describe('Schema Introspection Utilities', () => {
         {
           source: { kind: 'collection', slug: 'lessons' },
           fieldPath: 'introAudio',
-          fieldType: 'upload',
-          hasMany: false,
           relationTo: 'files',
-          isLexicalBlock: false,
           localizedAt: [],
         },
         {
           source: { kind: 'collection', slug: 'lessons' },
           fieldPath: 'panels.*.media',
-          fieldType: 'upload',
-          hasMany: false,
           relationTo: 'files',
-          isLexicalBlock: false,
           localizedAt: [],
         },
         {
           source: { kind: 'collection', slug: 'authors' },
           fieldPath: 'photo',
-          fieldType: 'upload',
-          hasMany: false,
           relationTo: 'images',
-          isLexicalBlock: false,
           localizedAt: [],
         },
       ]
@@ -555,8 +522,8 @@ describe('Schema Introspection Utilities', () => {
       expect(hasArrayField).toBe(true)
 
       // Verify we have both regular and Lexical block references for images
-      const hasLexicalBlock = imageRefs.some((r) => r.isLexicalBlock)
-      const hasRegularField = imageRefs.some((r) => !r.isLexicalBlock)
+      const hasLexicalBlock = imageRefs.some((r) => r.editor)
+      const hasRegularField = imageRefs.some((r) => !r.editor)
 
       expect(hasLexicalBlock).toBe(true)
       expect(hasRegularField).toBe(true)

@@ -14,6 +14,7 @@ import type {
   GroupField,
   Payload,
   RelationshipField,
+  RichTextField,
   RowField,
   TabsField,
   UploadField,
@@ -35,19 +36,10 @@ export interface FieldReference {
   source: ReferenceSource
   /** Path to field using dot notation, with * for array items (e.g., 'panels.*.media') */
   fieldPath: string
-  /** Type of field: upload or relationship */
-  fieldType: 'upload' | 'relationship'
-  /** Whether the field allows multiple values */
-  hasMany: boolean
   /** Target collection(s) this field references */
   relationTo: string | string[]
-  /** Whether this is a rich text field, whose ids are in its content */
-  isLexicalBlock: boolean
-  /**
-   * For a rich text field: every block its editor accepts, by slug, with the
-   * references inside it that point at the target collection.
-   */
-  lexicalFields?: Map<string, FieldReference[]>
+  /** A rich text field's editor, which says what each block in its content holds. */
+  editor?: unknown
   /**
    * Indices into `fieldPath`'s segments whose value a `locale: 'all'` read
    * returns as a `{ [locale]: value }` map, read off each field's own
@@ -109,10 +101,7 @@ function traverseField(
         references.push({
           source,
           fieldPath: joinPath(pathPrefix, uploadField.name),
-          fieldType: 'upload',
-          hasMany: uploadField.hasMany ?? false,
           relationTo: uploadField.relationTo,
-          isLexicalBlock: false,
           localizedAt: recordLocalized(localizedAt, pathPrefix, uploadField.localized),
         })
       }
@@ -125,10 +114,7 @@ function traverseField(
         references.push({
           source,
           fieldPath: joinPath(pathPrefix, relationshipField.name),
-          fieldType: 'relationship',
-          hasMany: relationshipField.hasMany ?? false,
           relationTo: relationshipField.relationTo,
-          isLexicalBlock: false,
           localizedAt: recordLocalized(localizedAt, pathPrefix, relationshipField.localized),
         })
       }
@@ -200,18 +186,17 @@ function traverseField(
     }
 
     case 'blocks': {
-      // Note: This is for PayloadCMS blocks fields (not Lexical blocks)
-      // Lexical blocks are handled separately via richText field
+      // Rows hold their block's fields directly, as an array's do. Two blocks sharing a field
+      // name read each other's value, which can only keep a file, never trash one.
       const blocksField = field as { name: string; blocks: Block[]; localized?: boolean }
       const blocksPath = `${joinPath(pathPrefix, blocksField.name)}.*`
       const blocksLocalized = recordLocalized(localizedAt, pathPrefix, blocksField.localized)
       for (const block of blocksField.blocks) {
-        const blockPath = `${blocksPath}.${block.slug}`
         for (const blockField of block.fields) {
           traverseField(
             blockField,
             targetCollection,
-            blockPath,
+            blocksPath,
             source,
             references,
             blocksLocalized,
@@ -240,19 +225,14 @@ function traverseField(
     case 'richText': {
       // One reference for the whole field: its content is a node tree, so the
       // ids inside come out at scan time, through extractIdsFromLexicalContent().
-      const richTextField = field as { name: string; editor?: unknown; localized?: boolean }
-      if (richTextField.editor) {
-        references.push({
-          source,
-          fieldPath: joinPath(pathPrefix, richTextField.name),
-          fieldType: 'upload',
-          hasMany: true,
-          relationTo: targetCollection,
-          isLexicalBlock: true,
-          localizedAt: recordLocalized(localizedAt, pathPrefix, richTextField.localized),
-          lexicalFields: lexicalBlockReferences(richTextField.editor, targetCollection, source),
-        })
-      }
+      const richTextField = field as RichTextField
+      references.push({
+        source,
+        fieldPath: joinPath(pathPrefix, richTextField.name),
+        relationTo: targetCollection,
+        localizedAt: recordLocalized(localizedAt, pathPrefix, richTextField.localized),
+        editor: richTextField.editor,
+      })
       break
     }
 
@@ -263,44 +243,16 @@ function traverseField(
 }
 
 /**
- * The block definitions a Lexical editor accepts, inline ones included.
- *
- * ⚠ The blocks feature holds the only copy. `payload.config.blocks` is the
- * registry for block *references*, which this editor does not use, and is
- * empty here. A shape Payload has moved reads as no blocks, which
- * {@link extractIdsFromLexicalContent} refuses on the first block it meets.
+ * The fields of a block node, off its editor's own schema. Undefined where the editor does not
+ * declare the block. Asked per node, as Payload's own rich text hooks ask.
  */
-function lexicalBlocks(editor: unknown): Block[] {
-  const resolvers = (editor as Partial<LexicalRichTextAdapter> | null)?.editorConfig?.features
-    ?.getSubFields
-  // Asked with no node, as Payload's own import map asks: every block the editor accepts.
-  return ['block', 'inlineBlock']
-    .flatMap((node) => resolvers?.get(node)?.({} as never) ?? [])
-    .flatMap((field) => (field.type === 'blocks' ? field.blocks : []))
-}
-
-/**
- * Every block an editor accepts, with its references that point at the target collection.
- *
- * ⚠ A block stores a bare id, so only the block's own schema says which collection it belongs
- * to; the two sequences overlap, so reading every id as both held one collection's trash back (#1118).
- */
-function lexicalBlockReferences(
+function blockFieldsOf(
   editor: unknown,
-  targetCollection: string,
-  source: ReferenceSource,
-): Map<string, FieldReference[]> {
-  const byBlock = new Map<string, FieldReference[]>()
-  for (const block of lexicalBlocks(editor)) {
-    // A block and an inline block may share a slug, so the second adds to the first.
-    const found = byBlock.get(block.slug) ?? []
-    for (const blockField of block.fields) {
-      traverseField(blockField, targetCollection, '', source, found)
-    }
-    // Recorded even with none: a slug missing here is a block the schema does not know.
-    byBlock.set(block.slug, found)
-  }
-  return byBlock
+  type: string,
+  fields: Record<string, unknown>,
+): Field[] | null | undefined {
+  const { editorConfig } = editor as Partial<LexicalRichTextAdapter>
+  return editorConfig?.features?.getSubFields?.get(type)?.({ node: { fields } } as never)
 }
 
 /**
@@ -313,8 +265,8 @@ function lexicalBlockReferences(
  * @example
  * const fileReferences = discoverReferencesForCollection(payload, 'files')
  * // Returns: [
- * //   { source: { kind: 'collection', slug: 'lessons' }, fieldPath: 'introAudio', fieldType: 'upload', ... },
- * //   { source: { kind: 'collection', slug: 'lessons' }, fieldPath: 'panels.*.media', fieldType: 'upload', ... },
+ * //   { source: { kind: 'collection', slug: 'lessons' }, fieldPath: 'introAudio', ... },
+ * //   { source: { kind: 'collection', slug: 'lessons' }, fieldPath: 'panels.*.media', ... },
  * // ]
  */
 export function discoverReferencesForCollection(
@@ -481,7 +433,7 @@ export function extractIdsFromDocument(
   const pathParts = reference.fieldPath.split('.')
   const values = getValueAtPath(document, pathParts, reference.localizedAt)
 
-  if (reference.isLexicalBlock) {
+  if (reference.editor) {
     for (const content of values) {
       for (const id of extractIdsFromLexicalContent(content, reference, targetCollection)) {
         ids.add(id)
@@ -495,16 +447,10 @@ export function extractIdsFromDocument(
     ? (value: unknown) => polymorphicId(value, targetCollection)
     : extractId
 
-  for (const value of values) {
-    if (reference.hasMany && Array.isArray(value)) {
-      for (const item of value) {
-        const id = idOf(item)
-        if (id !== null) ids.add(id)
-      }
-    } else {
-      const id = idOf(value)
-      if (id !== null) ids.add(id)
-    }
+  // At `depth: 0` only a `hasMany` field stores an array.
+  for (const value of values.flat()) {
+    const id = idOf(value)
+    if (id !== null) ids.add(id)
   }
 
   return ids
@@ -513,9 +459,10 @@ export function extractIdsFromDocument(
 /**
  * Extract the target collection's ids from Lexical rich text content.
  *
- * A block node's fields are read through the block's own references, which the
- * schema walk recorded for this target. An embedded upload or relationship node
- * names its own collection, as a link to a document does, so each is matched directly.
+ * ⚠ A block stores a bare id, so only the block's own schema says which collection it belongs
+ * to; the two sequences overlap, so reading every id as both held one collection's trash back (#1118).
+ * An embedded upload or relationship node names its own collection, as a link to a document
+ * does, so each is matched directly.
  *
  * ⚠ **A block the schema does not know throws.** Read as holding no media, a retired block, or
  * a shape Payload has moved, would have the run trash files a page still shows.
@@ -542,21 +489,20 @@ export function extractIdsFromLexicalContent(
     contentObj.type === 'upload' || contentObj.type === 'relationship'
       ? contentObj
       : contentObj.type === 'link' && isRecord(contentObj.fields) && contentObj.fields.doc
-  if (
-    isRecord(pointer) &&
-    matchesTarget(pointer.relationTo as string | string[], targetCollection)
-  ) {
-    const id = extractId(pointer.value)
-    if (id !== null) ids.add(id)
-  }
+  const pointed = polymorphicId(pointer, targetCollection)
+  if (pointed !== null) ids.add(pointed)
 
   if (contentObj.type === 'block' || contentObj.type === 'inlineBlock') {
     const fields = isRecord(contentObj.fields) ? contentObj.fields : {}
-    const blockRefs = reference.lexicalFields?.get(String(fields.blockType))
-    if (!blockRefs) {
+    const blockFields = blockFieldsOf(reference.editor, contentObj.type, fields)
+    if (!blockFields) {
       throw new Error(
-        `CleanupOrphanedMedia: ${reference.source.slug}.${reference.fieldPath} holds a "${String(fields.blockType)}" block, which its editor does not declare, so the media it uses cannot be read.`,
+        `${reference.fieldPath} holds a "${String(fields.blockType)}" block, which its editor does not declare, so the media it uses cannot be read.`,
       )
+    }
+    const blockRefs: FieldReference[] = []
+    for (const field of blockFields) {
+      traverseField(field, targetCollection, '', reference.source, blockRefs)
     }
     for (const blockRef of blockRefs) {
       for (const id of extractIdsFromDocument(fields, blockRef, targetCollection)) ids.add(id)

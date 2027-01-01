@@ -556,13 +556,12 @@ async function getAllReferencedIds(
     references: references.map((r) => ({
       source: r.source,
       fieldPath: r.fieldPath,
-      isLexicalBlock: r.isLexicalBlock,
     })),
   })
 
-  // One pass per source collection, whatever mix of references it holds. The
+  // One pass per source, whatever mix of references it holds. The
   // read is `locale: 'all'` over every stored copy and every latest version, so
-  // a second pass for the same collection's rich text doubles the most
+  // a second pass for the same source's rich text doubles the most
   // expensive read this job makes.
   for (const refs of groupBySource(references)) {
     const { kind, slug } = refs[0].source
@@ -571,9 +570,18 @@ async function getAllReferencedIds(
       payload,
       slug,
       refs.map((ref) => ref.fieldPath),
-      (doc) => {
-        for (const ref of refs) {
-          for (const id of extractIdsFromDocument(doc, ref, targetCollection)) referencedIds.add(id)
+      (doc, docId) => {
+        try {
+          for (const ref of refs) {
+            for (const id of extractIdsFromDocument(doc, ref, targetCollection)) {
+              referencedIds.add(id)
+            }
+          }
+        } catch (error) {
+          // Names the document, or nobody could find the one that holds up every run.
+          const reason = error instanceof Error ? error.message : String(error)
+          const where = [slug, docId].filter(Boolean).join(' ')
+          throw new Error(`CleanupOrphanedMedia: cannot read ${where}: ${reason}`, { cause: error })
         }
       },
     )
@@ -600,7 +608,7 @@ async function forEachStoredDoc(
   payload: Payload,
   collectionSlug: string,
   fieldPaths: string[],
-  visit: (doc: Record<string, unknown>) => void,
+  visit: (doc: Record<string, unknown>, docId?: unknown) => void,
 ): Promise<void> {
   const collection = collectionSlug as CollectionSlug
   const select = selectRootsOf(fieldPaths)
@@ -627,12 +635,14 @@ async function forEachStoredDoc(
         ? await payload.findVersions({
             ...read,
             page,
-            select: { version: select },
+            select: { parent: true, version: select },
             where: { latest: { equals: true } },
           })
         : await payload.find({ ...read, page, select })
       for (const doc of result.docs) {
-        visit((versions ? (doc as { version: unknown }).version : doc) as Record<string, unknown>)
+        const { id, parent, version } = doc as Record<string, unknown>
+        if (versions) visit(version as Record<string, unknown>, parent)
+        else visit(doc as unknown as Record<string, unknown>, id)
       }
       hasMore = result.hasNextPage
       page++
@@ -645,14 +655,14 @@ async function forEachStoredGlobalDoc(
   payload: Payload,
   globalSlug: string,
   fieldPaths: string[],
-  visit: (doc: Record<string, unknown>) => void,
+  visit: (doc: Record<string, unknown>, docId?: unknown) => void,
 ): Promise<void> {
   const slug = globalSlug as GlobalSlug
   const select = selectRootsOf(fieldPaths)
   const read = { slug, depth: 0, locale: 'all', select } as const
-  const drafts = payload.globals.config.find((global) => global.slug === slug)?.versions?.drafts
-
-  const stored: unknown[] = [await payload.findGlobal(read)]
-  if (drafts) stored.push(await payload.findGlobal({ ...read, draft: true }))
-  for (const doc of stored) visit(doc as Record<string, unknown>)
+  // A global without drafts answers its stored copy to both.
+  for (const draft of [false, true]) {
+    const doc: unknown = await payload.findGlobal({ ...read, draft })
+    visit(doc as Record<string, unknown>)
+  }
 }
