@@ -99,7 +99,7 @@ const DrawerCell = ({ onOpen }: { onOpen: (id: number) => void }) => {
 const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
   // Memoized on the serialized declaration, which the client config holds by
   // reference: a fresh object here would reload the tree on every render.
-  const tab = useMemo(() => (field.admin?.custom ?? {}) as TreeTableTab, [field.admin?.custom])
+  const tab = useMemo(() => field.admin?.custom as TreeTableTab, [field.admin?.custom])
   const { collectionSlug, emptyLabel, levelField, newChildren, parentField, sort } = tab
   const { id, savedDocumentData } = useDocumentInfo()
   const { getTableState } = useServerFunctions()
@@ -140,41 +140,42 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
     setData(answer.data)
   }, [collectionSlug, getTableState, id, path, query, sort, subtree, t])
 
+  // ⚠ The tab's own `condition` starts with `hideUntilCreated`, so the field
+  // never renders on a create form: `id` is always a saved document's.
   useEffect(() => {
-    if (id) void load()
-  }, [id, load])
+    void load()
+  }, [load])
 
   const reread = () => void load()
-  const level = levelField === undefined ? undefined : savedDocumentData?.[levelField]
-  const actions =
-    id === null || id === undefined ? undefined : (
-      <>
-        {(newChildren ?? [])
-          // ⚠ The stored level, not the form's: a child created here names this id
-          // as its `parent`, which that field's `filterOptions` admits only against
-          // the level the row holds — never against an unsaved change to it.
-          .filter(({ under }) => !under || under.some((one) => one === level))
-          .map(({ label, params }) => (
-            <NewChildDocumentButton
-              collectionSlug={collectionSlug}
-              key={label}
-              label={label}
-              params={params}
-              parentId={id}
-            />
-          ))}
-        <Pill
-          aria-controls={`${path}-columns`}
-          aria-expanded={pickerOpen}
-          icon={<ChevronIcon direction={pickerOpen ? 'up' : 'down'} />}
-          onClick={() => setPickerOpen(!pickerOpen)}
-          pillStyle="light"
-          size="small"
-        >
-          {t('general:columns')}
-        </Pill>
-      </>
-    )
+  const level = savedDocumentData?.[levelField]
+  const actions = (
+    <>
+      {newChildren
+        // ⚠ The stored level, not the form's: a child created here names this id
+        // as its `parent`, which that field's `filterOptions` admits only against
+        // the level the row holds — never against an unsaved change to it.
+        .filter(({ under }) => under.some((one) => one === level))
+        .map(({ label, params }) => (
+          <NewChildDocumentButton
+            collectionSlug={collectionSlug}
+            key={label}
+            label={label}
+            params={params}
+            parentId={id!}
+          />
+        ))}
+      <Pill
+        aria-controls={`${path}-columns`}
+        aria-expanded={pickerOpen}
+        icon={<ChevronIcon direction={pickerOpen ? 'up' : 'down'} />}
+        onClick={() => setPickerOpen(!pickerOpen)}
+        pillStyle="light"
+        size="small"
+      >
+        {t('general:columns')}
+      </Pill>
+    </>
+  )
 
   // One status line answers every state but a drawn tree: loading, a refused
   // read, and a subtree with nothing in it.
