@@ -231,8 +231,7 @@ describe('readAnyLoginToken', () => {
   })
 
   it('refuses a token whose audience it does not verify', async () => {
-    // The kind is read off the audience *before* verifying, so this is the
-    // property that makes that safe: a relabelled audience fails the signature.
+    // A page link relabelled as a sign-in link: the audience is signed, so it fails.
     const [header, , signature] = (await signLinkToken(link, SECRET, NOW)).split('.')
     const relabelled = Buffer.from(
       JSON.stringify({ ...claims, aud: 'manager-signin', exp: NOW.getTime() / 1000 + 60 }),

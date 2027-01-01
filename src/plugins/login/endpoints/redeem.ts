@@ -3,7 +3,7 @@ import type { Endpoint } from 'payload'
 
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 
-import { preflight } from '../preflight'
+import { preflight, type RefusalReason } from '../preflight'
 import { recordReached } from '../reached'
 import { createSession, sessionCookie } from '../session'
 
@@ -12,8 +12,8 @@ export const REDEEM_PATH = '/redeem'
 /**
  * `POST /api/<slug>/redeem?token=…` — spend any delivered link for a session, and redirect.
  *
- * ⚠ **One route for both kinds, and the audiences stay separate.** Each kind's reader
- * verifies its own audience, so a page link cannot be spent as a sign-in link. What
+ * ⚠ **One route for both kinds, and the audiences stay separate.** The kind is read
+ * off the verified audience, so a page link cannot be spent as a sign-in link. What
  * differs by kind is {@link preflight}'s per-kind rules.
  *
  * ⚠ **`POST` is the whole defence against a mail scanner spending the token.** Defender
@@ -31,7 +31,7 @@ export function redeem(config: LoginCollectionConfig): Endpoint {
    * spent, deleted or ineligible are all `invalid`, because separating them would describe
    * our checks to whoever is probing them.
    */
-  const refuse = (reason: string) =>
+  const refuse = (reason: RefusalReason) =>
     new Response(null, {
       status: 302,
       headers: {
