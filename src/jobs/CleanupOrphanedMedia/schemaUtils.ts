@@ -569,7 +569,7 @@ export function extractIdsFromLexicalContent(
     if (id !== null) ids.add(id)
   }
 
-  if (contentObj.type === 'block' && isRecord(contentObj.fields)) {
+  if (contentObj.type === BLOCK_NODE && isRecord(contentObj.fields)) {
     const fields = contentObj.fields
     for (const blockRef of reference.lexicalFields?.get(String(fields.blockType)) ?? []) {
       for (const id of extractIdsFromDocument(fields, blockRef, targetCollection)) ids.add(id)

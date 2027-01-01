@@ -4,11 +4,6 @@
  * Driven through `handleEndpoints` **anonymously** — a manager who cannot sign
  * in is exactly who calls these endpoints, so the assertions cover what the
  * responses do *not* reveal as much as what they do.
- *
- * ⚠ **`activeManager()` is `_verified: true` on purpose, and every test that
- * asks for a LINK uses it.** An unaccepted manager is sent their invitation
- * instead (#839), so a bare `testData.createManager` would exercise
- * `manager-invite.int.spec.ts`'s flow while looking like this one.
  */
 import type { Payload } from 'payload'
 
@@ -430,23 +425,7 @@ describe('manager magic-link sign-in', () => {
       const before = await payload.findByID({ collection: 'managers', id: manager.id })
       expect(before._verified, 'the fixture is already verified — this proves nothing').toBeFalsy()
 
-      // ⚠ Minted here rather than requested. An unaccepted manager who ASKS for
-      // a link is sent their invitation instead (#839), so a sign-in token for
-      // one is only reachable from a link issued before the flag was cleared —
-      // which this route must still honour.
-      const stamp = new Date()
-      await payload.update({
-        collection: 'managers',
-        id: manager.id,
-        data: { magicLinkIssuedAt: stamp.toISOString() },
-      })
-      const token = await signSigninToken(
-        { collection: 'managers', issuedAt: stamp.getTime(), userId: manager.id },
-        payload.secret,
-        stamp,
-      )
-
-      const response = await consume(token)
+      const response = await consume(await linkTokenFor(manager.email))
       expect(response.status).toBe(302)
 
       const cookie = response.headers.get('Set-Cookie')

@@ -80,8 +80,8 @@ export function describeRefusal(status: number, location: null | string): string
     case 'link-expired':
       return 'The link has expired. Request a new one.'
     case 'invalid':
-      // The route answers `invalid` for a spent sign-in link too: it has no
-      // spent wording for that kind, and a newer link supersedes an older one.
+      // The route answers `invalid` for a spent sign-in link too, and a newer
+      // link supersedes an older one.
       return (
         'The server refused the link. It was already used, a newer link replaced it, ' +
         'or the account is inactive. Request a new one.'

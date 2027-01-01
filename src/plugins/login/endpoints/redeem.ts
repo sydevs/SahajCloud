@@ -27,9 +27,9 @@ export function redeem(config: LoginCollectionConfig): Endpoint {
 
   /**
    * Every refusal goes back to the page the link came from, which explains it and offers
-   * the form that fixes it. Only an authentic-but-elapsed token (and, where the kind says
-   * so, a spent one) is told apart: tampered, deleted or ineligible are all `invalid`,
-   * because separating them would describe our checks to whoever is probing them.
+   * the form that fixes it. Only an authentic-but-elapsed token is told apart: tampered,
+   * spent, deleted or ineligible are all `invalid`, because separating them would describe
+   * our checks to whoever is probing them.
    */
   const refuse = (reason: string) =>
     new Response(null, {

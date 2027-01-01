@@ -64,25 +64,17 @@ export async function deliveredLink(
   // Naming the account is no oracle: only an authentic token gets this far, and
   // whoever holds one was mailed at that address.
   const name = typeof account.name === 'string' ? account.name.trim() : ''
-  const who = name || account.email
   const address = name ? account.email : undefined
-  const confirmation = { actionUrl: redeemUrl(token), email: account.email }
 
-  switch (delivered.kind) {
-    case 'link':
-      return {
-        ...confirmation,
-        heading: `Sign in as ${who}`,
-        detail: [address, `opens “${delivered.claims.label}”`].filter(Boolean).join(' · '),
-        submitLabel: 'Continue',
-      }
-    case 'signin':
-      return {
-        ...confirmation,
-        heading: `Sign in as ${who}`,
-        detail: address,
-        submitLabel: 'Continue',
-      }
+  return {
+    actionUrl: redeemUrl(token),
+    email: account.email,
+    heading: `Sign in as ${name || account.email}`,
+    detail:
+      delivered.kind === 'link'
+        ? [address, `opens “${delivered.claims.label}”`].filter(Boolean).join(' · ')
+        : address,
+    submitLabel: 'Continue',
   }
 }
 

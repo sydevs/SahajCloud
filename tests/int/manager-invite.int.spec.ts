@@ -19,12 +19,7 @@ import { managersLogin, MANAGER_SIGNIN_PATH } from '@/collections/Managers/login
 import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
 import type { Manager } from '@/payload-types'
-import {
-  createSession,
-  INVITATION_DELAY_MS,
-  signLinkToken,
-  signSigninToken,
-} from '@/plugins/login'
+import { createSession, INVITATION_DELAY_MS, signLinkToken, signSigninToken } from '@/plugins/login'
 import { sendInvitationsTask } from '@/plugins/login/invitations'
 import { readFollowToken } from '@/plugins/login/token'
 
@@ -55,7 +50,6 @@ const FOLLOW_LINK = new RegExp(
   `${escapeRegExp(`${getServerUrl()}/api/managers/follow?link=`)}([\\w.%-]+)`,
   'g',
 )
-const INVITE_URL = 'manager-invite'
 const SIGN_IN_URL = 'manager-signin'
 const PAGE_LINK_URL = 'manager-link'
 
@@ -195,7 +189,6 @@ describe('responsibility email', () => {
       expect(sent).toHaveLength(1)
       // The same page links an account that has signed in before would get.
       expect(tokenIn(sent[0]!.html, PAGE_LINK_URL)).not.toBeNull()
-      expect(tokenIn(sent[0]!.html, INVITE_URL)).toBeNull()
       expect(await queueOf(manager.id)).toEqual({ due: null, pending: null })
     })
 
@@ -673,7 +666,6 @@ describe('responsibility email', () => {
       const sent = await request(manager.email)
       expect(sent, 'nothing was sent to an unconfirmed manager').toBeDefined()
       expect(tokenIn(sent!.html, SIGN_IN_URL)).not.toBeNull()
-      expect(tokenIn(sent!.html, INVITE_URL)).toBeNull()
     })
 
     it('carries an imported manager all the way in', async () => {

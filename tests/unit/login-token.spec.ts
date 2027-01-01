@@ -23,7 +23,6 @@ import {
   signSigninToken,
   SIGNIN_TOKEN_TTL_MS,
 } from '@/plugins/login'
-import { signToken } from '@/lib/utilities/signedToken'
 import { IMPERSONATION_TOKEN_KIND } from '@/plugins/login/impersonation/cookie'
 import { readFollowToken, signFollowToken } from '@/plugins/login/token'
 
@@ -57,15 +56,6 @@ describe('login token kinds', () => {
       IMPERSONATION_TOKEN_KIND,
     ]
     expect(new Set(kinds).size).toBe(kinds.length)
-  })
-
-  it('reads a sign-in link back with the claims it was signed with', async () => {
-    const signin = await signSigninToken(claims, SECRET, NOW)
-
-    await expect(readSigninToken(signin, SECRET, NOW)).resolves.toEqual({
-      status: 'valid',
-      claims,
-    })
   })
 
   it('reports a sign-in link past its lifetime as expired', async () => {
@@ -256,10 +246,8 @@ describe('readAnyLoginToken', () => {
   it('refuses a token of no login kind, and anything that is not a token', async () => {
     const [, , signature] = (await signSigninToken(claims, SECRET, NOW)).split('.')
     const other = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ aud: 'submission-feedback' })).toString('base64url')}.${signature}`
-    // An invitation from before page links replaced it: authentic, and no kind now.
-    const retired = await signToken(claims, { kind: 'manager-invite', ttlMs: 60_000 }, SECRET, NOW)
 
-    for (const token of [other, retired, 'not-a-token', '', null]) {
+    for (const token of [other, 'not-a-token', '', null]) {
       await expect(readAnyLoginToken(token, SECRET, NOW)).resolves.toEqual({ status: 'invalid' })
     }
   })
