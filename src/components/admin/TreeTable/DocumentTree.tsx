@@ -70,7 +70,7 @@ export function DocumentTree({
           label:
             'label' in field && field.label
               ? getTranslation(field.label, i18n)
-              : toWords(accessor.split('.').at(-1) ?? accessor),
+              : toWords(accessor.split('.').pop()!),
         })),
     ],
     [columns, docs, enableRowSelections, i18n],
