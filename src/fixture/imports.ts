@@ -32,6 +32,7 @@ export default fixture('imports', [
           eventId: 1_025_013,
           title: 'Fixture Quay Street Sitting',
           city: 'Fixture Saltmere',
+          regionId: REGION_IDS.citySecond,
         },
         {
           row: 3,
@@ -39,6 +40,7 @@ export default fixture('imports', [
           eventId: 1_025_014,
           title: 'Fixture Online Wind Down',
           city: 'Fixture Saltmere',
+          regionId: REGION_IDS.citySecond,
         },
       ],
     },
@@ -103,6 +105,7 @@ export default fixture('imports', [
           eventId: 1_025_010,
           title: 'Fixture Reed Lane Sitting',
           city: 'Fixture Harbourton',
+          regionId: ID.regions.city,
         },
         {
           row: 3,
@@ -110,6 +113,7 @@ export default fixture('imports', [
           eventId: 1_025_011,
           title: 'Fixture Mill Court Evening',
           city: 'Fixture Harbourton',
+          regionId: ID.regions.city,
         },
         {
           row: 4,
@@ -117,12 +121,14 @@ export default fixture('imports', [
           eventId: 1_025_012,
           title: 'Fixture Garden Morning',
           city: 'Fixture Harbourton',
+          regionId: ID.regions.city,
         },
         {
           row: 5,
           outcome: 'duplicate',
           title: 'Fixture Lantern Hall Repeat',
           city: 'Fixture Harbourton',
+          regionId: ID.regions.city,
           reasons: ['Repeats an existing class.'],
           duplicateOf: { eventId: 1_025_001, title: 'Fixture Thursday Evening Sitting' },
           values: {
@@ -171,7 +177,7 @@ export default fixture('imports', [
     },
     locales: { en: AFTER_RUN },
   },
-  // The run created the city its row's town had none of, listed above the classes.
+  // The run created the city its row's town had none of.
   // Its class was deleted after the import, so the event id names no row on purpose.
   {
     id: IMPORT_IDS.newCity,
@@ -189,6 +195,7 @@ export default fixture('imports', [
           eventId: 1_025_999,
           title: 'Fixture Well House Sitting',
           city: 'Fixture Wellspring',
+          regionId: REGION_IDS.cityEmpty,
         },
       ],
       createdRegions: [

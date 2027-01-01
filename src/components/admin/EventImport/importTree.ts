@@ -5,7 +5,10 @@ export interface ResultRow {
   status: ResultStatus
   eventId?: number
   title: string
+  /** The town as the file spells it. */
   city: string
+  /** The city region the row belongs to, where the run found one. */
+  regionId?: number
   /** The schedule in a few words (`scheduleSummary.ts`). */
   schedule: string
   /** Who looks after the class (`id` when there is a record to open), or null for nobody. */
@@ -24,45 +27,40 @@ export interface ResultRow {
   missingCity?: { name: string }
 }
 
-/** A city region the import created, as it stands now. */
+/** A city region rows belong to, as it stands now. */
 export interface RegionResultRow {
   id: number
-  name: string
-  /** The region it was filed under. */
-  parentName: string
-  /** Classes its rows created that still exist. */
-  classes: number
+  /** Absent for a deleted city the import did not create. */
+  name?: string
   /** Deleted since the import. */
   removed: boolean
-  /** The file's rows whose classes were filed under it. */
-  rows: number[]
+  /** Set where the import created this city. */
+  created?: {
+    /** The region it was filed under. */
+    parentName: string
+    /** Classes its rows created that still exist. */
+    classes: number
+  }
 }
 
 /**
- * The group a row with no city at all sits in.
+ * The id of the group for rows that name no city.
  *
- * ⚠ Every city line's id starts `city-`, because a class line's is
- * `<status>-<file row>` and the two share one namespace: a deleted created city
- * and a deleted class would otherwise collide on `removed-<n>`.
+ * ⚠ Every city line's id starts `city-`. A class line's is `<status>-<row>`, so
+ * a deleted city would otherwise share `removed-<n>` with a deleted class.
  */
 const NO_CITY = 'city-none'
 
-/**
- * A city of the import's tree: the line its rows are filed under.
- *
- * `cityId` is also this line's own id, which is what the table draws as a row's
- * `data-id` — so a city the run created and has since lost carries the prefix
- * the stylesheet greys out.
- */
+/** The line a city's rows sit under. Its `cityId` is its own row id too. */
 export type ImportCityLine = {
-  /** Set where the import created this city. */
-  city?: RegionResultRow
   cityId: string
   kind: 'city'
   name: string
+  /** Absent where no row of the group found a city region. */
+  region?: RegionResultRow
 }
 
-/** One row of the file, under the city line it is filed in. */
+/** One row of the file, under its city's line. */
 type ImportClassLine = {
   cityId: string
   kind: 'class'
@@ -71,41 +69,33 @@ type ImportClassLine = {
 
 type ImportTreeLine = ImportCityLine | ImportClassLine
 
-/**
- * Every row of the file under the city it was filed in, in file order.
- *
- * A created city is found from the rows it took, never from its own name: an
- * editor may have renamed it since the run, and the file still says what it
- * said.
- */
+/** Every row of the file under its city, both in file order. */
 export function importTreeLines(
   rows: readonly ResultRow[],
   regions: readonly RegionResultRow[],
 ): ImportTreeLine[] {
-  const createdByRow = new Map<number, RegionResultRow>()
-  for (const region of regions) for (const row of region.rows) createdByRow.set(row, region)
-  // ⚠ A created city holds only the rows that made a class, and the city is
-  // created before the checks that refuse one — so a refused row in a town the
-  // run had already made a city for would open a second group. The file's own
-  // spelling, taken from the rows that matched, reaches it.
-  const createdByTown = new Map<string, RegionResultRow>()
-  for (const row of rows) {
-    const city = createdByRow.get(row.row)
-    if (city && row.city) createdByTown.set(row.city, city)
-  }
+  const regionById = new Map(regions.map((region) => [region.id, region]))
+  // A row refused before its address was looked up knows only the town as typed,
+  // so it joins the rows that spell it the same way.
+  const regionIdByTown = new Map(
+    rows.flatMap(({ city, regionId }) =>
+      city && regionId !== undefined ? [[city, regionId] as const] : [],
+    ),
+  )
 
   const lines: ImportTreeLine[] = []
   const grouped = new Set<string>()
   for (const row of rows) {
-    const city = createdByRow.get(row.row) ?? (row.city ? createdByTown.get(row.city) : undefined)
-    const cityId = city
-      ? `city-${city.removed ? 'removed' : 'region'}-${city.id}`
+    const regionId = row.regionId ?? regionIdByTown.get(row.city)
+    const region = regionId === undefined ? undefined : regionById.get(regionId)
+    const cityId = region
+      ? `city-${region.removed ? 'removed' : 'region'}-${region.id}`
       : row.city
         ? `city-named-${row.city}`
         : NO_CITY
     if (!grouped.has(cityId)) {
       grouped.add(cityId)
-      lines.push({ city, cityId, kind: 'city', name: city?.name ?? row.city })
+      lines.push({ cityId, kind: 'city', name: region?.name ?? row.city, region })
     }
     lines.push({ cityId, kind: 'class', row })
   }

@@ -8,8 +8,8 @@ describe('buildResults', () => {
   it('lists every row in spreadsheet order, created with its class and skipped with why', () => {
     const rows = buildResults(
       [
-        { row: 4, values: values('Four'), eventId: 104 },
-        { row: 1, values: values('One'), eventId: 101 },
+        { row: 4, values: values('Four'), eventId: 104, regionId: 7 },
+        { row: 1, values: values('One'), eventId: 101, regionId: 7 },
       ],
       [
         { row: 2, reasons: ['the address could not be found'], values: values('Two') },

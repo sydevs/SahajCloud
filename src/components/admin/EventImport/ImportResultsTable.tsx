@@ -73,15 +73,14 @@ const lines = (parts: readonly React.ReactNode[]) =>
  * signed-in manager, so their own access to each class decides what is allowed.
  *
  * ⚠ **Not Payload's `RelationshipTable`.** That table lists one collection's
- * documents, and half these rows — the skipped ones — never became a document,
- * which is why the tree is keyed by the file's own rows rather than by ids.
+ * documents, and a skipped row never became one.
  */
 export const ImportResultsTable: React.FC<{
   description: string
   importId: number | string
   label: StaticLabel | undefined
   path: string
-  /** The city regions the run created, each a parent row over its classes. */
+  /** The city regions the rows belong to. */
   regions: RegionResultRow[]
   rows: ResultRow[]
   /** The skipped rows as a file to fix and upload again, or null for none. */
@@ -298,9 +297,9 @@ export const ImportResultsTable: React.FC<{
             accessor: 'title',
             cells: cells(
               ({ eventId, title }) => (eventId ? eventLink(eventId, title) : title || '—'),
-              ({ city, name }) =>
-                city && !city.removed ? (
-                  <regionDrawer.Trigger id={city.id}>{name}</regionDrawer.Trigger>
+              ({ name, region }) =>
+                region && !region.removed ? (
+                  <regionDrawer.Trigger id={region.id}>{name}</regionDrawer.Trigger>
                 ) : (
                   name
                 ),
@@ -312,8 +311,13 @@ export const ImportResultsTable: React.FC<{
             accessor: 'details',
             cells: cells(
               ({ schedule }) => schedule,
-              ({ city }) =>
-                city ? lines([`Filed under ${city.parentName}`, classes(city.classes)]) : null,
+              ({ region }) =>
+                region?.created
+                  ? lines([
+                      `Filed under ${region.created.parentName}`,
+                      classes(region.created.classes),
+                    ])
+                  : null,
             ),
             heading: 'Details',
           },
@@ -332,9 +336,10 @@ export const ImportResultsTable: React.FC<{
           },
           {
             accessor: 'status',
-            cells: cells(statusOf, ({ city }) =>
-              city ? (city.removed ? 'Deleted after the import' : 'Created by this import') : null,
-            ),
+            cells: cells(statusOf, ({ region }) => {
+              if (region?.removed) return 'Deleted after the import'
+              return region?.created ? 'Created by this import' : null
+            }),
             heading: 'Status',
           },
         ]}
@@ -342,7 +347,9 @@ export const ImportResultsTable: React.FC<{
         treeColumn="title"
       />
       <FieldDescription
-        description={regions.length > 0 ? `${description} ${CREATED_CITIES}` : description}
+        description={
+          regions.some(({ created }) => created) ? `${description} ${CREATED_CITIES}` : description
+        }
         path={path}
       />
       <eventDrawer.Drawer onDelete={refresh} onSave={refresh} />

@@ -127,7 +127,11 @@ const MAIN_FIELDS: Field[] = [
         outcome: z.enum(['created', 'duplicate', 'error']),
         eventId: z.int().optional().describe('The class the row created.'),
         title: z.string(),
-        city: z.string(),
+        city: z.string().describe('The town as the file spells it.'),
+        regionId: z
+          .int()
+          .optional()
+          .describe('The city region the row belongs to, absent where the run never found one.'),
         reasons: z.array(z.string()).optional().describe('Why a skipped row was skipped.'),
         duplicateOf: z
           .strictObject({

@@ -43,7 +43,14 @@ export type EventImportResults = {
    */
   eventId?: number;
   title: string;
+  /**
+   * The town as the file spells it.
+   */
   city: string;
+  /**
+   * The city region the row belongs to, absent where the run never found one.
+   */
+  regionId?: number;
   /**
    * Why a skipped row was skipped.
    */
