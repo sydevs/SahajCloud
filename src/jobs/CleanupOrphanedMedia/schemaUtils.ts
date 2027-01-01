@@ -310,11 +310,15 @@ const BLOCK_NODE = 'block'
  */
 function lexicalBlocks(editor: unknown): Block[] {
   const features = (editor as Partial<LexicalRichTextAdapter> | null)?.editorConfig?.features
-  if (features?.enabledFeatures?.includes('blocks') === false) return []
 
   // Asked with no node, as Payload's own import map asks: every block the editor accepts.
   const ask = (node: string) => features?.getSubFields?.get(node)?.({} as never)
   const blocks = ask(BLOCK_NODE)
+  // ⚠ The node is asked first, and the feature list only settles an editor no resolver
+  // answered for: a renamed blocks feature still resolves `block`, and reading the list
+  // alone read that editor as blockless.
+  if (blocks === undefined && features?.enabledFeatures?.includes('blocks') === false) return []
+
   const isBlocks = (field: Field): field is BlocksField => field.type === 'blocks'
   if (blocks?.every(isBlocks) && !ask('inlineBlock')?.length) {
     return blocks.flatMap((field) => field.blocks)

@@ -144,6 +144,32 @@ describe('discoverReferencesForCollection, Lexical blocks', () => {
     expect(walk([richText({ features: blockless })])[0].lexicalFields).toEqual(new Map())
   })
 
+  it('reads what the block node answers for, whatever the blocks feature is named', () => {
+    // ⚠ A renamed blocks feature still resolves `block`. Settled off `enabledFeatures`
+    // first, this editor read as blockless and every block reference went unprotected.
+    const renamed = {
+      features: {
+        enabledFeatures: ['blocksV2'],
+        getSubFields: new Map([
+          [
+            'block',
+            () => [
+              {
+                name: 'lexical_blocks',
+                type: 'blocks',
+                blocks: [{ slug: 'layout', fields: [media] }],
+              },
+            ],
+          ],
+        ]),
+      },
+    }
+
+    expect(walk([richText(renamed)])[0].lexicalFields).toEqual(
+      new Map([['layout', [reference('media', [])]]]),
+    )
+  })
+
   it('throws where an editor holds blocks it cannot read', () => {
     const answering = (node: string, fields: unknown[]) => ({
       features: { enabledFeatures: ['blocks'], getSubFields: new Map([[node, () => fields]]) },
