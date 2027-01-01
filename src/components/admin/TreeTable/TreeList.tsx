@@ -9,38 +9,27 @@ import { hasFilter } from './config'
 import { DocumentTree } from './DocumentTree'
 
 /**
- * A nested collection's list view, with Payload's table drawn as a tree.
- *
- * Only the table is ours: `DefaultListView` renders the header, search,
- * filters, column picker, bulk actions and trash view, and puts our node where
- * its own table went — inside the providers the picker and row selection read.
- *
- * The rows are the page Payload already fetched, so the collection raises its
- * `admin.pagination.defaultLimit` to hold its whole tree.
+ * Payload's list view with a tree in place of its table. The header, search,
+ * filters, column picker, bulk actions and trash view stay Payload's.
  */
 export const TreeList = ({
   parentById,
   ...props
 }: ListViewClientProps & {
-  /** Each row's parent, which the list's own read does not select. */
+  /** Each document's parent, read by `TreeListView`. */
   parentById: Record<string, null | number | string>
 }) => {
-  const { data, isGroupingBy, query } = useListQuery()
+  const { data, query } = useListQuery()
   const { isInDrawer } = useListDrawerContext()
   const parentOf = useCallback(
     (doc: PaginatedDocs['docs'][number]) => parentById[String(doc.id)] ?? null,
     [parentById],
   )
 
-  // Payload's own flat, paged table wherever a tree cannot answer: a search or
-  // filter whose matches need parents that do not match, a grouped list drawn
-  // one table per group, the trash, and a drawer picking a single document.
+  // Payload's own flat table in a picker drawer, in the trash, and for a search
+  // or filter, whose matches a collapsed parent could hide.
   const flat =
-    isInDrawer ||
-    isGroupingBy ||
-    props.viewType !== 'list' ||
-    Boolean(query?.search) ||
-    hasFilter(query?.where)
+    isInDrawer || props.viewType !== 'list' || Boolean(query?.search) || hasFilter(query?.where)
 
   return (
     <DefaultListView

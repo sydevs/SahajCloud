@@ -34,8 +34,8 @@ describe('Regions child tabs: recursive descendants', () => {
   /**
    * What the Regions & Cities tab reads, as the manager reading it.
    *
-   * The declaration is read off the booted config rather than restated, so this
-   * asks the database exactly the question `TreeTableField` asks it.
+   * The tab's declaration is read off the booted config, so this asks the
+   * database the same question `TreeTableField` does.
    */
   const areasTab = (): TreeTableTab => {
     const find = (fields: Field[]): Field | undefined => {

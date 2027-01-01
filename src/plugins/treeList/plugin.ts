@@ -1,14 +1,6 @@
 import type { CollectionConfig, Plugin } from 'payload'
 
-import type { TreeListConfig } from '@/components/admin/TreeTable/config'
-
-/**
- * The page a tree is drawn from: the tree draws the rows Payload already
- * fetched, so one page holds the whole collection. Above this the list pages,
- * and a row whose parent fell on another page is drawn at the top level.
- */
-// shortcut: 500, measured at 2.74 s against 628 regions; raise it when a collection outgrows it.
-const TREE_PAGE = { defaultLimit: 500, limits: [25, 50, 100, 250, 500] }
+import { TREE_LIMIT, type TreeListConfig } from '@/components/admin/TreeTable/config'
 
 const TREE_LIST_VIEW = '@/components/admin/TreeTable/TreeListView'
 
@@ -21,10 +13,11 @@ function withTreeList(collection: CollectionConfig): CollectionConfig {
     ...collection,
     admin: {
       ...collection.admin,
-      // What bounds the read that page costs: without it Payload selects every
-      // field of every row.
+      // Read only the columns shown: otherwise Payload reads every field of every row.
       enableListViewSelectAPI: true,
-      pagination: TREE_PAGE,
+      // One size on offer, because Payload remembers each manager's choice and a
+      // smaller page would split the tree.
+      pagination: { defaultLimit: TREE_LIMIT, limits: [TREE_LIMIT] },
       components: {
         ...components,
         views: {
@@ -37,12 +30,10 @@ function withTreeList(collection: CollectionConfig): CollectionConfig {
 }
 
 /**
- * The list consequences of `admin.custom.tree`, applied together.
+ * Draws the list of every collection declaring `admin.custom.tree` as a tree.
  *
- * Three values have to hold at once — the view, the page size and the select
- * API — and a collection declaring them one at a time can half-apply the set:
- * the tree without the page size is ten rows, and the view without the
- * declaration throws. So a collection declares the tree and nothing else.
+ * A plugin, because the view, the page size and the select API only work
+ * together: a collection declares the tree, and gets all three.
  */
 export const treeListPlugin: Plugin = (config) => ({
   ...config,

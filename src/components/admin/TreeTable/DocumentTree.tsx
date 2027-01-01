@@ -2,21 +2,21 @@
 
 import type { Column, PaginatedDocs } from 'payload'
 
-import { getTranslation } from '@payloadcms/translations'
-import { SelectAll, SelectRow, useConfig, useTranslation } from '@payloadcms/ui'
-import { toWords } from 'payload/shared'
+import { FieldLabel, SelectAll, SelectRow, useConfig } from '@payloadcms/ui'
 import { type ReactNode, useMemo } from 'react'
 
 import type { StackedColumn } from '@/components/admin/helpers/stackedTable'
 
 import { TreeTable, type TreeTableRow } from './TreeTable'
 
+/** Past this many documents the tree starts collapsed to its top level. */
+const OPEN_UP_TO = 50
+
 /**
  * One collection's documents as a tree, drawn from the cells Payload rendered.
  *
- * `columnState` carries no selection column — `renderTable` unshifts that onto
- * the table it builds, not onto the state — so the tree adds it back, and names
- * the column it indents rather than counting to it.
+ * Payload adds its checkbox column to the table it builds, not to
+ * `columnState`, so this adds one too.
  */
 export function DocumentTree({
   actions,
@@ -31,11 +31,10 @@ export function DocumentTree({
   columns: Column[]
   docs: PaginatedDocs['docs']
   enableRowSelections?: boolean
-  /** Which row this one sits under, wherever the caller read that from. */
+  /** The id of a document's parent, or null for none. */
   parentOf: (doc: PaginatedDocs['docs'][number]) => null | number | string
 }) {
   const { getEntityConfig } = useConfig()
-  const { i18n } = useTranslation()
   const useAsTitle = getEntityConfig({ collectionSlug })?.admin?.useAsTitle ?? 'id'
 
   const rows: TreeTableRow[] = useMemo(
@@ -65,15 +64,13 @@ export function DocumentTree({
           accessor,
           cells: renderedCells,
           heading: Heading,
-          // The heading is a sort control, so the stacked layout has no text to
-          // name each cell by. Payload labels that control the same way.
-          label:
-            'label' in field && field.label
-              ? getTranslation(field.label, i18n)
-              : toWords(accessor.split('.').pop()!),
+          // The heading is a sort control, so the phone layout needs the plain name.
+          label: (
+            <FieldLabel as="span" label={('label' in field && field.label) || accessor} unstyled />
+          ),
         })),
     ],
-    [columns, docs, enableRowSelections, i18n],
+    [columns, docs, enableRowSelections],
   )
 
   return (
@@ -81,9 +78,9 @@ export function DocumentTree({
       actions={actions}
       columns={treeColumns}
       rows={rows}
-      // Payload's own first column, not the tree's: with row selections on the
-      // tree's first is `_select`, and the chevron belongs beside a name.
-      treeColumn={columns.find(({ active }) => active)?.accessor ?? ''}
+      startCollapsed={docs.length > OPEN_UP_TO}
+      // The first column after the checkboxes.
+      treeColumn={columns.find(({ active }) => active)?.accessor}
     />
   )
 }

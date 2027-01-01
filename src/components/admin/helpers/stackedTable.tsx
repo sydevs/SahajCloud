@@ -27,10 +27,10 @@ export type StackedColumn = {
   cells: ReactNode[]
   heading: ReactNode
   /**
-   * What these cells are called once stacked, where `heading` is not the plain
-   * text to use — a heading that is a node names nothing on its own.
+   * What these cells are called once stacked, where `heading` is a control
+   * rather than the plain name.
    */
-  label?: string
+  label?: ReactNode
 }
 
 /**

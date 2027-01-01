@@ -1,12 +1,11 @@
 /**
- * What `treeListPlugin` applies, and what it leaves alone. The three values it
- * sets have to hold together: a tree without the page size is ten rows, and
- * the view without the declaration throws on `.tree`.
+ * What `treeListPlugin` applies, and what it leaves alone.
  */
 import type { CollectionConfig, Config } from 'payload'
 
 import { describe, expect, it } from 'vitest'
 
+import { TREE_LIMIT } from '@/components/admin/TreeTable/config'
 import { treeListPlugin } from '@/plugins/treeList'
 
 const built = (collection: Partial<CollectionConfig>): CollectionConfig => {
@@ -22,7 +21,8 @@ describe('treeListPlugin', () => {
     expect(admin?.components?.views?.list).toEqual({
       Component: '@/components/admin/TreeTable/TreeListView',
     })
-    expect(admin?.pagination?.defaultLimit).toBe(500)
+    // One size on offer: a smaller page would split the tree.
+    expect(admin?.pagination).toEqual({ defaultLimit: TREE_LIMIT, limits: [TREE_LIMIT] })
     expect(admin?.enableListViewSelectAPI).toBe(true)
   })
 

@@ -6,13 +6,12 @@ import { relationId } from '@/lib/utilities/relationId'
 import { TreeList } from './TreeList'
 
 /**
- * The server half of a nested collection's tree list: which row sits under which.
- *
- * Everything else the view needs is already a client prop, and only those are
- * passed on: a collection config or a locale reaching a client component throws.
+ * The list view of a collection that declares `admin.custom.tree`: reads each
+ * listed document's parent, and hands the rest to `TreeList`.
  */
 const TreeListView = async ({
-  // Server props, none of which crosses to the client.
+  // ⚠ Server props, each named so `clientProps` leaves it out: a collection
+  // config or a locale reaching a client component throws.
   collectionConfig,
   data,
   documentSubViewType: _documentSubViewType,
@@ -29,21 +28,17 @@ const TreeListView = async ({
   ...clientProps
 }: ListViewServerProps) => {
   const { parentField } = (collectionConfig.admin.custom as TreeListConfig).tree
-  // ⚠ The list's own read selects the columns it shows and nothing else
-  // (`transformColumnsToSelect`, under `admin.enableListViewSelectAPI`), so no
-  // row it hands the view carries a parent — and without that flag the read
-  // would carry every column of every row instead.
+  // ⚠ The list's own read selects only the columns it shows
+  // (`admin.enableListViewSelectAPI`), so its rows carry no parent.
   const ids = (data?.docs ?? []).map((doc: { id: number | string }) => doc.id)
   const { docs } = ids.length
     ? await payload.find({
         collection: clientProps.collectionSlug,
         depth: 0,
-        // The list's own read passes this, so a drafted move nests where the draft says.
+        // As the list's own read does, so a drafted move shows under its new parent.
         draft: true,
-        // ⚠ The admin locale, as the list's own read names it: a role gate is
-        // per-locale, and a read naming none resolves the default — denying a
-        // manager whose roles live elsewhere, who would then see a flat list
-        // (#701, `docs/rules/access.md`).
+        // ⚠ Roles are per-locale: without this, a manager with no role in the
+        // default locale is refused the parents (#701, `docs/rules/access.md`).
         locale: locale?.code as TypedLocale | undefined,
         overrideAccess: false,
         pagination: false,

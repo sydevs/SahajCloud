@@ -365,8 +365,7 @@ const payloadConfig = (overrides?: Partial<Config>) => {
       // `_status` as a pill in the lists of every collection with drafts. After every plugin
       // that adds a collection.
       draftStatusPlugin,
-      // The list view, page size and select API of every collection declaring
-      // `admin.custom.tree`, applied as one set (`src/plugins/treeList`).
+      // The list of every collection declaring `admin.custom.tree`, drawn as a tree.
       treeListPlugin,
       // Passwordless sign-in (#837): the magic-link field, plus the request and
       // consume endpoints for every collection the option names. `managersLoginHere`

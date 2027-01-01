@@ -38,12 +38,12 @@ A `join` resolves one reverse lookup, so a tab that must list rows reached throu
 
 ### A tree of one collection — `TreeTable`
 
-Payload 3 has no tree table: a list or join table orders rows by a sort alone, and `plugin-nested-docs` ships hooks and fields, no view. `TreeTable` (`src/components/admin/TreeTable/`) draws one, through `StackedTable`, and `EventImport/importTree.ts` is the caller whose rows never became documents.
+Payload 3 has no tree table: a list or join table orders rows by a sort alone, and `plugin-nested-docs` ships hooks and fields, no view. `TreeTable` (`src/components/admin/TreeTable/`) draws one from rendered cells, through `StackedTable`. An import's results use it directly (`EventImport/importTree.ts`), because a skipped row never became a document.
 
-`DocumentTree` is the adapter for a collection's own `columnState`, and two surfaces mount it:
+`DocumentTree` feeds it a collection's own `columnState`, in two places:
 
-- **A list view** (`TreeListView`, `TreeList.tsx`), which a collection gets by declaring `admin.custom.tree` — `treeListPlugin` applies the view, the page size and the select API together from that one field.
-- **A document tab** (`TreeTableField.tsx`, `config.ts`), a `ui` field configured by its own `admin.custom`.
+- **A list view** (`TreeListView`, `TreeList.tsx`), which a collection gets by declaring `admin.custom.tree` (`treeListPlugin`). ⚠ It has one page size, `TREE_LIMIT`: Payload remembers a manager's choice, and a smaller page would split the tree.
+- **A document tab** (`TreeTableField.tsx`, `config.ts`), a `ui` field configured by its own `admin.custom`, on a collection that declares `admin.custom.tree`.
 
 ⚠ **`ColumnSelector` cannot be imported here.** It is absent from `@payloadcms/ui`'s barrel, and reaching it at `@payloadcms/ui/elements/ColumnSelector` resolves a **second** copy of the table-columns context: it then reads no columns and renders nothing, with no error. `TreeTableField` draws the picker from `useTableColumns()` and the barrel's own `PillSelector` instead. Check the barrel before reaching for a subpath whenever a component reads context.
 

@@ -1,6 +1,6 @@
 'use client'
 
-import type { Column, PaginatedDocs, Sort, UIFieldClientComponent, Where } from 'payload'
+import type { CollectionSlug, Column, PaginatedDocs, Sort, UIFieldClientComponent } from 'payload'
 
 import {
   AnimateHeight,
@@ -12,6 +12,7 @@ import {
   PillSelector,
   TableColumnsProvider,
   useCellProps,
+  useConfig,
   useDocumentInfo,
   useServerFunctions,
   useTableColumns,
@@ -23,7 +24,7 @@ import {
   transformColumnsToPreferences,
   transformColumnsToSearchParams,
 } from 'payload/shared'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { fieldId } from '@/components/admin/helpers/fieldId'
 import { linkButtonClass } from '@/components/admin/helpers/LinkButton'
@@ -32,22 +33,11 @@ import { useDrawerLink } from '@/components/admin/helpers/useDrawerLink'
 import { NewChildDocumentButton } from '@/components/admin/NewChildDocumentButton'
 import { relationId } from '@/lib/utilities/relationId'
 
-import { subtreeWhere, type TreeTableTab } from './config'
+import { subtreeWhere, TREE_LIMIT, type TreeListConfig, type TreeTableTab } from './config'
 import { DocumentTree } from './DocumentTree'
 import styles from './TreeTable.module.css'
 
-/**
- * How many descendants one tab draws.
- * shortcut: a larger subtree is cut off, raise it when a region holds one.
- */
-const SUBTREE_LIMIT = 500
-
-/**
- * ⚠ **Payload's `ColumnSelector` is not reachable from here.** It is not in
- * `@payloadcms/ui`'s barrel, and at `@payloadcms/ui/elements/…` it resolves a
- * second copy of the table-columns context: it reads no columns and renders
- * nothing, silently. Everything it needs is in the context already.
- */
+/** ⚠ Payload's `ColumnSelector` renders nothing if imported here (`docs/rules/admin-ui.md`). */
 const ColumnPicker = ({ collectionSlug }: { collectionSlug: string }) => {
   const { columns, moveColumn, toggleColumn } = useTableColumns()
   const pills = (columns ?? [])
@@ -92,27 +82,26 @@ const DrawerCell = ({ onOpen }: { onOpen: (id: number) => void }) => {
 }
 
 /**
- * Every descendant of this document, as a tree, with the column picker and the
- * sorting of the collection's own list. Read from the browser, so a save or a
- * delete in the drawer redraws the tree without reloading the form around it.
+ * Every descendant of this document as a tree, with a column picker and
+ * sorting. Read from the browser, so a save or a delete in the drawer redraws
+ * the tree without reloading the form around it.
  */
 const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
-  // Memoized on the serialized declaration, which the client config holds by
-  // reference: a fresh object here would reload the tree on every render.
-  const tab = useMemo(() => field.admin?.custom as TreeTableTab, [field.admin?.custom])
-  const { collectionSlug, emptyLabel, levelField, newChildren, parentField, sort } = tab
-  const { id, savedDocumentData } = useDocumentInfo()
+  const tab = field.admin?.custom as TreeTableTab
+  const { emptyLabel, levelField, newChildren, sort } = tab
+  const { collectionSlug: documentSlug, id, savedDocumentData } = useDocumentInfo()
+  const collectionSlug = documentSlug as CollectionSlug
+  const { getEntityConfig } = useConfig()
+  const { parentField } = (getEntityConfig({ collectionSlug }).admin.custom as TreeListConfig).tree
   const { getTableState } = useServerFunctions()
   const { t } = useTranslation()
   const { Drawer, open } = useDrawerLink(collectionSlug)
 
-  const [columnState, setColumnState] = useState<Column[]>()
-  const [data, setData] = useState<PaginatedDocs>()
+  const [table, setTable] = useState<{ columns: Column[]; data: PaginatedDocs }>()
   const [failure, setFailure] = useState<string>()
   const [query, setQuery] = useState<{ columns?: string[]; sort?: Sort }>()
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  const subtree = useMemo<Where>(() => subtreeWhere(tab, id!), [tab, id])
   const parentOf = useCallback(
     (doc: PaginatedDocs['docs'][number]) => relationId(doc[parentField]),
     [parentField],
@@ -124,9 +113,10 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
       columns: transformColumnsToPreferences(query?.columns),
       enableRowSelections: false,
       orderableFieldName: undefined as unknown as string,
-      // Keyed on this tab, so its saved columns are not the collection list's.
+      // ⚠ Payload saves the columns and sort under this key. Without it they
+      // would overwrite the manager's choices for the collection's own list.
       parent: { collectionSlug, id: id!, joinPath: path },
-      query: { limit: SUBTREE_LIMIT, sort: query?.sort ?? sort, where: subtree },
+      query: { limit: TREE_LIMIT, sort: query?.sort ?? sort, where: subtreeWhere(tab, id!) },
       tableAppearance: 'condensed',
     })
     // ⚠ The server function answers `undefined` for a thrown call and `null`
@@ -136,9 +126,8 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
       return
     }
     setFailure(undefined)
-    setColumnState(answer.state)
-    setData(answer.data)
-  }, [collectionSlug, getTableState, id, path, query, sort, subtree, t])
+    setTable({ columns: answer.state, data: answer.data })
+  }, [collectionSlug, getTableState, id, path, query, sort, t, tab])
 
   // ⚠ The tab's own `condition` starts with `hideUntilCreated`, so the field
   // never renders on a create form: `id` is always a saved document's.
@@ -148,22 +137,22 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
 
   const reread = () => void load()
   const level = savedDocumentData?.[levelField]
+  // ⚠ The stored level, not the form's: a new child is checked against its
+  // parent's stored level, never an unsaved change to it.
+  const newButtons = newChildren
+    .filter(({ under }) => under.some((one) => one === level))
+    .map(({ label, params }) => (
+      <NewChildDocumentButton
+        collectionSlug={collectionSlug}
+        key={label}
+        label={label}
+        params={params}
+        parentId={id!}
+      />
+    ))
   const actions = (
     <>
-      {newChildren
-        // ⚠ The stored level, not the form's: a child created here names this id
-        // as its `parent`, which that field's `filterOptions` admits only against
-        // the level the row holds — never against an unsaved change to it.
-        .filter(({ under }) => under.some((one) => one === level))
-        .map(({ label, params }) => (
-          <NewChildDocumentButton
-            collectionSlug={collectionSlug}
-            key={label}
-            label={label}
-            params={params}
-            parentId={id!}
-          />
-        ))}
+      {newButtons}
       <Pill
         aria-controls={`${path}-columns`}
         aria-expanded={pickerOpen}
@@ -177,60 +166,46 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
     </>
   )
 
-  // One status line answers every state but a drawn tree: loading, a refused
-  // read, and a subtree with nothing in it.
-  const status =
-    !columnState || !data ? (failure ?? t('general:loading')) : data.docs.length ? null : emptyLabel
-
-  // A cut subtree otherwise reads as a missing city, with nothing to say so.
-  const cut =
-    data && data.totalDocs > SUBTREE_LIMIT
-      ? `Showing the first ${SUBTREE_LIMIT} of ${data.totalDocs}.`
-      : null
-
-  const body =
-    status === null ? (
-      <ListQueryProvider
-        data={data!}
-        modifySearchParams={false}
-        onQueryChange={setQuery}
-        query={{
-          // Payload's own spelling, which marks an inactive column with a `-`.
-          columns: transformColumnsToSearchParams(columnState!),
-          limit: SUBTREE_LIMIT,
-          sort: query?.sort ?? sort,
-        }}
-      >
-        <TableColumnsProvider
-          collectionSlug={collectionSlug}
-          columnState={columnState!}
-          LinkedCellOverride={<DrawerCell onOpen={open} />}
-        >
-          <AnimateHeight height={pickerOpen ? 'auto' : 0} id={`${path}-columns`}>
-            <div className={styles.columns}>
-              <ColumnPicker collectionSlug={collectionSlug} />
-            </div>
-          </AnimateHeight>
-          <DocumentTree
-            actions={actions}
-            collectionSlug={collectionSlug}
-            columns={columnState!}
-            docs={data!.docs}
-            parentOf={parentOf}
-          />
-        </TableColumnsProvider>
-      </ListQueryProvider>
-    ) : (
-      <>
-        <div className={styles.toolbar}>{actions}</div>
-        <p className={styles.status}>{status}</p>
-      </>
-    )
+  const hasRows = Boolean(table?.data.docs.length)
+  const status = failure ?? (!table ? t('general:loading') : hasRows ? null : emptyLabel)
 
   return (
     <div className="field-type" id={fieldId(path)} style={mergeFieldStyles(field.admin)}>
-      {body}
-      {cut && <p className={styles.status}>{cut}</p>}
+      {table && hasRows ? (
+        <ListQueryProvider
+          data={table.data}
+          modifySearchParams={false}
+          onQueryChange={setQuery}
+          query={{
+            // Payload's own spelling, which marks an inactive column with a `-`.
+            columns: transformColumnsToSearchParams(table.columns),
+            limit: TREE_LIMIT,
+            sort: query?.sort ?? sort,
+          }}
+        >
+          <TableColumnsProvider
+            collectionSlug={collectionSlug}
+            columnState={table.columns}
+            LinkedCellOverride={<DrawerCell onOpen={open} />}
+          >
+            <AnimateHeight height={pickerOpen ? 'auto' : 0} id={`${path}-columns`}>
+              <div className={styles.columns}>
+                <ColumnPicker collectionSlug={collectionSlug} />
+              </div>
+            </AnimateHeight>
+            <DocumentTree
+              actions={actions}
+              collectionSlug={collectionSlug}
+              columns={table.columns}
+              docs={table.data.docs}
+              parentOf={parentOf}
+            />
+          </TableColumnsProvider>
+        </ListQueryProvider>
+      ) : (
+        <div className={styles.toolbar}>{newButtons}</div>
+      )}
+      {status && <p className={styles.status}>{status}</p>}
       <Drawer onDelete={reread} onSave={reread} />
     </div>
   )

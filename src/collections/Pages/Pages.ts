@@ -23,9 +23,7 @@ export const Pages: CollectionConfig = {
     group: 'Content',
     useAsTitle: 'title',
     defaultColumns: ['title', '_status'],
-    // Draws the list as a tree, and carries the page size and the select API
-    // that go with one (`treeListPlugin`). Read on the server, so it is
-    // `admin.custom` rather than a client prop.
+    // Draws the list as a tree (`treeListPlugin`).
     custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
     livePreview: {
       // The real page, not a preview route: `buildPageWebPath` is the composer

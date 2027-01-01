@@ -75,15 +75,11 @@ export const Regions: CollectionConfig = {
     group: 'Classes',
     useAsTitle: 'label',
     defaultColumns: ['label', 'level'],
-    groupBy: true,
-    // Declared although `treeListPlugin` also sets it, because this collection
-    // needs it whatever its list view is: the Events list's City / Venue cell
-    // batch-fetches this collection whole, and with the flag on that batch
-    // selects `label` alone.
+    // `treeListPlugin` sets this too, but the Events list's City / Venue cell
+    // needs it whatever this list looks like: that cell batch-fetches regions
+    // whole, and with this on it reads `label` alone.
     enableListViewSelectAPI: true,
-    // Draws the list as a tree, and carries the page size and the select API
-    // that go with one (`treeListPlugin`). Read on the server, so it is
-    // `admin.custom` rather than a client prop.
+    // Draws the list as a tree (`treeListPlugin`).
     custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
     components: {
       // The Events tab's heading carries the same link. The edit menu offers
@@ -398,9 +394,8 @@ export const Regions: CollectionConfig = {
               type: 'ui',
               admin: {
                 custom: {
-                  collectionSlug: 'regions',
-                  // A breadcrumb trail holds every ancestor, so this matches the
-                  // whole subtree rather than the direct children `parent` gives.
+                  // Every ancestor is in the breadcrumbs, so this matches the whole
+                  // subtree, where `parent` would match direct children alone.
                   descendantsField: 'breadcrumbs.doc',
                   emptyLabel: 'No regions or cities here yet.',
                   levelField: 'level',
@@ -409,7 +404,6 @@ export const Regions: CollectionConfig = {
                     params: { level },
                     under: ALLOWED_PARENT_LEVELS[level] ?? [],
                   })),
-                  parentField: 'parent',
                   // `level` sorts in REGION_LEVEL_OPTIONS order, so regions lead.
                   sort: ['level', 'label'],
                   where: { level: { in: AREA_LEVELS } },

@@ -8,24 +8,19 @@ import { treeOrder, type TreePlacement, type TreeRow } from '@/lib/utilities/tre
 
 import styles from './TreeTable.module.css'
 
-/** Past this many rows the tree starts collapsed to its top level. */
-const OPEN_UP_TO = 50
-
-/** A row of the tree: its place in it, and the name its chevron is labelled by. */
+/** A row of the tree, with the name its expand button is labelled by. */
 export type TreeTableRow = TreeRow & { title: string }
 
 /**
- * Payload's `Table`, drawn as a collapsible tree: each parent is followed by
- * its children, indented in one column.
- *
- * Cells arrive already rendered, one per row — the shape Payload's own
- * `columnState` carries — so the tree knows no collection and reorders
- * whatever it is handed. It draws every row it is given, and pages none.
+ * Payload's `Table` as a collapsible tree: each parent is followed by its
+ * children, indented in one column. It takes rendered cells, so a row need not
+ * be a document.
  */
 export function TreeTable({
   actions,
   columns,
   rows,
+  startCollapsed = false,
   treeColumn,
 }: {
   /** Drawn above the table, opposite "Expand all". */
@@ -33,8 +28,10 @@ export function TreeTable({
   /** One cell per row, in `rows` order. */
   columns: StackedColumn[]
   rows: TreeTableRow[]
-  /** The accessor of the column carrying the indent and the chevron. */
-  treeColumn: string
+  /** Open on the top level alone. Read once, when the tree mounts. */
+  startCollapsed?: boolean
+  /** The accessor of the column that is indented and holds the expand buttons. */
+  treeColumn: string | undefined
 }) {
   const placed = useMemo(() => treeOrder(rows), [rows])
   const parentIds = useMemo(
@@ -42,7 +39,7 @@ export function TreeTable({
     [placed, rows],
   )
   const [collapsed, setCollapsed] = useState<ReadonlySet<number | string>>(
-    () => new Set(rows.length > OPEN_UP_TO ? parentIds : []),
+    () => new Set(startCollapsed ? parentIds : []),
   )
 
   const toggle = (id: number | string) =>

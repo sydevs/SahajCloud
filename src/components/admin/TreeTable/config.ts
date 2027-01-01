@@ -1,44 +1,40 @@
-import type { CollectionSlug, Sort, Where } from 'payload'
+import type { Sort, Where } from 'payload'
 
 import { combineWhereConstraints, transformWhereQuery } from 'payload/shared'
 
 /**
- * A collection whose list view is a tree, declared on `admin.custom`.
- *
- * Read on the server only, so it never meets the client config's stripping of
- * a top-level `custom`.
+ * How many documents one tree holds, in a list or a tab. A tree needs all of
+ * them at once: a row whose parent is missing is drawn at the top level.
  */
+// shortcut: no paging (850 regions load in 0.3 s, 5,000 in 0.7 s); load children on expand past this.
+export const TREE_LIMIT = 5000
+
+/** A nested collection, declared on its `admin.custom`. */
 export type TreeListConfig = {
   tree: { parentField: string }
 }
 
 /**
- * A tab listing one collection's subtree, declared on the `ui` field's
- * `admin.custom`. Payload serializes that, so every value here is data.
+ * A tab listing everything beneath the open document, declared on the `ui`
+ * field's `admin.custom`. Payload serializes that, so every value here is data.
+ * The rows come from the document's own collection, which declares a
+ * {@link TreeListConfig}.
  */
 export type TreeTableTab = {
-  collectionSlug: CollectionSlug
   /** The field matching every descendant — `breadcrumbs.doc` on a nested collection. */
   descendantsField: string
-  /** The words shown when the subtree is empty. */
+  /** Shown when there is nothing beneath the document. */
   emptyLabel: string
-  /** The field whose stored value decides which "New …" buttons show. */
+  /** The document's own field that `newChildren` compares `under` with. */
   levelField: string
+  /** The "New …" buttons, each shown where the document's level is in `under`. */
   newChildren: { label: string; params?: Record<string, string>; under: string[] }[]
-  /** The field naming a row's parent. */
-  parentField: string
   sort?: Sort
-  /** Narrows the subtree — to the levels this tab lists, say. */
+  /** Narrows the tree — to the levels this tab lists, say. */
   where?: Where
 }
 
-/**
- * Which documents a tab's tree holds.
- *
- * Its own module so the declaration and the query cannot drift: the tab builds
- * its read from this, and `tests/int/regions.int.spec.ts` reads the same
- * declaration off the booted config and asks the database the same question.
- */
+/** Which documents a tab's tree holds: everything beneath `id`, and not `id` itself. */
 export function subtreeWhere(
   { descendantsField, where }: TreeTableTab,
   id: number | string,
@@ -52,12 +48,11 @@ export function subtreeWhere(
 }
 
 /**
- * Whether the visitor has a filter on, which a tree cannot draw.
+ * Whether a list's `where` filters anything.
  *
- * ⚠ Not `where`'s own keys: clearing the last condition leaves `{ or: [] }`,
- * which has one. Payload's hoist reads a `?where[level][equals]=…` deep link
- * too, and wraps an empty `where` in an empty condition — so the count is of
- * conditions that constrain something.
+ * ⚠ Do not count its keys: removing the last filter leaves `{ or: [] }`.
+ * `transformWhereQuery` also reads a `?where[level][equals]=…` link, and wraps
+ * an empty `where` in an empty condition, which is why empty ones are skipped.
  */
 export function hasFilter(where: undefined | Where): boolean {
   return (transformWhereQuery(where ?? {}).or ?? []).some(({ and }) =>
