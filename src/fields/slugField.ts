@@ -26,13 +26,6 @@ export type SlugFieldOptions = {
   position?: 'sidebar'
   overrides?: (field: RowField) => RowField
   /**
-   * Set it to check uniqueness before the write, so a duplicate is refused with
-   * this field's own message instead of the adapter's generic one. Both are
-   * 400s — `handleUpsertError` in `@payloadcms/drizzle` maps PostgreSQL `23505`
-   * to a `ValidationError`, so the constraint was never a 500.
-   */
-  collectionSlug?: string
-  /**
    * Words a slug may not be, such as a route word that would shadow a document. Refused on
    * the save that brings one, typed or generated. ⚠ On a draft save too: with a status per
    * locale, a later write in another locale puts a draft's slug on the live page. A slug
@@ -154,35 +147,67 @@ const composeSlugHook =
   }
 
 /**
- * Refuses a reserved word a save brings. ⚠ A hook after the generator, not the field's
- * `validate`: Payload validates the slug beside the generator, so `validate` never sees a
- * generated one, and it skips a draft save.
+ * Refuses a slug a save may not bring: a reserved word, or one another document holds.
+ *
+ * ⚠ **A hook after the generator, not the field's `validate`.** Payload runs sibling fields side
+ * by side, so the slug's `validate` reads it before the generator writes it, and a draft save
+ * skips `validate`. The unique index still stands behind this, with Payload's generic message.
  */
-const refuseReserved =
-  (reservedSlugs: ReadonlySet<string>, slugFieldName: string): FieldHook =>
-  ({ collection, data, originalDoc, req }) => {
+const judgeSlug =
+  (options: {
+    reservedSlugs?: ReadonlySet<string>
+    slugFieldName: string
+    sourceField: string
+  }): FieldHook =>
+  async ({ collection, data, operation, originalDoc, req }) => {
+    const { reservedSlugs, slugFieldName, sourceField } = options
     const slug: unknown = data?.[slugFieldName]
-    if (typeof slug !== 'string' || !reservedSlugs.has(slug.toLowerCase())) return undefined
-    if (slug === originalDoc?.[slugFieldName]) return undefined
-    throw new ValidationError(
-      {
-        collection: collection?.slug,
-        errors: [
-          {
-            message: `"${slug}" is a reserved word. Please choose a different slug.`,
-            path: slugFieldName,
-          },
+    if (!collection || typeof slug !== 'string' || !slug) return undefined
+
+    const refuse = (reason: string) =>
+      new ValidationError(
+        {
+          collection: collection.slug,
+          errors: [
+            {
+              message: `"${slug}" ${reason}. Change the ${sourceField}, or set a different slug.`,
+              path: slugFieldName,
+            },
+          ],
+        },
+        req.t,
+      )
+
+    // On a duplicate, `originalDoc` is the document copied, which the copy must differ from.
+    const stored = operation === 'update' ? originalDoc : undefined
+    const unchanged = slug === stored?.[slugFieldName]
+    if (!unchanged && reservedSlugs?.has(slug.toLowerCase())) {
+      throw refuse('is reserved and cannot be the slug')
+    }
+
+    // A draft already holding another page's slug stays editable. Its publish is refused.
+    if (unchanged && !isPublished(data?._status, req.locale ?? undefined)) return undefined
+    const { totalDocs } = await req.payload.count({
+      collection: collection.slug as CollectionSlug,
+      where: {
+        and: [
+          { [slugFieldName]: { equals: slug } },
+          ...(stored?.id != null ? [{ id: { not_equals: stored.id } }] : []),
         ],
       },
-      req.t,
-    )
+      overrideAccess: true,
+      // The unique index counts a trashed row too.
+      trash: true,
+      req: localeIsolatedReq(req),
+    })
+    if (totalDocs > 0) throw refuse('is already in use')
+    return undefined
   }
 
 /** Payload's own `slugField`, plus a description placeholder and the locks below. */
 export function slugField(options: SlugFieldOptions = {}): RowField {
   const {
     blankAllowed,
-    collectionSlug,
     description,
     overrides: userOverrides,
     reservedSlugs,
@@ -213,10 +238,6 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         const blank = blankSlugHooks({ blankAllowed, slugFieldName, sourceField })
         field.fields[0].hooks = {
           ...field.fields[0].hooks,
-          // ⚠ **At `beforeValidate`, so the uniqueness `validate` below reads the spelling
-          // that gets stored.** That validate runs in `beforeChange`, so composing there let a
-          // decomposed paste of a taken slug reach the UNIQUE index, answering the adapter's
-          // generic refusal rather than the message `collectionSlug` exists to give.
           beforeValidate: [
             ...(field.fields[0].hooks?.beforeValidate ?? []),
             composeSlugHook(slugFieldName),
@@ -225,7 +246,7 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
             blank.before,
             ...(field.fields[0].hooks?.beforeChange ?? []),
             blank.after,
-            ...(reservedSlugs ? [refuseReserved(reservedSlugs, slugFieldName)] : []),
+            judgeSlug({ reservedSlugs, slugFieldName, sourceField }),
           ],
         }
       }
@@ -246,34 +267,9 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
           },
         }
 
-        // Refused here, so the message names this field rather than the column.
-        if (collectionSlug) {
-          field.fields[1].validate = (async (
-            value: string | null | undefined,
-            opts: {
-              id?: string | number | null
-              req?: { payload?: { find: (...args: unknown[]) => Promise<{ totalDocs: number }> } }
-            },
-          ) => {
-            const { id, req } = opts
-            if (!value || !req?.payload) return true
-            const existing = await req.payload.find({
-              collection: collectionSlug as CollectionSlug,
-              where: {
-                and: [
-                  { [slugFieldName]: { equals: value } },
-                  ...(id != null ? [{ id: { not_equals: id } }] : []),
-                ],
-              },
-              limit: 1,
-              depth: 0,
-              overrideAccess: true,
-            } as unknown)
-            return existing.totalDocs > 0
-              ? 'This slug is already in use. Please choose a different one.'
-              : true
-          }) as TextField['validate']
-        }
+        // Payload's own validator would refuse a `required` slug the generator beside it has yet
+        // to write. `settleBlank` and `judgeSlug` answer for both rules, once it has.
+        field.fields[1].validate = () => true as const
       }
 
       return userOverrides ? userOverrides(field) : field

@@ -79,10 +79,30 @@ describe('Pages Collection', () => {
       expect(titled.slug).toBe('our-approach')
     })
 
+    it('refuses a slug another page holds, generated or brought by a draft', async () => {
+      const refused = {
+        status: 400,
+        data: { errors: [{ path: 'slug', message: expect.stringContaining('already in use') }] },
+      }
+      const create = (title: string) =>
+        payload.create({
+          collection: 'pages',
+          data: createData<'pages'>({ title, _status: 'published' }),
+        })
+      await create('Taken Address')
+      await expect(create('Taken Address')).rejects.toMatchObject(refused)
+
+      const other = await create('Other Address')
+      const draft = (data: object) =>
+        payload.update({ collection: 'pages', id: other.id, draft: true, data })
+      await expect(draft({ slug: 'taken-address' })).rejects.toMatchObject(refused)
+      await expect(draft({ title: 'Renamed' })).resolves.toMatchObject({ slug: 'other-address' })
+    })
+
     it('refuses a language code as the slug, on a draft save too', async () => {
       const refused = {
         status: 400,
-        data: { errors: [{ path: 'slug', message: expect.stringContaining('reserved word') }] },
+        data: { errors: [{ path: 'slug', message: expect.stringContaining('is reserved') }] },
       }
       // Generated from the title. A draft save skips validation, so the refusal is a hook.
       await expect(

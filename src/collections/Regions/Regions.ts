@@ -444,15 +444,11 @@ export const Regions: CollectionConfig = {
       admin: { initCollapsed: true },
       fields: [
         // A stable, URL-friendly identity for Sahaj Atlas routing; without it a region
-        // exposes only an opaque `mapboxId`. `collectionSlug` adds the app-layer uniqueness
-        // a tree with duplicate names needs — Georgia the country versus the US state,
-        // which the Atlas importer slugs apart.
+        // exposes only an opaque `mapboxId`. Unique across a tree with duplicate names —
+        // Georgia the country versus the US state, which the Atlas importer slugs apart.
         slugField({
           useAsSlug: 'label',
-          collectionSlug: 'regions',
           reservedSlugs: RESERVED_SEGMENTS,
-          description:
-            'Stable identifier for Atlas routing (auto-generated from {sourceField}). Picking a country fills it with that country\'s code. Cannot be a route word such as "world", "search" or "calendar".',
           overrides: (field) => {
             // The importer disambiguates duplicate names (`georgia` / `georgia-united-states`),
             // and an on-by-default checkbox would rewrite those back to the colliding

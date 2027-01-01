@@ -2,7 +2,14 @@
 
 import type { SlugFieldClientProps, TextFieldClient, TextFieldClientProps } from 'payload'
 
-import { FieldLabel, SlugField, TextInput, useAuth, useField } from '@payloadcms/ui'
+import {
+  FieldDescription,
+  FieldLabel,
+  SlugField,
+  TextInput,
+  useAuth,
+  useField,
+} from '@payloadcms/ui'
 import React from 'react'
 
 import { fieldId } from '@/components/admin/helpers/fieldId'
@@ -17,8 +24,19 @@ const LockedSlugField: React.FC<TextFieldClientProps> = (props) => {
   const useAsSlug =
     (field.admin?.custom as { useAsSlug?: string } | undefined)?.useAsSlug ?? 'title'
 
+  // Payload's `SlugField` draws no description, so both branches add their own.
+  const description = field.admin?.description
+  const help = description ? (
+    <FieldDescription description={description} path={resolvedPath} />
+  ) : null
+
   if (user?.collection === 'managers' && (user as { type?: string }).type === 'admin') {
-    return <SlugField {...(props as unknown as SlugFieldClientProps)} useAsSlug={useAsSlug} />
+    return (
+      <>
+        <SlugField {...(props as unknown as SlugFieldClientProps)} useAsSlug={useAsSlug} />
+        {help}
+      </>
+    )
   }
 
   return (
@@ -27,6 +45,7 @@ const LockedSlugField: React.FC<TextFieldClientProps> = (props) => {
         <FieldLabel htmlFor={fieldId(resolvedPath)} label={label || undefined} />
       </div>
       <TextInput path={resolvedPath} readOnly value={value ?? ''} />
+      {help}
     </div>
   )
 }

@@ -94,10 +94,7 @@ export const Pages: CollectionConfig = {
     },
     slugField({
       useAsSlug: 'title',
-      collectionSlug: 'pages',
       reservedSlugs: LANGUAGE_SLUGS,
-      description:
-        'The last part of this page\'s address (auto-generated from {sourceField}). Cannot be a language code such as "it" or "uk".',
       // The home page, served at `/`, keeps `''` — a WeMeditateWeb contract
       // (`src/globals/AGENTS.md`).
       blankAllowed: async ({ originalDoc, req }) => {

@@ -268,7 +268,7 @@ describe('Regions child tabs: recursive descendants', () => {
     // beside the field's validator, so the refusal is a hook after both.
     it('refuses a route word as a slug, generated or typed', async () => {
       const refused = {
-        data: { errors: [{ path: 'slug', message: expect.stringContaining('reserved word') }] },
+        data: { errors: [{ path: 'slug', message: expect.stringContaining('is reserved') }] },
       }
       await expect(
         createRegion({
