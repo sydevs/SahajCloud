@@ -8,7 +8,6 @@ import { toWords } from 'payload/shared'
 import { type ReactNode, useMemo } from 'react'
 
 import type { StackedColumn } from '@/components/admin/helpers/stackedTable'
-import { relationId } from '@/lib/utilities/relationId'
 
 import { TreeTable, type TreeTableRow } from './TreeTable'
 
@@ -31,13 +30,15 @@ export function DocumentTree({
   columns,
   docs,
   enableRowSelections,
-  parentField,
-}: DocumentTreeConfig & {
+  parentOf,
+}: {
   actions?: ReactNode
   collectionSlug: string
   columns: Column[]
   docs: PaginatedDocs['docs']
   enableRowSelections?: boolean
+  /** Which row this one sits under, wherever the caller read that from. */
+  parentOf: (doc: PaginatedDocs['docs'][number]) => null | number | string
 }) {
   const { getEntityConfig } = useConfig()
   const { i18n } = useTranslation()
@@ -47,10 +48,10 @@ export function DocumentTree({
     () =>
       docs.map((doc) => ({
         id: doc.id as number | string,
-        parentId: relationId(doc[parentField]),
+        parentId: parentOf(doc),
         title: String(doc[useAsTitle] ?? doc.id),
       })),
-    [docs, parentField, useAsTitle],
+    [docs, parentOf, useAsTitle],
   )
 
   const treeColumns: StackedColumn[] = [

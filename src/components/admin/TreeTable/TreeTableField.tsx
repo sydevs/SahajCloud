@@ -6,22 +6,26 @@ import {
   AnimateHeight,
   ChevronIcon,
   DefaultCell,
+  FieldLabel,
   ListQueryProvider,
   Pill,
+  PillSelector,
   TableColumnsProvider,
   useCellProps,
   useDocumentInfo,
   useServerFunctions,
+  useTableColumns,
   useTranslation,
 } from '@payloadcms/ui'
-import { ColumnSelector } from '@payloadcms/ui/elements/ColumnSelector'
-import { transformColumnsToPreferences } from 'payload/shared'
+import { fieldIsHiddenOrDisabled, fieldIsID, transformColumnsToPreferences } from 'payload/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { fieldId } from '@/components/admin/helpers/fieldId'
+import { linkButtonClass } from '@/components/admin/helpers/LinkButton'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 import { useDrawerLink } from '@/components/admin/helpers/useDrawerLink'
 import { NewChildDocumentButton } from '@/components/admin/NewChildDocumentButton'
+import { relationId } from '@/lib/utilities/relationId'
 
 import { DocumentTree } from './DocumentTree'
 import { subtreeWhere, type TreeTableTab } from './subtreeWhere'
@@ -33,6 +37,40 @@ import styles from './TreeTable.module.css'
  */
 const SUBTREE_LIMIT = 500
 
+/**
+ * Payload's own column picker, drawn from the columns this tab's provider holds.
+ *
+ * ⚠ **`ColumnSelector` is not reachable from here.** It is not in
+ * `@payloadcms/ui`'s barrel, and importing it at `@payloadcms/ui/elements/…`
+ * resolves a second copy of the table-columns context: it then reads no columns
+ * and renders nothing, silently. Everything it needs is in the context already.
+ */
+const ColumnPicker = ({ collectionSlug }: { collectionSlug: string }) => {
+  const { columns, moveColumn, toggleColumn } = useTableColumns()
+  const pills = (columns ?? [])
+    .filter(
+      ({ field }) =>
+        (!fieldIsHiddenOrDisabled(field) || fieldIsID(field)) && !field?.admin?.disableListColumn,
+    )
+    .map(({ accessor, active, field }) => ({
+      key: `${collectionSlug}-${accessor}`,
+      Label: <FieldLabel label={'label' in field ? field.label : accessor} unstyled />,
+      name: accessor,
+      selected: active,
+    }))
+
+  return (
+    <PillSelector
+      draggable={{
+        onDragEnd: ({ moveFromIndex, moveToIndex }) =>
+          void moveColumn({ fromIndex: moveFromIndex, toIndex: moveToIndex }),
+      }}
+      onClick={({ pill }) => void toggleColumn(pill.name)}
+      pills={pills}
+    />
+  )
+}
+
 /** A linked cell that opens its row in a drawer instead of leaving the form. */
 const DrawerCell = ({ onOpen }: { onOpen: (id: number) => void }) => {
   const cellProps = useCellProps()
@@ -41,7 +79,12 @@ const DrawerCell = ({ onOpen }: { onOpen: (id: number) => void }) => {
   // trigger must be: with unsaved edits Payload's leave guard catches a click on
   // any `<a href>` first.
   return (
-    <DefaultCell {...cellProps} link={false} onClick={() => onOpen(Number(cellProps.rowData.id))} />
+    <DefaultCell
+      {...cellProps}
+      className={linkButtonClass}
+      link={false}
+      onClick={() => onOpen(Number(cellProps.rowData.id))}
+    />
   )
 }
 
@@ -148,7 +191,7 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
         >
           <AnimateHeight height={pickerOpen ? 'auto' : 0} id={`${path}-columns`}>
             <div className={styles.columns}>
-              <ColumnSelector collectionSlug={collectionSlug} />
+              <ColumnPicker collectionSlug={collectionSlug} />
             </div>
           </AnimateHeight>
           {data.docs.length > 0 ? (
@@ -157,7 +200,7 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
               collectionSlug={collectionSlug}
               columns={columnState}
               docs={data.docs}
-              parentField={parentField}
+              parentOf={(doc) => relationId(doc[parentField])}
             />
           ) : (
             <>

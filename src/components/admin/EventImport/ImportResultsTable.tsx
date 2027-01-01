@@ -309,7 +309,8 @@ export const ImportResultsTable: React.FC<{
             cells: cells(
               ({ city }) =>
                 city ? lines([`Filed under ${city.parentName}`, classes(city.classes)]) : null,
-              ({ city, schedule }) => lines([city || '—', schedule]),
+              // The city is the row above, so a class names only its schedule.
+              ({ schedule }) => schedule,
             ),
             heading: 'Details',
             label: 'Details',

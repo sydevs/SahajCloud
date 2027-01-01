@@ -1,53 +1,62 @@
-'use client'
+import type { DocumentTreeConfig } from './DocumentTree'
+import type { ListViewServerProps } from 'payload'
 
-import type { ListViewClientProps } from 'payload'
+import { relationId } from '@/lib/utilities/relationId'
 
-import { DefaultListView, useListDrawerContext, useListQuery } from '@payloadcms/ui'
-
-import { DocumentTree, type DocumentTreeConfig } from './DocumentTree'
+import { TreeList } from './TreeList'
 
 /**
- * A nested collection's list view, with Payload's table drawn as a tree.
+ * The server half of a nested collection's tree list: which row sits under which.
  *
- * Only the table is ours: `DefaultListView` renders the header, search,
- * filters, column picker, bulk actions and trash view, and puts our node where
- * its own table went — inside the providers the picker and row selection read.
+ * ⚠ **The list's own read selects the columns it shows and nothing else**
+ * (`transformColumnsToSelect`, under `admin.enableListViewSelectAPI`), so the
+ * parent column is absent from every row Payload hands the view — and without
+ * the flag the read would carry every column of every row instead. So the
+ * parents are read here, one indexed column over the ids already on the page.
  *
- * The rows are the page Payload already fetched, so the collection raises its
- * `admin.pagination.defaultLimit` to hold its whole tree.
+ * Everything else the view needs is already a client prop, and only those are
+ * passed on: a collection config or a locale reaching a client component throws.
  */
-const TreeListView = ({ parentField, ...props }: DocumentTreeConfig & ListViewClientProps) => {
-  const { data, isGroupingBy, query } = useListQuery()
-  const { isInDrawer } = useListDrawerContext()
+const TreeListView = async ({
+  // Server props, none of which crosses to the client.
+  collectionConfig: _collectionConfig,
+  data,
+  documentSubViewType: _documentSubViewType,
+  i18n: _i18n,
+  id: _id,
+  limit: _limit,
+  listSearchableFields: _listSearchableFields,
+  locale: _locale,
+  params: _params,
+  parentField,
+  payload,
+  searchParams: _searchParams,
+  user,
+  visibleEntities: _visibleEntities,
+  ...clientProps
+}: DocumentTreeConfig & ListViewServerProps) => {
+  const ids = (data?.docs ?? []).map((doc: { id: number | string }) => doc.id)
+  const { docs } = ids.length
+    ? await payload.find({
+        collection: clientProps.collectionSlug,
+        depth: 0,
+        overrideAccess: false,
+        pagination: false,
+        select: { [parentField]: true },
+        trash: true,
+        user,
+        where: { id: { in: ids } },
+      })
+    : { docs: [] }
 
-  // Payload's own flat, paged table wherever a tree cannot answer: a search or
-  // filter whose matches need parents that do not match, a grouped list drawn
-  // one table per group, the trash, and a drawer picking a single document.
-  const flat =
-    isInDrawer ||
-    isGroupingBy ||
-    props.viewType !== 'list' ||
-    Boolean(query?.search) ||
-    Object.keys(query?.where ?? {}).length > 0
-
-  return (
-    <DefaultListView
-      {...props}
-      Table={
-        flat ? (
-          props.Table
-        ) : (
-          <DocumentTree
-            collectionSlug={props.collectionSlug}
-            columns={props.columnState}
-            docs={data?.docs ?? []}
-            enableRowSelections={props.enableRowSelections}
-            parentField={parentField}
-          />
-        )
-      }
-    />
+  const parentById = Object.fromEntries(
+    docs.map((doc) => [
+      String(doc.id),
+      relationId((doc as unknown as Record<string, unknown>)[parentField]),
+    ]),
   )
+
+  return <TreeList {...clientProps} parentById={parentById} />
 }
 
 export default TreeListView
