@@ -1,11 +1,11 @@
 /**
- * The Payload tab markup two admin pieces stand on, read off the installed
- * source. Payload exposes no tab API, so each reaches the tab's own button by
- * class: `EventScheduleNotice` clicks it, and `TranslationsProgress` portals a
- * count into it. A release that renames either class breaks nothing loudly —
- * the jump does nothing and the counts vanish — so it fails here instead.
+ * The Payload tab markup the admin components stand on, read off the installed
+ * source. Payload exposes no tab API, so a component reaches a tab's own button
+ * by class: `EventScheduleNotice` clicks it, `TranslationsProgress` portals a
+ * count into it, and the dashboard's own tabs borrow its look. A release that
+ * renames a class breaks nothing loudly, so it fails here instead.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -13,12 +13,20 @@ import { describe, expect, it } from 'vitest'
 const ROOT = resolve(__dirname, '../..')
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8')
 
-const TABS = 'node_modules/@payloadcms/ui/dist/fields/Tabs'
-const tab = read(`${TABS}/Tab/index.js`)
-const tabs = read(`${TABS}/index.js`)
+const UI = 'node_modules/@payloadcms/ui/dist'
+const tab = read(`${UI}/fields/Tabs/Tab/index.js`)
+const tabs = read(`${UI}/fields/Tabs/index.js`)
+const styles = read(`${UI}/styles.css`)
 
-const notice = read('src/components/admin/EventScheduleNotice/EventScheduleNotice.tsx')
-const progress = read('src/components/admin/TranslationsRow/TranslationsProgress.tsx')
+const COMPONENTS = 'src/components'
+/** Every tab class a component or its stylesheet names, whichever file holds it. */
+const named = [
+  ...new Set(
+    readdirSync(join(ROOT, COMPONENTS), { encoding: 'utf8', recursive: true })
+      .filter((file) => /\.(tsx?|s?css)$/.test(file))
+      .flatMap((file) => read(join(COMPONENTS, file)).match(/tabs-field[\w-]*/g) ?? []),
+  ),
+]
 
 describe('the Payload tab markup the admin reaches by class', () => {
   it('classes a tab’s button `tabs-field__tab-button`', () => {
@@ -38,10 +46,9 @@ describe('the Payload tab markup the admin reaches by class', () => {
     )
   })
 
-  /** Once neither names a class, this file has nothing left to guard. */
-  it('is still what both pieces query', () => {
-    expect(notice).toContain("'.tabs-field__tab-button'")
-    expect(progress).toContain("'.tabs-field__tabs'")
-    expect(progress).toContain("'.tabs-field__tab-button'")
+  /** Named ⊆ shipped. The floor is the other direction: with none named, delete this file. */
+  it('still styles every tab class a component names', () => {
+    expect(named).toContain('tabs-field__tab-button')
+    expect(named.filter((name) => !styles.includes(`.${name}`))).toEqual([])
   })
 })
