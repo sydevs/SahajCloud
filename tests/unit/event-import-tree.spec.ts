@@ -56,6 +56,20 @@ describe('importTreeLines', () => {
     expect(lines[0].name).toBe('Well Spring')
   })
 
+  it('keeps a row the run refused under the city its town already got', () => {
+    // Row 4 made no class, so the created city does not list it — but the run
+    // made that city for row 3, and a second group would repeat the town.
+    const lines = importTreeLines(
+      [result(3, 'Wellspring'), result(4, 'Wellspring', { status: 'duplicate' })],
+      [created()],
+    )
+    expect(drawn(lines)).toEqual([
+      ['city-region-7', 'city-region-7'],
+      ['row 3', 'city-region-7'],
+      ['row 4', 'city-region-7'],
+    ])
+  })
+
   it('keeps a deleted city the import created, under the id its colour reads', () => {
     const lines = importTreeLines([result(3, 'Wellspring')], [created({ removed: true })])
     expect(lines.map(({ cityId }) => cityId)).toEqual(['city-removed-7', 'city-removed-7'])

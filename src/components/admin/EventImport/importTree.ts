@@ -67,8 +67,9 @@ export type ImportTreeLine = {
 /**
  * Every row of the file under the city it was filed in, in file order.
  *
- * A created city is matched by the rows it took, never by its name: an editor
- * may have renamed it since the run, and the file still says what it said.
+ * A created city is found from the rows it took, never from its own name: an
+ * editor may have renamed it since the run, and the file still says what it
+ * said.
  */
 export function importTreeLines(
   rows: readonly ResultRow[],
@@ -76,11 +77,20 @@ export function importTreeLines(
 ): ImportTreeLine[] {
   const createdByRow = new Map<number, RegionResultRow>()
   for (const region of regions) for (const row of region.rows) createdByRow.set(row, region)
+  // ⚠ A created city holds only the rows that made a class, and the city is
+  // created before the checks that refuse one — so a refused row in a town the
+  // run had already made a city for would open a second group. The file's own
+  // spelling, taken from the rows that matched, reaches it.
+  const createdByTown = new Map<string, RegionResultRow>()
+  for (const row of rows) {
+    const city = createdByRow.get(row.row)
+    if (city && row.city) createdByTown.set(row.city, city)
+  }
 
   const lines: ImportTreeLine[] = []
   const grouped = new Set<string>()
   for (const row of rows) {
-    const city = createdByRow.get(row.row)
+    const city = createdByRow.get(row.row) ?? (row.city ? createdByTown.get(row.city) : undefined)
     const cityId = city
       ? `city-${city.removed ? 'removed' : 'region'}-${city.id}`
       : row.city
