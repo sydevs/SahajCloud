@@ -1126,6 +1126,9 @@ export interface Page {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * URL-friendly identifier (auto-generated from title)
+   */
   slug: string;
   /**
    * The page this one sits under. Its address becomes the start of this one’s.
@@ -1643,7 +1646,7 @@ export interface Region {
    */
   generateSlug?: boolean | null;
   /**
-   * Stable identifier for Atlas routing (auto-generated from label). Picking a country fills it with that country's code. Cannot be a route word such as "world", "search" or "calendar".
+   * Stable identifier for Atlas routing (auto-generated from label). Picking a country fills it with that country's code.
    */
   slug: string;
   /**

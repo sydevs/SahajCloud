@@ -13,7 +13,7 @@ import { adminOnlyFieldAccess } from '@/plugins/access'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { pageParentField } from './parentField'
-import { buildPagePath, buildPageWebPath, homePageId } from './webPath'
+import { buildPagePath, buildPageWebPath, homePageId, LANGUAGE_SLUGS } from './webPath'
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
@@ -99,7 +99,8 @@ export const Pages: CollectionConfig = {
     },
     slugField({
       useAsSlug: 'title',
-      collectionSlug: 'pages',
+      description: 'URL-friendly identifier (auto-generated from title)',
+      reservedSlugs: LANGUAGE_SLUGS,
       // The home page, served at `/`, keeps `''` — a WeMeditateWeb contract
       // (`src/globals/AGENTS.md`).
       blankAllowed: async ({ originalDoc, req }) => {

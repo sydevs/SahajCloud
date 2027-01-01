@@ -8,6 +8,7 @@ import {
   createLexicalWithTextBoxBlock,
   uniqueId,
 } from '../utils/lexicalTestHelpers'
+import { placePages } from '../utils/servicePages'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
@@ -293,6 +294,90 @@ describe('CleanupOrphanedMedia Job', () => {
       // Verify file is preserved (not trashed)
       expect(await fileExists(payload, file.id)).toBe(true)
       expect(await fileInTrash(payload, file.id)).toBe(false)
+    })
+
+    it('fails, trashing nothing, where a page holds a block its editor does not declare', async () => {
+      const orphan = await testData.createFile(payload)
+      await backdateCreatedAt(payload, 'files', orphan.id)
+      const page = await testData.createPage(payload)
+      const store = (content: unknown) =>
+        payload.db.updateOne({
+          collection: 'pages',
+          id: page.id,
+          data: { content: { en: content } },
+        })
+      await store({
+        root: { type: 'root', children: [{ type: 'block', fields: { blockType: 'retired' } }] },
+      })
+
+      try {
+        await expect(runCleanupJob(payload)).rejects.toThrow(
+          `cannot read pages ${page.id}: content holds a "retired" block`,
+        )
+        expect(await fileInTrash(payload, orphan.id)).toBe(false)
+      } finally {
+        await payload.delete({ collection: 'pages', id: page.id })
+      }
+    })
+
+    it('preserves a file embedded only in the message block of a form', async () => {
+      const file = await testData.createFile(payload)
+      await backdateCreatedAt(payload, 'files', file.id)
+      const upload = {
+        type: 'upload',
+        version: 3,
+        id: uniqueId(),
+        fields: {},
+        format: '',
+        relationTo: 'files',
+        value: file.id,
+      }
+      const message = {
+        root: {
+          type: 'root',
+          version: 1,
+          direction: null,
+          format: '',
+          indent: 0,
+          children: [upload],
+        },
+      }
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          title: 'Retreat sign-up',
+          confirmationType: 'redirect',
+          redirect: { url: '/thanks' },
+          fields: [
+            { blockType: 'email', name: 'email', label: 'Email' },
+            { blockType: 'textarea', name: 'body', label: 'Message' },
+            { blockType: 'message', message },
+          ],
+        } as never,
+      })
+
+      await runCleanupJob(payload)
+      await payload.delete({ collection: 'forms', id: form.id })
+
+      expect(await fileInTrash(payload, file.id)).toBe(false)
+    })
+
+    it('preserves files only a global references', async () => {
+      const audio = await testData.createFile(payload)
+      const subtitles = await testData.createFile(payload)
+      for (const file of [audio, subtitles]) await backdateCreatedAt(payload, 'files', file.id)
+      // Beneath validation, as `placePages` writes it: the configuration demands far more.
+      await placePages(payload, 'app', {})
+      const track = { id: 'cool', identifier: 'BH-COOL', audio: audio.id, subtitles: subtitles.id }
+      await payload.db.updateGlobal({
+        slug: 'wm-app-config',
+        data: { vibeCheckTracks: { en: [track] } },
+      })
+
+      await runCleanupJob(payload)
+
+      expect(await fileInTrash(payload, audio.id)).toBe(false)
+      expect(await fileInTrash(payload, subtitles.id)).toBe(false)
     })
 
     it('preserves files referenced by lessons.panels[].media', async () => {

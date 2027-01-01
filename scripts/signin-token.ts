@@ -68,26 +68,11 @@ export function sessionTokenFrom(
   return null
 }
 
-/**
- * Why a redeem bought no session, from the `?error=` its refusal redirects to
- * (`EXPIRED_REASON` and `refuse` in `src/plugins/login/endpoints/redeem.ts`).
- */
-export function describeRefusal(status: number, location: null | string): string {
-  const reason = location ? new URL(location, 'http://placeholder').searchParams.get('error') : null
-
-  switch (reason) {
-    case 'expired':
-    case 'link-expired':
-    case 'invite-expired':
-      return 'The link has expired. Request a new one.'
-    case 'invalid':
-      // The route answers `invalid` for a spent sign-in link too: it has no
-      // spent wording for that kind, and a newer link supersedes an older one.
-      return (
-        'The server refused the link. It was already used, a newer link replaced it, ' +
-        'or the account is inactive. Request a new one.'
-      )
-    default:
-      return `The server answered ${status} and set no session${reason ? ` (error=${reason})` : ''}.`
-  }
+/** Why a redeem bought no session. The server redirects every refusal alike. */
+export function describeRefusal(status: number): string {
+  if (status !== 302) return `The server answered ${status} and set no session.`
+  return (
+    'The server refused the link. It expired, was already used, a newer link replaced it, ' +
+    'or the account is inactive. Request a new one.'
+  )
 }

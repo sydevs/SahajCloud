@@ -82,7 +82,7 @@ export interface LoginCollectionConfig {
    * The sign-in page this collection's links resolve against, as a site-absolute path.
    *
    * ⚠ **Required, because it is the address in the mail**: the link is
-   * `<requestPagePath>?token=…` and every refusal redirects to `<requestPagePath>?error=…`.
+   * `<requestPagePath>?token=…`, and every refusal redirects back to it.
    * For the admin panel's collection it is `/admin/login`, which `adminWithSignInView` installs.
    */
   requestPagePath: string

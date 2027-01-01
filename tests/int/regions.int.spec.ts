@@ -293,6 +293,31 @@ describe('Regions child tabs: recursive descendants', () => {
 
       expect((await readRegion(country)).slug).toBe('tuvalu')
     })
+
+    // A region named for a route word would shadow that route. The generator writes its slug
+    // beside the field's validator, so the refusal is a hook after both.
+    it('refuses a route word as a slug, generated or typed', async () => {
+      const refused = {
+        data: { errors: [{ path: 'slug', message: expect.stringContaining('is reserved') }] },
+      }
+      await expect(
+        createRegion({
+          label: 'Search',
+          level: 'city',
+          mapboxId: 'wp.routeWord',
+          parent: countryZ,
+        }),
+      ).rejects.toMatchObject(refused)
+      await expect(
+        createRegion({
+          label: 'Calendar Town',
+          level: 'city',
+          mapboxId: 'wp.routeWordTyped',
+          parent: countryZ,
+          slug: 'calendar',
+        }),
+      ).rejects.toMatchObject(refused)
+    })
   })
 
   describe('a country or state ISO code', () => {

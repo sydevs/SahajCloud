@@ -3,7 +3,7 @@
  * reads. Both halves decide whether a file in use reads as an orphan, and
  * CleanupOrphanedMedia trashes orphans (#977).
  */
-import type { Block, Field, Payload } from 'payload'
+import type { Field, Payload } from 'payload'
 
 import { describe, expect, it } from 'vitest'
 
@@ -15,8 +15,11 @@ import {
 } from '@/jobs/CleanupOrphanedMedia/schemaUtils'
 
 /** Discover references to `files` in a collection made of `fields`. */
-function walk(fields: Field[]): FieldReference[] {
-  const payload = { collections: { lessons: { config: { fields } } } } as unknown as Payload
+function walk(fields: Field[], globalFields: Field[] = []): FieldReference[] {
+  const payload = {
+    collections: { lessons: { config: { fields } } },
+    globals: { config: [{ slug: 'app-config', fields: globalFields }] },
+  } as unknown as Payload
   return discoverReferencesForCollection(payload, 'files')
 }
 
@@ -24,12 +27,9 @@ const media: Field = { name: 'media', type: 'upload', relationTo: 'files' }
 
 function reference(fieldPath: string, localizedAt: number[]): FieldReference {
   return {
-    collection: 'lessons',
+    source: { kind: 'collection', slug: 'lessons' },
     fieldPath,
-    fieldType: 'upload',
-    hasMany: false,
     relationTo: 'files',
-    isLexicalBlock: false,
     localizedAt,
   }
 }
@@ -64,6 +64,22 @@ describe('discoverReferencesForCollection', () => {
     ])
   })
 
+  it('records a reference a global holds, marked as one', () => {
+    const tracks: Field = { name: 'tracks', type: 'array', fields: [media] }
+
+    expect(walk([], [tracks])).toEqual([
+      { ...reference('tracks.*.media', []), source: { kind: 'global', slug: 'app-config' } },
+    ])
+  })
+
+  it('reads a block row as it reads an array row, with no segment for the block', () => {
+    const fields: Field[] = [
+      { name: 'rows', type: 'blocks', blocks: [{ slug: 'message', fields: [media] }] },
+    ]
+
+    expect(walk(fields)).toEqual([reference('rows.*.media', [])])
+  })
+
   it('names a field under a named tab without a leading dot', () => {
     // AppCards nests named tabs inside unnamed ones, so the path starts empty
     // and `.default.media` was never a key any document had.
@@ -82,49 +98,6 @@ describe('discoverReferencesForCollection', () => {
     expect(walk(fields)).toEqual([
       expect.objectContaining({ fieldPath: 'default.media', localizedAt: [] }),
     ])
-  })
-})
-
-describe('discoverReferencesForCollection, Lexical blocks', () => {
-  /** A richText field whose editor accepts `blocks`, shaped as Payload sanitizes it. */
-  function richTextOver(blocks: Block[]): Field {
-    return {
-      name: 'content',
-      type: 'richText',
-      editor: {
-        editorConfig: {
-          resolvedFeatureMap: new Map<string, unknown>([
-            ['blocks', { sanitizedServerFeatureProps: { blocks } }],
-          ]),
-        },
-      },
-    } as unknown as Field
-  }
-
-  it('records the path of each block field pointing at the target, and no other', () => {
-    const blocks = [
-      { slug: 'textbox', fields: [{ name: 'image', type: 'upload', relationTo: 'images' }] },
-      { slug: 'layout', fields: [{ name: 'items', type: 'array', fields: [media] }] },
-    ] as Block[]
-
-    const references = walk([richTextOver(blocks)])
-
-    expect(references).toHaveLength(1)
-    expect(references[0].lexicalFields).toEqual(
-      new Map([['layout', [reference('items.*.media', [])]]]),
-    )
-  })
-
-  it('leaves a block reference unmarked, so the path is what reads it', () => {
-    const blocks = [{ slug: 'layout', fields: [media] }] as Block[]
-
-    const [blockRef] = walk([richTextOver(blocks)])[0].lexicalFields!.get('layout')!
-
-    expect(blockRef.isLexicalBlock).toBe(false)
-  })
-
-  it('records an empty map for an editor that accepts no blocks', () => {
-    expect(walk([richTextOver([])])[0].lexicalFields).toEqual(new Map())
   })
 })
 

@@ -4,11 +4,11 @@ import type { Payload } from 'payload'
 import { redeemUrl } from '@/app/(frontend)/_components/loginUrls'
 import { managersLogin } from '@/collections/Managers/login'
 import {
-  EXPIRED_REASON,
   preflight,
   recordReached,
   recordReachedByToken,
   SIGNIN_VALID_FOR,
+  type RefusalReason,
 } from '@/plugins/login'
 
 /** The page standing between a delivered link and the session it buys. */
@@ -23,7 +23,7 @@ export type Confirmation = {
 
 /**
  * What a delivered link earns: its confirmation, or the notice that says why
- * not. Any of the three kinds arrives as `?token=`, and {@link preflight} is
+ * not. Either kind arrives as `?token=`, and {@link preflight} is
  * the whole of what it has to pass — the same checks the redeem route spends
  * against, so no button is offered that the click then refuses.
  *
@@ -43,11 +43,11 @@ export async function deliveredLink(
     token,
   })
   if (checked.status === 'refused') {
-    if (!EXPIRED_REASONS.has(checked.reason)) return linkNotice(checked.reason) ?? NOTICES.invalid
+    if (checked.reason === 'invalid') return NOTICES.invalid
     // An expired link offers "Send me a fresh link" rather than asking for the
     // address: the token is authentic, so it already names whose link to renew.
     await recordReachedByToken({ config: managersLogin, payload, token })
-    return { ...(linkNotice(checked.reason) ?? NOTICES.expired), renew: token }
+    return { ...NOTICES[checked.reason], renew: token }
   }
 
   const { account, token: delivered } = checked
@@ -64,42 +64,26 @@ export async function deliveredLink(
   // Naming the account is no oracle: only an authentic token gets this far, and
   // whoever holds one was mailed at that address.
   const name = typeof account.name === 'string' ? account.name.trim() : ''
-  const who = name || account.email
   const address = name ? account.email : undefined
-  const confirmation = { actionUrl: redeemUrl(token), email: account.email }
 
-  switch (delivered.kind) {
-    case 'link':
-      return {
-        ...confirmation,
-        heading: `Sign in as ${who}`,
-        detail: [address, `opens “${delivered.claims.label}”`].filter(Boolean).join(' · '),
-        submitLabel: 'Continue',
-      }
-    // shortcut: a legacy invitation signs in to the dashboard; delete with `INVITE_TOKEN_KIND`.
-    case 'invite':
-    case 'signin':
-      return {
-        ...confirmation,
-        heading: `Sign in as ${who}`,
-        detail: address,
-        submitLabel: 'Continue',
-      }
+  return {
+    actionUrl: redeemUrl(token),
+    email: account.email,
+    heading: `Sign in as ${name || account.email}`,
+    detail:
+      delivered.kind === 'link'
+        ? [address, `opens “${delivered.claims.label}”`].filter(Boolean).join(' · ')
+        : address,
+    submitLabel: 'Continue',
   }
 }
 
 /**
  * A refused link, stated above the form that fixes it. ⚠ **The retry is the
- * form, not a button to elsewhere** — the redeem route redirects here with
- * `?error=`, and this page already asks for a link. Only the reasons those
- * routes distinguish: naming the failed check would describe it to a prober.
+ * form, not a button to elsewhere** — this page already asks for a link. Only an
+ * expired link is told apart: naming any other failed check would describe it to a prober.
  */
-type NoticeReason = 'expired' | 'invalid' | 'invite-expired' | 'link-expired'
-
-/** The reasons an authentic token is refused for age alone, which a fresh link fixes. */
-const EXPIRED_REASONS = new Set<string>(Object.values(EXPIRED_REASON))
-
-const NOTICES: Record<NoticeReason, SignInNotice> = {
+const NOTICES: Record<RefusalReason, SignInNotice> = {
   expired: {
     tone: 'warning',
     title: 'This link has expired',
@@ -110,11 +94,6 @@ const NOTICES: Record<NoticeReason, SignInNotice> = {
     title: 'This link is not valid',
     message: 'It may already have been used. Ask for a fresh one below.',
   },
-  'invite-expired': {
-    tone: 'warning',
-    title: 'This link has expired',
-    message: 'We can email you a fresh one.',
-  },
   // An emailed page link lasts 30 days, so whoever opens one this late may not
   // remember the email at all: the renew button sends a fresh one to the same
   // place, and the reader types nothing.
@@ -123,14 +102,4 @@ const NOTICES: Record<NoticeReason, SignInNotice> = {
     title: 'This link has expired',
     message: 'We can email you a fresh one that opens the same page.',
   },
-}
-
-/**
- * Narrows a `?error=` value to a notice, so an unknown one shows nothing.
- *
- * ⚠ `Object.hasOwn`, never `in`: the value is request-supplied, and `in` walks
- * the prototype chain — `?error=constructor` would hand the page a function.
- */
-export function linkNotice(reason: string | undefined): SignInNotice | null {
-  return reason && Object.hasOwn(NOTICES, reason) ? NOTICES[reason as NoticeReason] : null
 }

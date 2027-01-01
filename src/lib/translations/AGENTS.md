@@ -100,7 +100,9 @@ The loop runs this on every schema sync. Do the same by hand after a change to a
 
 **A locale is offered only once its machine file exists** (`hasMachineTranslations`, the
 `availableLocales` gate). Adding a language means adding it to `LOCALES`, writing the enum
-migration, then running `todo --locale <code>` for all three globals.
+migration, then running `todo --locale <code>` for all three globals. Rename any page whose slug
+is the new code first: `LANGUAGE_SLUGS` (`src/collections/Pages/webPath.ts`) refuses only a save
+that brings one, and WeMeditateWeb would read that page's address as the language.
 
 ⚠ **A new language also owes `glossary.json` a `style` note and a `rendering` for every term
 that has any** (#1426), or `tests/unit/glossary.spec.ts` reds the unit lane — the gap is
