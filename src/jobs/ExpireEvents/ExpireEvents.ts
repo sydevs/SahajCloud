@@ -164,11 +164,10 @@ async function processEvent(args: {
 
   const action = stageAction(stage)
 
-  // A class its manager has hidden is nobody's to chase (#1120 decision 3). The watermark
-  // rule leaves such a row out of the due query from its next save on; this writes that same
-  // watermark onto the rows written before the rule existed.
-  //
-  // shortcut: a backfill in the run, not a migration — delete it once no row predates #1121.
+  // A class its manager has hidden is nobody's to chase (#1120 decision 3). A save leaves
+  // such a row out of the due query; this does the same for a row saved before #1121.
+  // shortcut: a backfill in the run, not a migration. Delete it once production holds no
+  // draft at a reminder stage with a `nextCheckAt`: 29 on 2026-12-31, the last due 2027-03-11.
   if (remindersSilenced({ stage, status: event._status })) {
     await updateBookkeeping({
       payload,
