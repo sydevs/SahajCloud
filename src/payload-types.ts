@@ -1126,6 +1126,9 @@ export interface Page {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * The last part of this page's address (auto-generated from title). Cannot be a language code such as "it" or "uk".
+   */
   slug: string;
   /**
    * The page this one sits under. Its address becomes the start of this one’s.
@@ -9518,7 +9521,7 @@ export interface SyAtlasTranslationsSearchResultsStrings {
    */
   farther?: string;
   /**
-   * Shown when no class is near the searched place. %{km} = the search radius in kilometres.
+   * Shown above the results when classes were found but every one of them is too far from the searched place to count as nearby; “Show distant classes” sits under it. Not “No classes found.”, which is for a place with no classes at all.
    */
   no_nearby_classes?: string;
   /**
