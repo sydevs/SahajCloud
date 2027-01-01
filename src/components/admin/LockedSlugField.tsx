@@ -12,7 +12,7 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
  * `admin.description` and `SlugField` draws nowhere.
  *
  * ⚠ It reads read-only from `field.admin` alone, and nothing folds a custom
- * Field's server-derived `readOnly` back in, so both are merged below.
+ * Field's server-derived `readOnly` back in, so the prop is written there below.
  */
 const LockedSlugField: React.FC<SlugFieldClientProps> = (props) => {
   const { field, path, readOnly } = props
@@ -24,7 +24,7 @@ const LockedSlugField: React.FC<SlugFieldClientProps> = (props) => {
       {/* Spread, so an `@experimental` component's own props stay its contract. */}
       <SlugField
         {...props}
-        field={{ ...field, admin: { ...field.admin, readOnly: readOnly || field.admin?.readOnly } }}
+        field={readOnly ? { ...field, admin: { ...field.admin, readOnly: true } } : field}
       />
       <FieldDescription description={field.admin?.description} path={path} />
     </div>
