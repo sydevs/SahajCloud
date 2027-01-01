@@ -205,13 +205,14 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
         field.fields[1].access = { ...field.fields[1].access, update: adminOnlyFieldAccess }
         field.fields[1].admin = {
           ...field.fields[1].admin,
-          custom: {
-            ...((field.fields[1].admin?.custom as Record<string, unknown>) ?? {}),
-            useAsSlug: sourceField,
-          },
           components: {
             ...(field.fields[1].admin?.components ?? {}),
-            Field: '@/components/admin/LockedSlugField',
+            // `clientProps` is how Payload's own slug field hands the component
+            // the field a slug is generated from, so it needs no second default.
+            Field: {
+              clientProps: { useAsSlug: sourceField },
+              path: '@/components/admin/LockedSlugField',
+            },
           },
         }
 
