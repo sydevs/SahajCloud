@@ -393,6 +393,7 @@ export const Regions: CollectionConfig = {
               name: 'areas',
               type: 'ui',
               admin: {
+                disableListColumn: true,
                 custom: {
                   // Every ancestor is in the breadcrumbs, so this matches the whole
                   // subtree, where `parent` would match direct children alone.
@@ -421,6 +422,7 @@ export const Regions: CollectionConfig = {
               name: 'addVenue',
               type: 'ui',
               admin: {
+                disableListColumn: true,
                 custom: {
                   collectionSlug: 'regions',
                   label: 'New Venue',
@@ -442,6 +444,7 @@ export const Regions: CollectionConfig = {
               where: { level: { equals: 'venue' } },
               defaultLimit: 50,
               admin: {
+                disableListColumn: true,
                 // The native "Add New" button seeds the `on` field
                 // (breadcrumbs.doc), which is useless here. `addVenue`
                 // replaces it.

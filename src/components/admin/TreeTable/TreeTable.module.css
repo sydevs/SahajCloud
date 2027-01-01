@@ -16,15 +16,16 @@
 .title {
   display: flex;
   align-items: center;
-  gap: calc(var(--base) * 0.25);
-  padding-inline-start: calc(var(--tree-depth) * var(--base) * 1.2);
+  gap: calc(var(--base) * 0.1);
+  /* The toggle and its gap, so a child's toggle sits under its parent's name. */
+  padding-inline-start: calc(var(--tree-depth) * var(--base) * 0.8);
 }
 
 /* As wide as the toggle, so a row without one lines up with its siblings. */
 .toggle,
 .spacer {
   flex: none;
-  inline-size: calc(var(--base) * 0.9);
+  inline-size: calc(var(--base) * 0.7);
 }
 
 .toggle {
