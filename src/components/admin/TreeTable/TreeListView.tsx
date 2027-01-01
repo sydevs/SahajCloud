@@ -1,5 +1,5 @@
 import type { TreeListConfig } from './config'
-import type { ListViewServerProps } from 'payload'
+import type { ListViewServerProps, TypedLocale } from 'payload'
 
 import { relationId } from '@/lib/utilities/relationId'
 
@@ -20,7 +20,7 @@ const TreeListView = async ({
   id: _id,
   limit: _limit,
   listSearchableFields: _listSearchableFields,
-  locale: _locale,
+  locale,
   params: _params,
   payload,
   searchParams: _searchParams,
@@ -40,6 +40,11 @@ const TreeListView = async ({
         depth: 0,
         // The list's own read passes this, so a drafted move nests where the draft says.
         draft: true,
+        // ⚠ The admin locale, as the list's own read names it: a role gate is
+        // per-locale, and a read naming none resolves the default — denying a
+        // manager whose roles live elsewhere, who would then see a flat list
+        // (#701, `docs/rules/access.md`).
+        locale: locale?.code as TypedLocale | undefined,
         overrideAccess: false,
         pagination: false,
         select: { [parentField]: true },

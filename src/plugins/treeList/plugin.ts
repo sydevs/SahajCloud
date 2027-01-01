@@ -3,12 +3,11 @@ import type { CollectionConfig, Plugin } from 'payload'
 import type { TreeListConfig } from '@/components/admin/TreeTable/config'
 
 /**
- * The page a tree is drawn from. The tree draws the rows Payload already
- * fetched, so one page holds the whole collection; above this the list pages
+ * The page a tree is drawn from: the tree draws the rows Payload already
+ * fetched, so one page holds the whole collection. Above this the list pages,
  * and a row whose parent fell on another page is drawn at the top level.
- * shortcut: 500 measured at 2.74 s against 628 regions, raise it when a
- * collection outgrows it.
  */
+// shortcut: 500, measured at 2.74 s against 628 regions; raise it when a collection outgrows it.
 const TREE_PAGE = { defaultLimit: 500, limits: [25, 50, 100, 250, 500] }
 
 const TREE_LIST_VIEW = '@/components/admin/TreeTable/TreeListView'
