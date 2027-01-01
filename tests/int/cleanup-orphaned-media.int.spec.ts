@@ -296,6 +296,30 @@ describe('CleanupOrphanedMedia Job', () => {
       expect(await fileInTrash(payload, file.id)).toBe(false)
     })
 
+    it('fails, trashing nothing, where a page holds a block its editor does not declare', async () => {
+      const orphan = await testData.createFile(payload)
+      await backdateCreatedAt(payload, 'files', orphan.id)
+      const page = await testData.createPage(payload)
+      const store = (content: unknown) =>
+        payload.db.updateOne({
+          collection: 'pages',
+          id: page.id,
+          data: { content: { en: content } },
+        })
+      await store({
+        root: { type: 'root', children: [{ type: 'block', fields: { blockType: 'retired' } }] },
+      })
+
+      try {
+        await expect(runCleanupJob(payload)).rejects.toThrow(
+          'pages.content holds a "retired" block',
+        )
+        expect(await fileInTrash(payload, orphan.id)).toBe(false)
+      } finally {
+        await payload.delete({ collection: 'pages', id: page.id })
+      }
+    })
+
     it('preserves files only a global references', async () => {
       const audio = await testData.createFile(payload)
       const subtitles = await testData.createFile(payload)

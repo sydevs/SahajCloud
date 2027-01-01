@@ -46,12 +46,10 @@ means "the ids are somewhere in content", and here the path reaches them. It
 is also what gives a block field `hasMany`, a nested array, and a polymorphic
 `relationTo` for free — a matcher of its own would owe all three again.
 
-⚠ **An empty allowlist is never the answer to a shape Payload has moved.** Read
-as "no blocks", it drops every block reference, and the job trashes media a page
-still shows, so `lexicalBlocks` throws instead. One move still reads as
-blockless: the feature and its node both renamed. The three
-`preserves images referenced in pages …Block` cases in
-`tests/int/cleanup-orphaned-media.int.spec.ts` are what fail then.
+⚠ **A block the editor does not declare fails the run.** Read as holding no media, a
+retired block type, or a shape Payload has moved, would trash a file a page still
+shows. The scan finishes before either phase writes, so nothing is trashed. Remove the
+block from the page, or declare it again.
 
 An embedded upload or relationship node is the other half: it carries its own
 `relationTo`, so it is matched directly rather than through a block.

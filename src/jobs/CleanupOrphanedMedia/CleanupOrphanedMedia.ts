@@ -12,10 +12,7 @@ import type { Image } from '@/payload-types'
 import {
   discoverReferencesForCollection,
   extractIdsFromDocument,
-  extractIdsFromLexicalContent,
-  localeValues,
-  groupByCollection,
-  type FieldReference,
+  groupBySource,
 } from './schemaUtils'
 
 /** Image tag enum values (inline strings from the Images collection). */
@@ -557,7 +554,7 @@ async function getAllReferencedIds(
   payload.logger.info({
     msg: `Discovered ${references.length} field references to ${targetCollection}`,
     references: references.map((r) => ({
-      collection: r.collection,
+      source: r.source,
       fieldPath: r.fieldPath,
       isLexicalBlock: r.isLexicalBlock,
     })),
@@ -567,40 +564,22 @@ async function getAllReferencedIds(
   // read is `locale: 'all'` over every stored copy and every latest version, so
   // a second pass for the same collection's rich text doubles the most
   // expensive read this job makes.
-  for (const [collectionSlug, collectionRefs] of groupByCollection(references)) {
-    const forEach = collectionRefs[0].global ? forEachStoredGlobalDoc : forEachStoredDoc
+  for (const refs of groupBySource(references)) {
+    const { kind, slug } = refs[0].source
+    const forEach = kind === 'global' ? forEachStoredGlobalDoc : forEachStoredDoc
     await forEach(
       payload,
-      collectionSlug,
-      collectionRefs.map((ref) => ref.fieldPath),
+      slug,
+      refs.map((ref) => ref.fieldPath),
       (doc) => {
-        for (const ref of collectionRefs) {
-          for (const id of idsFromStoredDoc(doc, ref, targetCollection)) referencedIds.add(id)
+        for (const ref of refs) {
+          for (const id of extractIdsFromDocument(doc, ref, targetCollection)) referencedIds.add(id)
         }
       },
     )
   }
 
   return referencedIds
-}
-
-/** Every target id one discovered reference reaches in one stored document. */
-function idsFromStoredDoc(
-  doc: Record<string, unknown>,
-  reference: FieldReference,
-  targetCollection: string,
-): Set<number> {
-  if (!reference.isLexicalBlock) return extractIdsFromDocument(doc, reference, targetCollection)
-
-  const ids = new Set<number>()
-  // The read addresses the field by its whole path as one key, so a localized
-  // rich text is marked at the first segment or unreachable.
-  for (const content of localeValues(doc[reference.fieldPath], reference.localizedAt.includes(0))) {
-    for (const id of extractIdsFromLexicalContent(content, reference, targetCollection)) {
-      ids.add(id)
-    }
-  }
-  return ids
 }
 
 /**

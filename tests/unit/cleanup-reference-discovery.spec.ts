@@ -27,7 +27,7 @@ const media: Field = { name: 'media', type: 'upload', relationTo: 'files' }
 
 function reference(fieldPath: string, localizedAt: number[]): FieldReference {
   return {
-    collection: 'lessons',
+    source: { kind: 'collection', slug: 'lessons' },
     fieldPath,
     fieldType: 'upload',
     hasMany: false,
@@ -71,7 +71,7 @@ describe('discoverReferencesForCollection', () => {
     const tracks: Field = { name: 'tracks', type: 'array', fields: [media] }
 
     expect(walk([], [tracks])).toEqual([
-      { ...reference('tracks.*.media', []), collection: 'app-config', global: true },
+      { ...reference('tracks.*.media', []), source: { kind: 'global', slug: 'app-config' } },
     ])
   })
 
@@ -105,7 +105,6 @@ describe('discoverReferencesForCollection, Lexical blocks', () => {
   const richTextOver = (blocks: Block[]): Field =>
     richText({
       features: {
-        enabledFeatures: ['blocks'],
         getSubFields: new Map([
           [
             'block',
@@ -115,7 +114,7 @@ describe('discoverReferencesForCollection, Lexical blocks', () => {
       },
     })
 
-  it('records the path of each block field pointing at the target, and no other', () => {
+  it('records every block, each with the fields that point at the target and no other', () => {
     const blocks = [
       { slug: 'textbox', fields: [{ name: 'image', type: 'upload', relationTo: 'images' }] },
       { slug: 'layout', fields: [{ name: 'items', type: 'array', fields: [media] }] },
@@ -125,7 +124,10 @@ describe('discoverReferencesForCollection, Lexical blocks', () => {
 
     expect(references).toHaveLength(1)
     expect(references[0].lexicalFields).toEqual(
-      new Map([['layout', [reference('items.*.media', [])]]]),
+      new Map([
+        ['textbox', []],
+        ['layout', [reference('items.*.media', [])]],
+      ]),
     )
   })
 
@@ -137,65 +139,31 @@ describe('discoverReferencesForCollection, Lexical blocks', () => {
     expect(blockRef.isLexicalBlock).toBe(false)
   })
 
-  it('records an empty map for an editor that accepts no blocks', () => {
-    const blockless = { enabledFeatures: ['bold'], getSubFields: new Map() }
+  it('records no block for an editor that accepts none, or whose shape Payload has moved', () => {
+    // The scan refuses the first block it meets in either (`extractIdsFromLexicalContent`).
+    const moved = {
+      features: { getSubFields: new Map([['block', () => [{ name: 'blocks', type: 'group' }]]]) },
+    }
 
     expect(walk([richTextOver([])])[0].lexicalFields).toEqual(new Map())
-    expect(walk([richText({ features: blockless })])[0].lexicalFields).toEqual(new Map())
-  })
-
-  it('reads what the block node answers for, whatever the blocks feature is named', () => {
-    // ⚠ A renamed blocks feature still resolves `block`. Settled off `enabledFeatures`
-    // first, this editor read as blockless and every block reference went unprotected.
-    const renamed = {
-      features: {
-        enabledFeatures: ['blocksV2'],
-        getSubFields: new Map([
-          [
-            'block',
-            () => [
-              {
-                name: 'lexical_blocks',
-                type: 'blocks',
-                blocks: [{ slug: 'layout', fields: [media] }],
-              },
-            ],
-          ],
-        ]),
-      },
+    for (const editorConfig of [{ features: { getSubFields: new Map() } }, moved, undefined]) {
+      expect(walk([richText(editorConfig)])[0].lexicalFields).toEqual(new Map())
     }
-
-    expect(walk([richText(renamed)])[0].lexicalFields).toEqual(
-      new Map([['layout', [reference('media', [])]]]),
-    )
   })
 
-  it('throws where an editor holds blocks it cannot read', () => {
-    const answering = (node: string, fields: unknown[]) => ({
-      features: { enabledFeatures: ['blocks'], getSubFields: new Map([[node, () => fields]]) },
-    })
-    // A shape Payload has moved. Read as "no blocks", it would un-protect every block reference.
-    const moved = [
-      { features: { enabledFeatures: ['blocks'], getSubFields: new Map() } },
-      { features: { getSubFields: new Map() } },
-      { resolvedFeatureMap: new Map() },
-      undefined,
-      answering('block', [{ name: 'lexical_blocks', type: 'group', fields: [] }]),
+  it('records inline blocks beside blocks, joining two of one slug', () => {
+    const answer = (fields: Field[]) => () => [
+      { name: 'lexical', type: 'blocks', blocks: [{ slug: 'badge', fields }] },
     ]
-    // The content walk reads block nodes only, so an inline block's media would read as orphaned.
-    const inline = {
-      features: {
-        enabledFeatures: ['blocks'],
-        getSubFields: new Map([
-          ['block', () => []],
-          ['inlineBlock', () => [{ name: 'lexical_inline_blocks', type: 'blocks', blocks: [{}] }]],
-        ]),
-      },
-    }
+    const icon: Field = { name: 'icon', type: 'upload', relationTo: 'files' }
+    const getSubFields = new Map([
+      ['block', answer([media])],
+      ['inlineBlock', answer([icon])],
+    ])
 
-    for (const editorConfig of [...moved, inline]) {
-      expect(() => walk([richText(editorConfig)])).toThrow(/holds blocks that lexicalBlocks/)
-    }
+    expect(walk([richText({ features: { getSubFields } })])[0].lexicalFields).toEqual(
+      new Map([['badge', [reference('media', []), reference('icon', [])]]]),
+    )
   })
 })
 

@@ -7,7 +7,7 @@ import {
   extractId,
   extractIdsFromDocument,
   extractIdsFromLexicalContent,
-  groupByCollection,
+  groupBySource,
   type FieldReference,
 } from '@/jobs/CleanupOrphanedMedia/schemaUtils'
 
@@ -43,7 +43,7 @@ describe('Schema Introspection Utilities', () => {
 
       // lessons.introAudio is a simple upload field to files
       const introAudioRef = refs.find(
-        (r) => r.collection === 'lessons' && r.fieldPath === 'introAudio',
+        (r) => r.source.slug === 'lessons' && r.fieldPath === 'introAudio',
       )
       expect(introAudioRef).toBeDefined()
       expect(introAudioRef?.fieldType).toBe('upload')
@@ -57,7 +57,7 @@ describe('Schema Introspection Utilities', () => {
 
       // lessons.panels[].media is an upload field inside an array
       const panelsMediaRef = refs.find(
-        (r) => r.collection === 'lessons' && r.fieldPath === 'panels.*.media',
+        (r) => r.source.slug === 'lessons' && r.fieldPath === 'panels.*.media',
       )
       expect(panelsMediaRef).toBeDefined()
       expect(panelsMediaRef?.fieldType).toBe('upload')
@@ -69,25 +69,25 @@ describe('Schema Introspection Utilities', () => {
       const refs = discoverReferencesForCollection(payload, 'images')
 
       // authors.photo is an upload field to images
-      const photoRef = refs.find((r) => r.collection === 'authors' && r.fieldPath === 'photo')
+      const photoRef = refs.find((r) => r.source.slug === 'authors' && r.fieldPath === 'photo')
       expect(photoRef).toBeDefined()
       expect(photoRef?.fieldType).toBe('upload')
       expect(photoRef?.relationTo).toBe('images')
 
       // lectures.thumbnail
       const lectureThumbRef = refs.find(
-        (r) => r.collection === 'lectures' && r.fieldPath === 'thumbnail',
+        (r) => r.source.slug === 'lectures' && r.fieldPath === 'thumbnail',
       )
       expect(lectureThumbRef).toBeDefined()
 
       // meditations.thumbnail
       const meditationThumbRef = refs.find(
-        (r) => r.collection === 'meditations' && r.fieldPath === 'thumbnail',
+        (r) => r.source.slug === 'meditations' && r.fieldPath === 'thumbnail',
       )
       expect(meditationThumbRef).toBeDefined()
 
       // lessons.icon
-      const iconRef = refs.find((r) => r.collection === 'lessons' && r.fieldPath === 'icon')
+      const iconRef = refs.find((r) => r.source.slug === 'lessons' && r.fieldPath === 'icon')
       expect(iconRef).toBeDefined()
     })
 
@@ -97,7 +97,7 @@ describe('Schema Introspection Utilities', () => {
       // Filter to only Lexical marker references from pages.content
       // The new approach creates a single marker reference for richText fields
       // that indicates the field contains Lexical content needing generic traversal
-      const lexicalRefs = refs.filter((r) => r.collection === 'pages' && r.isLexicalBlock)
+      const lexicalRefs = refs.filter((r) => r.source.slug === 'pages' && r.isLexicalBlock)
 
       expect(lexicalRefs.length).toBeGreaterThan(0)
 
@@ -105,8 +105,6 @@ describe('Schema Introspection Utilities', () => {
       const contentRef = lexicalRefs.find((r) => r.fieldPath === 'content')
       expect(contentRef).toBeDefined()
       expect(contentRef?.isLexicalBlock).toBe(true)
-      // The marker reference does not have a specific blockSlug (generic traversal)
-      expect(contentRef?.blockSlug).toBeUndefined()
     })
 
     it('does not include fields referencing other collections', () => {
@@ -114,12 +112,12 @@ describe('Schema Introspection Utilities', () => {
 
       // meditations.narrator references narrators, not files
       const narratorRef = fileRefs.find(
-        (r) => r.collection === 'meditations' && r.fieldPath === 'narrator',
+        (r) => r.source.slug === 'meditations' && r.fieldPath === 'narrator',
       )
       expect(narratorRef).toBeUndefined()
 
       // pages.author references authors, not files
-      const authorRef = fileRefs.find((r) => r.collection === 'pages' && r.fieldPath === 'author')
+      const authorRef = fileRefs.find((r) => r.source.slug === 'pages' && r.fieldPath === 'author')
       expect(authorRef).toBeUndefined()
     })
 
@@ -127,7 +125,7 @@ describe('Schema Introspection Utilities', () => {
       const refs = discoverReferencesForCollection(payload, 'files')
 
       // Should not include payload-migrations, payload-preferences, etc.
-      const payloadRefs = refs.filter((r) => r.collection.startsWith('payload-'))
+      const payloadRefs = refs.filter((r) => r.source.slug.startsWith('payload-'))
       expect(payloadRefs).toHaveLength(0)
     })
   })
@@ -165,7 +163,7 @@ describe('Schema Introspection Utilities', () => {
     it('extracts ID from simple field path', () => {
       const doc = { introAudio: 123 }
       const ref: FieldReference = {
-        collection: 'lessons',
+        source: { kind: 'collection', slug: 'lessons' },
         fieldPath: 'introAudio',
         fieldType: 'upload',
         hasMany: false,
@@ -183,7 +181,7 @@ describe('Schema Introspection Utilities', () => {
         panels: [{ media: 1 }, { media: 2 }, { title: 'No media' }, { media: 3 }],
       }
       const ref: FieldReference = {
-        collection: 'lessons',
+        source: { kind: 'collection', slug: 'lessons' },
         fieldPath: 'panels.*.media',
         fieldType: 'upload',
         hasMany: false,
@@ -202,7 +200,7 @@ describe('Schema Introspection Utilities', () => {
     it('extracts IDs from hasMany field', () => {
       const doc = { items: [10, 20, 30] }
       const ref: FieldReference = {
-        collection: 'gallery',
+        source: { kind: 'collection', slug: 'gallery' },
         fieldPath: 'items',
         fieldType: 'upload',
         hasMany: true,
@@ -222,7 +220,7 @@ describe('Schema Introspection Utilities', () => {
         photo: { id: 42, filename: 'avatar.jpg', url: '/media/avatar.jpg' },
       }
       const ref: FieldReference = {
-        collection: 'authors',
+        source: { kind: 'collection', slug: 'authors' },
         fieldPath: 'photo',
         fieldType: 'upload',
         hasMany: false,
@@ -235,22 +233,25 @@ describe('Schema Introspection Utilities', () => {
       expect(ids.has(42)).toBe(true)
     })
 
-    it('skips Lexical block fields', () => {
-      const doc = { content: { root: { children: [] } } }
-      const ref: FieldReference = {
-        collection: 'pages',
-        fieldPath: 'content',
+    it('reads rich text at any depth, in every language', () => {
+      const text = (id: number) => createLexicalWithUploadNode(id)
+      const ref = (fieldPath: string, localizedAt: number[]): FieldReference => ({
+        source: { kind: 'global', slug: 'translations' },
+        fieldPath,
         fieldType: 'upload',
         hasMany: true,
         relationTo: 'images',
         isLexicalBlock: true,
-        // No blockSlug - the new approach uses a single marker reference for richText fields
-        localizedAt: [],
-      }
+        localizedAt,
+        lexicalFields: new Map(),
+      })
 
-      // Lexical block fields should be skipped (handled separately by extractIdsFromLexicalContent)
-      const ids = extractIdsFromDocument(doc, ref, String(ref.relationTo))
-      expect(ids.size).toBe(0)
+      const grouped = { emails: { intro: { en: text(1), fr: text(2) } } }
+      expect([...extractIdsFromDocument(grouped, ref('emails.intro', [1]), 'images')]).toEqual([
+        1, 2,
+      ])
+      const rows = { items: [{ body: text(3) }, { body: text(4) }] }
+      expect([...extractIdsFromDocument(rows, ref('items.*.body', []), 'images')]).toEqual([3, 4])
     })
   })
 
@@ -260,7 +261,7 @@ describe('Schema Introspection Utilities', () => {
     /** A reference to one field inside a block, as the schema walk records it. */
     function blockField(fieldPath: string, hasMany: boolean = false): FieldReference {
       return {
-        collection: 'pages',
+        source: { kind: 'collection', slug: 'pages' },
         fieldPath,
         fieldType: 'upload',
         hasMany,
@@ -276,7 +277,7 @@ describe('Schema Introspection Utilities', () => {
       relationTo: string = 'images',
     ): FieldReference {
       return {
-        collection: 'pages',
+        source: { kind: 'collection', slug: 'pages' },
         fieldPath: 'content',
         fieldType: 'upload',
         hasMany: true,
@@ -330,8 +331,31 @@ describe('Schema Introspection Utilities', () => {
       // hold the other's trash back (#1118).
       const content = createLexicalWithTextBoxBlock(100)
 
-      const ids = extractIdsFromLexicalContent(content, lexicalRef({}, 'files'), 'files')
+      const ids = extractIdsFromLexicalContent(
+        content,
+        lexicalRef({ textbox: [] }, 'files'),
+        'files',
+      )
       expect(ids.size).toBe(0)
+    })
+
+    it('reads an inline block as it reads a block', () => {
+      const inline = { type: 'inlineBlock', fields: { blockType: 'badge', image: 55 } }
+      const content = { root: { children: [{ type: 'paragraph', children: [inline] }] } }
+
+      const ids = extractIdsFromLexicalContent(
+        content,
+        lexicalRef({ badge: [blockField('image')] }),
+        'images',
+      )
+      expect([...ids]).toEqual([55])
+    })
+
+    it('throws for a block its editor does not declare', () => {
+      // Read as holding no media, a retired block would have the run trash its image.
+      expect(() =>
+        extractIdsFromLexicalContent(createLexicalWithTextBoxBlock(100), lexicalRef({}), 'images'),
+      ).toThrow('pages.content holds a "textbox" block')
     })
 
     it('reads an embedded upload node that names this collection', () => {
@@ -429,13 +453,13 @@ describe('Schema Introspection Utilities', () => {
     })
   })
 
-  // --- groupByCollection ---
+  // --- groupBySource ---
 
-  describe('groupByCollection', () => {
-    it('groups references by source collection', () => {
+  describe('groupBySource', () => {
+    it('groups references by the collection or global they are read from', () => {
       const refs: FieldReference[] = [
         {
-          collection: 'lessons',
+          source: { kind: 'collection', slug: 'lessons' },
           fieldPath: 'introAudio',
           fieldType: 'upload',
           hasMany: false,
@@ -444,7 +468,7 @@ describe('Schema Introspection Utilities', () => {
           localizedAt: [],
         },
         {
-          collection: 'lessons',
+          source: { kind: 'collection', slug: 'lessons' },
           fieldPath: 'panels.*.media',
           fieldType: 'upload',
           hasMany: false,
@@ -453,7 +477,7 @@ describe('Schema Introspection Utilities', () => {
           localizedAt: [],
         },
         {
-          collection: 'authors',
+          source: { kind: 'collection', slug: 'authors' },
           fieldPath: 'photo',
           fieldType: 'upload',
           hasMany: false,
@@ -463,10 +487,10 @@ describe('Schema Introspection Utilities', () => {
         },
       ]
 
-      const groups = groupByCollection(refs)
+      // A global may share a collection's slug, and each is read its own way.
+      const global: FieldReference = { ...refs[2], source: { kind: 'global', slug: 'authors' } }
 
-      expect(groups.get('lessons')?.length).toBe(2)
-      expect(groups.get('authors')?.length).toBe(1)
+      expect(groupBySource([...refs, global])).toEqual([[refs[0], refs[1]], [refs[2]], [global]])
     })
   })
 
@@ -481,13 +505,13 @@ describe('Schema Introspection Utilities', () => {
       const fileRefs = discoverReferencesForCollection(payload, 'files')
 
       // Get collection names that reference files
-      const collectionsWithFiles = new Set(fileRefs.map((r) => r.collection))
+      const collectionsWithFiles = new Set(fileRefs.map((r) => r.source.slug))
 
       // lessons should be discovered (introAudio, panels[].media)
       expect(collectionsWithFiles.has('lessons')).toBe(true)
 
       // Verify the expected number of file references from lessons
-      const lessonFileRefs = fileRefs.filter((r) => r.collection === 'lessons')
+      const lessonFileRefs = fileRefs.filter((r) => r.source.slug === 'lessons')
       expect(lessonFileRefs.length).toBeGreaterThanOrEqual(2)
     })
 
@@ -495,7 +519,7 @@ describe('Schema Introspection Utilities', () => {
       const imageRefs = discoverReferencesForCollection(payload, 'images')
 
       // Get collection names that reference images
-      const collectionsWithImages = new Set(imageRefs.map((r) => r.collection))
+      const collectionsWithImages = new Set(imageRefs.map((r) => r.source.slug))
 
       // These collections should be discovered automatically
       expect(collectionsWithImages.has('authors')).toBe(true)
