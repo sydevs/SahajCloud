@@ -661,7 +661,7 @@ async function forEachStoredDoc(
   }
 }
 
-/** The same for a global, which is one document: its stored copy and, with drafts on, its latest version. */
+/** The same for a global, which is one document: its stored copy and, with drafts on, its pending draft. */
 async function forEachStoredGlobalDoc(
   payload: Payload,
   globalSlug: string,
@@ -670,17 +670,10 @@ async function forEachStoredGlobalDoc(
 ): Promise<void> {
   const slug = globalSlug as GlobalSlug
   const select = selectRootsOf(fieldPaths)
-  const read = { slug, depth: 0, locale: 'all' } as const
+  const read = { slug, depth: 0, locale: 'all', select } as const
+  const drafts = payload.globals.config.find((global) => global.slug === slug)?.versions?.drafts
 
-  const stored: unknown[] = [await payload.findGlobal({ ...read, select })]
-  if (payload.globals.config.find((global) => global.slug === slug)?.versions?.drafts) {
-    const latest = await payload.findGlobalVersions({
-      ...read,
-      limit: 1,
-      select: { version: select },
-      where: { latest: { equals: true } },
-    })
-    stored.push(...latest.docs.map((doc) => doc.version))
-  }
+  const stored: unknown[] = [await payload.findGlobal(read)]
+  if (drafts) stored.push(await payload.findGlobal({ ...read, draft: true }))
   for (const doc of stored) visit(doc as Record<string, unknown>)
 }
