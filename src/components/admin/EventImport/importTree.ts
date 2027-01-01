@@ -38,15 +38,21 @@ export interface RegionResultRow {
   rows: number[]
 }
 
-/** The group a row with no city at all sits in. */
-const NO_CITY = 'no-city'
+/**
+ * The group a row with no city at all sits in.
+ *
+ * ⚠ Every city line's id starts `city-`, because a class line's is
+ * `<status>-<file row>` and the two share one namespace: a deleted created city
+ * and a deleted class would otherwise collide on `removed-<n>`.
+ */
+const NO_CITY = 'city-none'
 
 /**
  * One line of the import's tree: a city, or a class filed under one.
  *
  * `cityId` is also the city line's own id, which is what the table draws as a
- * row's `data-id` — so a created city keeps the `region-`/`removed-` prefix the
- * stylesheet colours by.
+ * row's `data-id` — so a city the run created and has since lost carries the
+ * prefix the stylesheet greys out.
  */
 export type ImportTreeLine = {
   /** Set where the import created this city, on the city's line and its classes'. */
@@ -76,9 +82,9 @@ export function importTreeLines(
   for (const row of rows) {
     const city = createdByRow.get(row.row)
     const cityId = city
-      ? `${city.removed ? 'removed' : 'region'}-${city.id}`
+      ? `city-${city.removed ? 'removed' : 'region'}-${city.id}`
       : row.city
-        ? `city-${row.city}`
+        ? `city-named-${row.city}`
         : NO_CITY
     if (!grouped.has(cityId)) {
       grouped.add(cityId)

@@ -26,16 +26,17 @@ export function TreeTable({
   actions,
   columns,
   rows,
-  treeColumn = 0,
+  treeColumn,
 }: {
   /** Drawn above the table, opposite "Expand all". */
   actions?: ReactNode
   /** One cell per row, in `rows` order. */
   columns: StackedColumn[]
   rows: TreeTableRow[]
-  /** Which column carries the indent and the chevron. */
-  treeColumn?: number
+  /** The accessor of the column carrying the indent and the chevron. */
+  treeColumn?: string
 }) {
+  const indentIn = treeColumn ?? columns[0]?.accessor
   const placed = useMemo(() => treeOrder(rows), [rows])
   const parentIds = useMemo(
     () => placed.filter(({ hasChildren }) => hasChildren).map(({ index }) => rows[index].id),
@@ -100,10 +101,10 @@ export function TreeTable({
       </div>
       <StackedTable
         appearance="condensed"
-        columns={columns.map((column, position) => ({
+        columns={columns.map((column) => ({
           ...column,
           cells: visible.map((placement) =>
-            position === treeColumn
+            column.accessor === indentIn
               ? indented(placement, column.cells[placement.index])
               : column.cells[placement.index],
           ),

@@ -1,19 +1,32 @@
-import type { DocumentTreeConfig } from './DocumentTree'
 import type { CollectionSlug, Sort, Where } from 'payload'
+
+import { combineWhereConstraints } from 'payload/shared'
+
+/**
+ * A collection whose list view is a tree, declared on `admin.custom`.
+ *
+ * Read on the server only, so it never meets the client config's stripping of
+ * a top-level `custom`.
+ */
+export type TreeListConfig = {
+  tree: { parentField: string }
+}
 
 /**
  * A tab listing one collection's subtree, declared on the `ui` field's
  * `admin.custom`. Payload serializes that, so every value here is data.
  */
-export type TreeTableTab = DocumentTreeConfig & {
+export type TreeTableTab = {
   collectionSlug: CollectionSlug
   /** The field matching every descendant — `breadcrumbs.doc` on a nested collection. */
   descendantsField: string
   /** The words shown when the subtree is empty. */
   emptyLabel: string
   /** The field whose stored value decides which "New …" buttons show. */
-  levelField?: string
-  newChildren?: { label: string; params?: Record<string, string>; under?: string[] }[]
+  levelField: string
+  newChildren: { label: string; params?: Record<string, string>; under: string[] }[]
+  /** The field naming a row's parent. */
+  parentField: string
   sort?: Sort
   /** Narrows the subtree — to the levels this tab lists, say. */
   where?: Where
@@ -30,12 +43,10 @@ export function subtreeWhere(
   { descendantsField, where }: TreeTableTab,
   id: number | string,
 ): Where {
-  return {
-    and: [
-      { [descendantsField]: { equals: id } },
-      // A breadcrumb trail ends with the document itself, so its own row matches too.
-      { id: { not_equals: id } },
-      ...(where ? [where] : []),
-    ],
-  }
+  return combineWhereConstraints([
+    { [descendantsField]: { equals: id } },
+    // A breadcrumb trail ends with the document itself, so its own row matches too.
+    { id: { not_equals: id } },
+    where,
+  ])
 }

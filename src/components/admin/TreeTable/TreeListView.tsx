@@ -1,4 +1,4 @@
-import type { DocumentTreeConfig } from './DocumentTree'
+import type { TreeListConfig } from './config'
 import type { ListViewServerProps } from 'payload'
 
 import { relationId } from '@/lib/utilities/relationId'
@@ -8,18 +8,12 @@ import { TreeList } from './TreeList'
 /**
  * The server half of a nested collection's tree list: which row sits under which.
  *
- * ⚠ **The list's own read selects the columns it shows and nothing else**
- * (`transformColumnsToSelect`, under `admin.enableListViewSelectAPI`), so the
- * parent column is absent from every row Payload hands the view — and without
- * the flag the read would carry every column of every row instead. So the
- * parents are read here, one indexed column over the ids already on the page.
- *
  * Everything else the view needs is already a client prop, and only those are
  * passed on: a collection config or a locale reaching a client component throws.
  */
 const TreeListView = async ({
   // Server props, none of which crosses to the client.
-  collectionConfig: _collectionConfig,
+  collectionConfig,
   data,
   documentSubViewType: _documentSubViewType,
   i18n: _i18n,
@@ -28,18 +22,24 @@ const TreeListView = async ({
   listSearchableFields: _listSearchableFields,
   locale: _locale,
   params: _params,
-  parentField,
   payload,
   searchParams: _searchParams,
   user,
   visibleEntities: _visibleEntities,
   ...clientProps
-}: DocumentTreeConfig & ListViewServerProps) => {
+}: ListViewServerProps) => {
+  const { parentField } = (collectionConfig.admin.custom as TreeListConfig).tree
+  // ⚠ The list's own read selects the columns it shows and nothing else
+  // (`transformColumnsToSelect`, under `admin.enableListViewSelectAPI`), so no
+  // row it hands the view carries a parent — and without that flag the read
+  // would carry every column of every row instead.
   const ids = (data?.docs ?? []).map((doc: { id: number | string }) => doc.id)
   const { docs } = ids.length
     ? await payload.find({
         collection: clientProps.collectionSlug,
         depth: 0,
+        // The list's own read passes this, so a drafted move nests where the draft says.
+        draft: true,
         overrideAccess: false,
         pagination: false,
         select: { [parentField]: true },

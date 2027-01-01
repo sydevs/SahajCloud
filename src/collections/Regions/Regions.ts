@@ -4,8 +4,7 @@ import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
 import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
-import type { DocumentTreeConfig } from '@/components/admin/TreeTable/DocumentTree'
-import type { TreeTableTab } from '@/components/admin/TreeTable/subtreeWhere'
+import type { TreeListConfig, TreeTableTab } from '@/components/admin/TreeTable/config'
 import {
   defaultFromQueryParam,
   hideUntilCreated,
@@ -86,18 +85,14 @@ export const Regions: CollectionConfig = {
     // holds the whole collection. Above this, the list pages and a row whose
     // parent fell on another page is drawn at the top level.
     pagination: { defaultLimit: 500, limits: [25, 50, 100, 250, 500] },
+    // Read by that list view on the server, which is why it is `admin.custom`
+    // rather than a client prop.
+    custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
     components: {
       // The Events tab's heading carries the same link. The edit menu offers
       // it from every tab.
       edit: { editMenuItems: ['@/components/admin/EventImport/ImportClassesMenuItem'] },
-      views: {
-        list: {
-          Component: {
-            clientProps: { parentField: 'parent' } satisfies DocumentTreeConfig,
-            path: '@/components/admin/TreeTable/TreeListView',
-          },
-        },
-      },
+      views: { list: { Component: '@/components/admin/TreeTable/TreeListView' } },
     },
     // Live Preview loads the Atlas widget's /preview route (same contract as
     // Events — see Events.ts for the CORS and draft-unlock notes). Regions

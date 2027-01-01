@@ -73,7 +73,8 @@
   background: var(--theme-error-100);
 }
 
-.event-import__results tr[data-id^='removed-'] td {
+.event-import__results tr[data-id^='removed-'] td,
+.event-import__results tr[data-id^='city-removed-'] td {
   color: var(--theme-elevation-500);
 }
 

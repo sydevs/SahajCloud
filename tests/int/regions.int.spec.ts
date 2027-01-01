@@ -2,7 +2,7 @@ import type { Field, Payload } from 'payload'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { subtreeWhere, type TreeTableTab } from '@/components/admin/TreeTable/subtreeWhere'
+import { subtreeWhere, type TreeTableTab } from '@/components/admin/TreeTable/config'
 import { serverEnv } from '@/lib/env'
 import type { Manager, Region } from '@/payload-types'
 
@@ -10,11 +10,10 @@ import { createData, type FixtureOverrides } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 /**
- * Regions child tabs — Regions & Cities (its `admin.custom` declaration) and Venues
- * (`childrenVenues`) —
- * match `breadcrumbs.doc`, the denormalized nested-docs ancestor path, and not `parent`, so each
- * must list every descendant at its levels at any depth. The suite's tree hangs two region
- * branches off countryA, proving scoping (regionA must not see cityB) on top of recursion.
+ * Regions child tabs — Regions & Cities and Venues (`childrenVenues`) — match `breadcrumbs.doc`,
+ * the denormalized nested-docs ancestor path, and not `parent`, so each must list every descendant
+ * at its levels at any depth. The suite's tree hangs two region branches off countryA, proving
+ * scoping (regionA must not see cityB) on top of recursion.
  */
 describe('Regions child tabs: recursive descendants', () => {
   let payload: Payload
@@ -56,8 +55,9 @@ describe('Regions child tabs: recursive descendants', () => {
     return (field?.admin?.custom ?? {}) as TreeTableTab
   }
 
+  let tab: TreeTableTab
+
   const readAreas = async (id: number, locale: 'en' | 'cs' = 'en') => {
-    const tab = areasTab()
     const { docs } = await payload.find({
       collection: 'regions',
       depth: 0,
@@ -91,6 +91,7 @@ describe('Regions child tabs: recursive descendants', () => {
     payload = env.payload
     cleanup = env.cleanup
     admin = env.adminUser
+    tab = areasTab()
 
     countryA = await createRegion({ label: 'Country A', level: 'country', mapboxId: 'rd.countryA' })
     regionA = await createRegion({

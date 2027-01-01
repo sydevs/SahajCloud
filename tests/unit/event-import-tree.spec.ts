@@ -38,11 +38,11 @@ describe('importTreeLines', () => {
       [],
     )
     expect(drawn(lines)).toEqual([
-      ['city-Harbourton', 'city-Harbourton'],
-      ['row 2', 'city-Harbourton'],
-      ['city-Saltmere', 'city-Saltmere'],
-      ['row 3', 'city-Saltmere'],
-      ['row 4', 'city-Harbourton'],
+      ['city-named-Harbourton', 'city-named-Harbourton'],
+      ['row 2', 'city-named-Harbourton'],
+      ['city-named-Saltmere', 'city-named-Saltmere'],
+      ['row 3', 'city-named-Saltmere'],
+      ['row 4', 'city-named-Harbourton'],
     ])
   })
 
@@ -50,20 +50,31 @@ describe('importTreeLines', () => {
     // Renamed since the run, so the file's own city name no longer finds it.
     const lines = importTreeLines([result(3, 'Wellspring')], [created({ name: 'Well Spring' })])
     expect(drawn(lines)).toEqual([
-      ['region-7', 'region-7'],
-      ['row 3', 'region-7'],
+      ['city-region-7', 'city-region-7'],
+      ['row 3', 'city-region-7'],
     ])
     expect(lines[0].name).toBe('Well Spring')
   })
 
   it('keeps a deleted city the import created, under the id its colour reads', () => {
     const lines = importTreeLines([result(3, 'Wellspring')], [created({ removed: true })])
-    expect(lines.map(({ cityId }) => cityId)).toEqual(['removed-7', 'removed-7'])
+    expect(lines.map(({ cityId }) => cityId)).toEqual(['city-removed-7', 'city-removed-7'])
+  })
+
+  it('keeps a city line out of a class line\u2019s id namespace', () => {
+    // A deleted city with id 3 and a deleted class on file row 3 once shared
+    // `removed-3`, which is a duplicate row key and one collapse toggle for two.
+    const lines = importTreeLines(
+      [result(3, 'Wellspring', { status: 'removed' })],
+      [created({ id: 3, removed: true, rows: [3] })],
+    )
+    const ids = lines.map(({ cityId, row }) => (row ? `${row.status}-${row.row}` : cityId))
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('puts a row naming no city in a group of its own', () => {
     const lines = importTreeLines([result(2, 'Harbourton'), result(3, '', { status: 'error' })], [])
-    expect(drawn(lines).at(-2)).toEqual(['no-city', 'no-city'])
-    expect(drawn(lines).at(-1)).toEqual(['row 3', 'no-city'])
+    expect(drawn(lines).at(-2)).toEqual(['city-none', 'city-none'])
+    expect(drawn(lines).at(-1)).toEqual(['row 3', 'city-none'])
   })
 })

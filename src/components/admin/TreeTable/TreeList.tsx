@@ -1,8 +1,9 @@
 'use client'
 
-import type { ListViewClientProps } from 'payload'
+import type { ListViewClientProps, PaginatedDocs } from 'payload'
 
 import { DefaultListView, useListDrawerContext, useListQuery } from '@payloadcms/ui'
+import { useCallback } from 'react'
 
 import { DocumentTree } from './DocumentTree'
 
@@ -25,6 +26,10 @@ export const TreeList = ({
 }) => {
   const { data, isGroupingBy, query } = useListQuery()
   const { isInDrawer } = useListDrawerContext()
+  const parentOf = useCallback(
+    (doc: PaginatedDocs['docs'][number]) => parentById[String(doc.id)] ?? null,
+    [parentById],
+  )
 
   // Payload's own flat, paged table wherever a tree cannot answer: a search or
   // filter whose matches need parents that do not match, a grouped list drawn
@@ -48,7 +53,7 @@ export const TreeList = ({
             columns={props.columnState}
             docs={data?.docs ?? []}
             enableRowSelections={props.enableRowSelections}
-            parentOf={(doc) => parentById[String(doc.id)] ?? null}
+            parentOf={parentOf}
           />
         )
       }

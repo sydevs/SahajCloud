@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import type { DocumentTreeConfig } from '@/components/admin/TreeTable/DocumentTree'
+import type { TreeListConfig } from '@/components/admin/TreeTable/config'
 import { slugField, publicUrlFields } from '@/fields'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
@@ -30,15 +30,11 @@ export const Pages: CollectionConfig = {
     // What bounds the read that page costs: without it Payload selects every
     // field of every row, and a page's address is walked per read (`webPath.ts`).
     enableListViewSelectAPI: true,
+    // Read by that list view on the server, which is why it is `admin.custom`
+    // rather than a client prop.
+    custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
     components: {
-      views: {
-        list: {
-          Component: {
-            clientProps: { parentField: 'parent' } satisfies DocumentTreeConfig,
-            path: '@/components/admin/TreeTable/TreeListView',
-          },
-        },
-      },
+      views: { list: { Component: '@/components/admin/TreeTable/TreeListView' } },
     },
     livePreview: {
       // The real page, not a preview route: `buildPageWebPath` is the composer

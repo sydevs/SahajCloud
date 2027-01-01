@@ -18,7 +18,7 @@ import {
 } from '@payloadcms/ui'
 import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { importTreeLines, type RegionResultRow, type ResultRow } from './importTree'
 import { LinkButton } from '../helpers/LinkButton'
@@ -42,6 +42,9 @@ const APPROXIMATE =
 const CONFIRM_MODAL = 'event-import-confirm'
 
 const classes = (count: number) => `${count} draft ${count === 1 ? 'class' : 'classes'}`
+
+/** A created city's surviving classes, published ones included. */
+const classesHeld = (count: number) => `${count} ${count === 1 ? 'class' : 'classes'}`
 
 /**
  * A first line with quieter lines beneath it.
@@ -67,11 +70,8 @@ const lines = (parts: readonly React.ReactNode[]) =>
  * signed-in manager, so their own access to each class decides what is allowed.
  *
  * ⚠ **Not Payload's `RelationshipTable`.** That table lists one collection's
- * documents, and half these rows — the skipped ones — never became a document.
- * That is also why the tree is keyed by the file's own rows rather than by ids.
- *
- * ⚠ **The row colour rides on the row's `data-id`** (`styles.css`), the one
- * per-row hook Payload's `Table` renders, which is why each id leads with its status.
+ * documents, and half these rows — the skipped ones — never became a document,
+ * which is why the tree is keyed by the file's own rows rather than by ids.
  */
 export const ImportResultsTable: React.FC<{
   description: string
@@ -216,18 +216,22 @@ export const ImportResultsTable: React.FC<{
     </Button>
   )
 
-  const treeLines = importTreeLines(rows, regions)
+  const treeLines = useMemo(() => importTreeLines(rows, regions), [rows, regions])
 
-  const treeRows: TreeTableRow[] = treeLines.map(({ cityId, name, row }) =>
-    row
-      ? { id: `${row.status}-${row.row}`, parentId: cityId, title: row.title || 'Untitled' }
-      : { id: cityId, parentId: null, title: name || 'No city' },
+  const treeRows: TreeTableRow[] = useMemo(
+    () =>
+      treeLines.map(({ cityId, name, row }) =>
+        row
+          ? { id: `${row.status}-${row.row}`, parentId: cityId, title: row.title || 'Untitled' }
+          : { id: cityId, parentId: null, title: name || 'No city' },
+      ),
+    [treeLines],
   )
 
-  /** A column's cells: what a city's row shows, then what a class's row shows. */
+  /** A column's cells: what a class's row shows, and what a city's row shows. */
   const cells = (
-    city: (line: { city?: RegionResultRow; name: string }) => React.ReactNode,
     row: (row: ResultRow) => React.ReactNode,
+    city: (line: { city?: RegionResultRow; name: string }) => React.ReactNode = () => null,
   ) => treeLines.map((line) => (line.row ? row(line.row) : city(line)))
 
   return (
@@ -262,16 +266,14 @@ export const ImportResultsTable: React.FC<{
             ? [
                 {
                   accessor: 'select',
-                  cells: cells(
-                    () => null,
-                    ({ approximate, eventId, status }) =>
-                      status === 'draft' && eventId && !approximate ? (
-                        <CheckboxInput
-                          checked={checked.has(eventId)}
-                          key={eventId}
-                          onToggle={() => toggle(eventId)}
-                        />
-                      ) : null,
+                  cells: cells(({ approximate, eventId, status }) =>
+                    status === 'draft' && eventId && !approximate ? (
+                      <CheckboxInput
+                        checked={checked.has(eventId)}
+                        key={eventId}
+                        onToggle={() => toggle(eventId)}
+                      />
+                    ) : null,
                   ),
                   heading: (
                     <CheckboxInput
@@ -285,69 +287,55 @@ export const ImportResultsTable: React.FC<{
             : []),
           {
             accessor: 'row',
-            cells: cells(
-              () => null,
-              ({ row }) => row,
-            ),
+            cells: cells(({ row }) => row),
             heading: 'Row',
           },
           {
             accessor: 'title',
             cells: cells(
+              ({ eventId, title }) => (eventId ? eventLink(eventId, title) : title || '—'),
               ({ city, name }) =>
                 city && !city.removed ? (
                   <regionDrawer.Trigger id={city.id}>{name}</regionDrawer.Trigger>
                 ) : (
                   name
                 ),
-              ({ eventId, title }) => (eventId ? eventLink(eventId, title) : title || '—'),
             ),
             heading: 'City and class',
           },
           {
+            // The city is the row above, so a class names only its schedule.
             accessor: 'details',
             cells: cells(
-              ({ city }) =>
-                city ? lines([`Filed under ${city.parentName}`, classes(city.classes)]) : null,
-              // The city is the row above, so a class names only its schedule.
               ({ schedule }) => schedule,
+              ({ city }) =>
+                city ? lines([`Filed under ${city.parentName}`, classesHeld(city.classes)]) : null,
             ),
             heading: 'Details',
-            label: 'Details',
           },
           {
             accessor: 'manager',
-            cells: cells(
-              () => null,
-              ({ manager, row }) =>
-                manager?.id !== undefined ? (
-                  <managerDrawer.Trigger id={manager.id} key={row}>
-                    {manager.name}
-                  </managerDrawer.Trigger>
-                ) : (
-                  (manager?.name ?? '—')
-                ),
+            cells: cells(({ manager, row }) =>
+              manager?.id !== undefined ? (
+                <managerDrawer.Trigger id={manager.id} key={row}>
+                  {manager.name}
+                </managerDrawer.Trigger>
+              ) : (
+                (manager?.name ?? '—')
+              ),
             ),
             heading: 'Manager',
-            label: 'Manager',
           },
           {
             accessor: 'status',
-            cells: cells(
-              ({ city }) =>
-                city
-                  ? city.removed
-                    ? 'Deleted after the import'
-                    : 'Created by this import'
-                  : null,
-              statusOf,
+            cells: cells(statusOf, ({ city }) =>
+              city ? (city.removed ? 'Deleted after the import' : 'Created by this import') : null,
             ),
             heading: 'Status',
-            label: 'Status',
           },
         ]}
         rows={treeRows}
-        treeColumn={drafts.length ? 2 : 1}
+        treeColumn="title"
       />
       <FieldDescription
         description={regions.length > 0 ? `${description} ${CREATED_CITIES}` : description}

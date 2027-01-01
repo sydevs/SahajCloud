@@ -17,7 +17,12 @@ import {
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui'
-import { fieldIsHiddenOrDisabled, fieldIsID, transformColumnsToPreferences } from 'payload/shared'
+import {
+  fieldIsHiddenOrDisabled,
+  fieldIsID,
+  transformColumnsToPreferences,
+  transformColumnsToSearchParams,
+} from 'payload/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { fieldId } from '@/components/admin/helpers/fieldId'
@@ -27,8 +32,8 @@ import { useDrawerLink } from '@/components/admin/helpers/useDrawerLink'
 import { NewChildDocumentButton } from '@/components/admin/NewChildDocumentButton'
 import { relationId } from '@/lib/utilities/relationId'
 
+import { subtreeWhere, type TreeTableTab } from './config'
 import { DocumentTree } from './DocumentTree'
-import { subtreeWhere, type TreeTableTab } from './subtreeWhere'
 import styles from './TreeTable.module.css'
 
 /**
@@ -38,12 +43,10 @@ import styles from './TreeTable.module.css'
 const SUBTREE_LIMIT = 500
 
 /**
- * Payload's own column picker, drawn from the columns this tab's provider holds.
- *
- * ⚠ **`ColumnSelector` is not reachable from here.** It is not in
- * `@payloadcms/ui`'s barrel, and importing it at `@payloadcms/ui/elements/…`
- * resolves a second copy of the table-columns context: it then reads no columns
- * and renders nothing, silently. Everything it needs is in the context already.
+ * ⚠ **Payload's `ColumnSelector` is not reachable from here.** It is not in
+ * `@payloadcms/ui`'s barrel, and at `@payloadcms/ui/elements/…` it resolves a
+ * second copy of the table-columns context: it reads no columns and renders
+ * nothing, silently. Everything it needs is in the context already.
  */
 const ColumnPicker = ({ collectionSlug }: { collectionSlug: string }) => {
   const { columns, moveColumn, toggleColumn } = useTableColumns()
@@ -90,13 +93,8 @@ const DrawerCell = ({ onOpen }: { onOpen: (id: number) => void }) => {
 
 /**
  * Every descendant of this document, as a tree, with the column picker and the
- * sorting of the collection's own list.
- *
- * The cells are Payload's: `getTableState` renders them on the server under the
- * reader's own access, as a relationship table's are, and the providers around
- * them are what the headings sort through and the picker writes to. Read from
- * the browser, so a save or a delete in the drawer redraws the tree without
- * reloading the form around it.
+ * sorting of the collection's own list. Read from the browser, so a save or a
+ * delete in the drawer redraws the tree without reloading the form around it.
  */
 const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
   // Memoized on the serialized declaration, which the client config holds by
@@ -115,6 +113,10 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
   const [pickerOpen, setPickerOpen] = useState(false)
 
   const subtree = useMemo<Where>(() => subtreeWhere(tab, id!), [tab, id])
+  const parentOf = useCallback(
+    (doc: PaginatedDocs['docs'][number]) => relationId(doc[parentField]),
+    [parentField],
+  )
 
   const load = useCallback(async () => {
     const answer = await getTableState({
@@ -127,8 +129,10 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
       query: { limit: SUBTREE_LIMIT, sort: query?.sort ?? sort, where: subtree },
       tableAppearance: 'condensed',
     })
-    if (!answer.state) {
-      setFailure('message' in answer ? answer.message : t('error:unknown'))
+    // ⚠ The server function answers `undefined` for a thrown call and `null`
+    // for an unauthorized one, so the failure branch is unreachable unguarded.
+    if (!answer?.state) {
+      setFailure((answer && 'message' in answer && answer.message) || t('error:unknown'))
       return
     }
     setFailure(undefined)
@@ -172,21 +176,27 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
       </>
     )
 
+  // One status line answers every state but a drawn tree: loading, a refused
+  // read, and a subtree with nothing in it.
+  const status =
+    !columnState || !data ? (failure ?? t('general:loading')) : data.docs.length ? null : emptyLabel
+
   const body =
-    columnState && data ? (
+    status === null ? (
       <ListQueryProvider
-        data={data}
+        data={data!}
         modifySearchParams={false}
         onQueryChange={setQuery}
         query={{
-          columns: transformColumnsToPreferences(columnState)?.map(({ accessor }) => accessor),
+          // Payload's own spelling, which marks an inactive column with a `-`.
+          columns: transformColumnsToSearchParams(columnState!),
           limit: SUBTREE_LIMIT,
           sort: query?.sort ?? sort,
         }}
       >
         <TableColumnsProvider
           collectionSlug={collectionSlug}
-          columnState={columnState}
+          columnState={columnState!}
           LinkedCellOverride={<DrawerCell onOpen={open} />}
         >
           <AnimateHeight height={pickerOpen ? 'auto' : 0} id={`${path}-columns`}>
@@ -194,26 +204,19 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
               <ColumnPicker collectionSlug={collectionSlug} />
             </div>
           </AnimateHeight>
-          {data.docs.length > 0 ? (
-            <DocumentTree
-              actions={actions}
-              collectionSlug={collectionSlug}
-              columns={columnState}
-              docs={data.docs}
-              parentOf={(doc) => relationId(doc[parentField])}
-            />
-          ) : (
-            <>
-              <div className={styles.toolbar}>{actions}</div>
-              <p className={styles.status}>{emptyLabel}</p>
-            </>
-          )}
+          <DocumentTree
+            actions={actions}
+            collectionSlug={collectionSlug}
+            columns={columnState!}
+            docs={data!.docs}
+            parentOf={parentOf}
+          />
         </TableColumnsProvider>
       </ListQueryProvider>
     ) : (
       <>
         <div className={styles.toolbar}>{actions}</div>
-        <p className={styles.status}>{failure ?? t('general:loading')}</p>
+        <p className={styles.status}>{status}</p>
       </>
     )
 
