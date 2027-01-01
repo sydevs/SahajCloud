@@ -33,10 +33,10 @@ export type SlugFieldOptions = {
    */
   collectionSlug?: string
   /**
-   * Words a slug may not be, such as a route word that would shadow a document. A
-   * generated slug is refused as a typed one is. A slug already stored is left alone, so
-   * a row that predates a word still saves — except on a collection with drafts, where a
-   * draft may hold one and every publish is judged.
+   * Words a slug may not be, such as a route word that would shadow a document. Refused on
+   * the save that brings one, typed or generated. ⚠ On a draft save too: with a status per
+   * locale, a later write in another locale puts a draft's slug on the live page. A slug
+   * already stored is left alone, so a row that predates a word still saves.
    */
   reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
@@ -154,21 +154,16 @@ const composeSlugHook =
   }
 
 /**
- * Refuses a reserved word. ⚠ A hook after the generator, not the field's `validate`: Payload
- * validates the slug beside the generator, so `validate` never sees a generated one.
+ * Refuses a reserved word a save brings. ⚠ A hook after the generator, not the field's
+ * `validate`: Payload validates the slug beside the generator, so `validate` never sees a
+ * generated one, and it skips a draft save.
  */
 const refuseReserved =
   (reservedSlugs: ReadonlySet<string>, slugFieldName: string): FieldHook =>
   ({ collection, data, originalDoc, req }) => {
     const slug: unknown = data?.[slugFieldName]
     if (typeof slug !== 'string' || !reservedSlugs.has(slug.toLowerCase())) return undefined
-    // A draft is saved unjudged, so each publish is judged. Only a collection without
-    // drafts stores a slug some save has judged.
-    const judged =
-      collection && hasDraftsEnabled(collection)
-        ? isPublished(data?._status, req.locale ?? undefined)
-        : slug !== originalDoc?.[slugFieldName]
-    if (!judged) return undefined
+    if (slug === originalDoc?.[slugFieldName]) return undefined
     throw new ValidationError(
       {
         collection: collection?.slug,
