@@ -78,6 +78,30 @@ describe('Pages Collection', () => {
 
       expect(titled.slug).toBe('our-approach')
     })
+
+    it('refuses to publish a draft slugged as a language code', async () => {
+      // A draft is saved unjudged, so a page titled "UK" holds `uk` until someone publishes it.
+      const draft = await payload.create({
+        collection: 'pages',
+        data: createData<'pages'>({ title: 'UK' }),
+        draft: true,
+      })
+      expect(draft.slug).toBe('uk')
+
+      await expect(
+        payload.update({ collection: 'pages', id: draft.id, data: { _status: 'published' } }),
+      ).rejects.toMatchObject({
+        status: 400,
+        data: { errors: [{ path: 'slug', message: expect.stringContaining('reserved word') }] },
+      })
+
+      const renamed = await payload.update({
+        collection: 'pages',
+        id: draft.id,
+        data: { slug: 'united-kingdom', _status: 'published' },
+      })
+      expect(renamed.slug).toBe('united-kingdom')
+    })
   })
 
   describe('Categories and Tags', () => {

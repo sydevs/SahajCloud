@@ -1,4 +1,11 @@
-import type { CollectionSlug, FieldHook, FieldHookArgs, RowField, TextField } from 'payload'
+import type {
+  CollectionSlug,
+  FieldHook,
+  FieldHookArgs,
+  RowField,
+  SanitizedCollectionConfig,
+  TextField,
+} from 'payload'
 
 import { slugField as payloadSlugField, ValidationError } from 'payload'
 import { hasDraftsEnabled } from 'payload/shared'
@@ -35,7 +42,8 @@ export type SlugFieldOptions = {
   /**
    * Words a slug may not be, such as a route word that would shadow a document.
    * Judged with the uniqueness check, so it applies only with `collectionSlug`.
-   * A slug already stored is left alone: a row that predates a word still saves.
+   * A slug already stored is left alone, so a row that predates a word still saves —
+   * except on a collection with drafts, whose publish is the first save judged.
    */
   reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
@@ -222,11 +230,20 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
             opts: {
               id?: string | number | null
               previousValue?: string | null
-              req?: { payload?: { find: (...args: unknown[]) => Promise<{ totalDocs: number }> } }
+              req?: {
+                payload?: {
+                  collections?: Record<string, { config: SanitizedCollectionConfig } | undefined>
+                  find: (...args: unknown[]) => Promise<{ totalDocs: number }>
+                }
+              }
             },
           ) => {
             const { id, previousValue, req } = opts
-            if (value && value !== previousValue && reservedSlugs?.has(value.toLowerCase())) {
+            // ⚠ A draft is saved unjudged, so on a publish `previousValue` is the draft's own
+            // slug, which no save has judged. Only a collection without drafts stores one.
+            const config = req?.payload?.collections?.[collectionSlug]?.config
+            const stored = value === previousValue && !(config && hasDraftsEnabled(config))
+            if (value && !stored && reservedSlugs?.has(value.toLowerCase())) {
               return `"${value}" is a reserved word. Please choose a different slug.`
             }
             if (!value || !req?.payload) return true

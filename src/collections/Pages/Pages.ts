@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { slugField, publicUrlFields } from '@/fields'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
+import { LOCALE_CODES } from '@/lib/locales'
 import { loadServicePages, pagePlacement } from '@/lib/pageServices'
 import { PAGE_TAGS } from '@/lib/pageTags'
 import { fullRichTextEditor } from '@/lib/richEditor'
@@ -13,6 +14,12 @@ import { virtualFieldInputs } from '@/plugins/virtualFields'
 
 import { pageParentField } from './parentField'
 import { buildPagePath, buildPageWebPath, homePageId } from './webPath'
+
+/**
+ * ⚠ WeMeditateWeb reads a first path segment spelled like a language as that language, so a
+ * page slugged `it` would hand its own address, and its children's, to Italian.
+ */
+const LANGUAGE_SLUGS: ReadonlySet<string> = new Set(LOCALE_CODES.map((code) => code.toLowerCase()))
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
@@ -95,6 +102,9 @@ export const Pages: CollectionConfig = {
     slugField({
       useAsSlug: 'title',
       collectionSlug: 'pages',
+      reservedSlugs: LANGUAGE_SLUGS,
+      description:
+        'The last part of this page\'s address (auto-generated from {sourceField}). Cannot be a language code such as "it" or "uk".',
       // The home page, served at `/`, keeps `''` — a WeMeditateWeb contract
       // (`src/globals/AGENTS.md`).
       blankAllowed: async ({ originalDoc, req }) => {
