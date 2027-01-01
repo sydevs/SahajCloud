@@ -39,6 +39,7 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
   // value when the manager isn't part of this change.
   const managerId = relationId(data.manager ?? originalDoc?.manager)
   const stage = (data.verificationStage ?? originalDoc?.verificationStage) as string | undefined
+  const status = (data._status ?? originalDoc?._status) as string | null | undefined
 
   // Pre-adoption branch — derived data only, so it ignores `skipVerifyHook`, which means
   // "don't re-open the verification cycle", a decision only the managed branch makes. Both
@@ -67,7 +68,6 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
     if (originalDoc?.verificationStage !== 'finished' && !restored) {
       // Hidden, it gets no reminders. Nothing re-arms it here: to publish it again needs a
       // manager, whose save opens a cycle below.
-      const status = (data._status ?? originalDoc?._status) as string | null | undefined
       return remindersSilenced({ stage: stage as VerificationStage, status })
         ? { ...data, nextCheckAt: null }
         : data
@@ -80,9 +80,15 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
     }
   }
 
-  const manager = await req.payload
-    .findByID({ collection: 'managers', id: managerId, depth: 0, overrideAccess: true, req })
-    .catch(() => null)
+  // Null for a deleted account. A failed read refuses the save, not a default cadence.
+  const manager = await req.payload.findByID({
+    collection: 'managers',
+    id: managerId,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess: true,
+    req,
+  })
 
   // Adoption: a manager taking on a listing the community had not vouched for, or had
   // voted down. It lands published as well as verified (#1120 decision 4) — a manager
@@ -101,7 +107,7 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
       inactive,
       // Adoption publishes; otherwise the manager's own save choice decides,
       // and a draft opens no reminder cycle (#1120 decision 3).
-      status: adopted ? 'published' : ((data._status ?? originalDoc?._status) as string | null),
+      status: adopted ? 'published' : status,
       now: new Date(),
     }),
     ...(adopted ? { _status: 'published' } : {}),
