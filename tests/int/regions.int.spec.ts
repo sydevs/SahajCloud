@@ -1,5 +1,6 @@
-import type { Field, Payload } from 'payload'
+import type { Payload } from 'payload'
 
+import { flattenTopLevelFields } from 'payload/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { subtreeWhere, type TreeTableTab } from '@/components/admin/TreeTable/config'
@@ -33,20 +34,8 @@ describe('Regions & Cities tab: recursive descendants', () => {
    * database the same question `TreeTableField` does.
    */
   const areasTab = (): TreeTableTab => {
-    const find = (fields: Field[]): Field | undefined => {
-      for (const field of fields) {
-        if ('name' in field && field.name === 'areas') return field
-        if ('fields' in field) {
-          const found = find(field.fields)
-          if (found) return found
-        }
-        if ('tabs' in field) {
-          const found = find(field.tabs.flatMap((tab) => tab.fields))
-          if (found) return found
-        }
-      }
-    }
-    const field = find(payload.collections.regions.config.fields)
+    const fields = flattenTopLevelFields(payload.collections.regions.config.fields, true)
+    const field = fields.find((candidate) => 'name' in candidate && candidate.name === 'areas')
     return (field?.admin?.custom ?? {}) as TreeTableTab
   }
 
