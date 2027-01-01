@@ -51,9 +51,10 @@ is also what gives a block field `hasMany`, a nested array, and a polymorphic
 as "no blocks", it drops every block reference, and the job trashes media a page
 still shows. So `lexicalBlocks` returns nothing only for an editor without the
 blocks feature and throws otherwise, which fails the run before either phase
-writes. One move still reads as blockless: the feature and its node both
-renamed. The three `preserves images referenced in pages …Block` cases in
-`tests/int/cleanup-orphaned-media.int.spec.ts` are what fail then.
+writes. It throws for an editor that accepts an inline block too: the content
+walk reads block nodes only. One move still reads as blockless: the feature and
+its node both renamed. The three `preserves images referenced in pages …Block`
+cases in `tests/int/cleanup-orphaned-media.int.spec.ts` are what fail then.
 
 An embedded upload or relationship node is the other half: it carries its own
 `relationTo`, so it is matched directly rather than through a block.

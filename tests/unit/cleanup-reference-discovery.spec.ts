@@ -133,17 +133,31 @@ describe('discoverReferencesForCollection, Lexical blocks', () => {
     expect(walk([richText({ features: blockless })])[0].lexicalFields).toEqual(new Map())
   })
 
-  it('throws where an editor enables blocks and lists them nowhere it reads', () => {
+  it('throws where an editor holds blocks it cannot read', () => {
+    const answering = (node: string, fields: unknown[]) => ({
+      features: { enabledFeatures: ['blocks'], getSubFields: new Map([[node, () => fields]]) },
+    })
     // A shape Payload has moved. Read as "no blocks", it would un-protect every block reference.
     const moved = [
       { features: { enabledFeatures: ['blocks'], getSubFields: new Map() } },
       { features: { getSubFields: new Map() } },
       { resolvedFeatureMap: new Map() },
       undefined,
+      answering('block', [{ name: 'lexical_blocks', type: 'group', fields: [] }]),
     ]
+    // The content walk reads block nodes only, so an inline block's media would read as orphaned.
+    const inline = {
+      features: {
+        enabledFeatures: ['blocks'],
+        getSubFields: new Map([
+          ['block', () => []],
+          ['inlineBlock', () => [{ name: 'lexical_inline_blocks', type: 'blocks', blocks: [{}] }]],
+        ]),
+      },
+    }
 
-    for (const editorConfig of moved) {
-      expect(() => walk([richText(editorConfig)])).toThrow(/enables blocks and lists none/)
+    for (const editorConfig of [...moved, inline]) {
+      expect(() => walk([richText(editorConfig)])).toThrow(/holds blocks that lexicalBlocks/)
     }
   })
 })

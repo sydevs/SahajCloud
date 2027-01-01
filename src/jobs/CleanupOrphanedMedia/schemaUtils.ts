@@ -9,6 +9,7 @@ import type { LexicalRichTextAdapter } from '@payloadcms/richtext-lexical'
 import type {
   ArrayField,
   Block,
+  BlocksField,
   CollapsibleField,
   Field,
   GroupField,
@@ -295,9 +296,8 @@ function traverseField(
   }
 }
 
-/** Payload's names for the node a block is stored as, and for the feature that accepts one. */
+/** Payload's name for the node a block is stored as. */
 const BLOCK_NODE = 'block'
-const BLOCKS_FEATURE = 'blocks'
 
 /**
  * The block definitions a Lexical editor accepts, off its sanitized config.
@@ -308,15 +308,21 @@ const BLOCKS_FEATURE = 'blocks'
  */
 function lexicalBlocks(editor: unknown): Block[] {
   const features = (editor as Partial<LexicalRichTextAdapter> | null)?.editorConfig?.features
-  // Asked with no node, as Payload's own import map asks: every block the editor accepts.
-  const subFields = features?.getSubFields?.get(BLOCK_NODE)?.({} as never)
-  if (subFields) return subFields.flatMap((field) => (field.type === 'blocks' ? field.blocks : []))
-  if (features?.enabledFeatures?.includes(BLOCKS_FEATURE) === false) return []
+  if (features?.enabledFeatures?.includes('blocks') === false) return []
 
-  // ⚠ Never an empty answer. Read as "no blocks", a shape Payload has moved drops
-  // every block reference, and the run trashes media a page still shows.
+  // Asked with no node, as Payload's own import map asks: every block the editor accepts.
+  const ask = (node: string) => features?.getSubFields?.get(node)?.({} as never)
+  const blocks = ask(BLOCK_NODE)
+  const isBlocks = (field: Field): field is BlocksField => field.type === 'blocks'
+  if (blocks?.every(isBlocks) && !ask('inlineBlock')?.length) {
+    return blocks.flatMap((field) => field.blocks)
+  }
+
+  // ⚠ Never an empty answer. Read as "no blocks", a shape Payload has moved drops every
+  // block reference, and the run trashes media a page still shows. An inline block throws
+  // too: the content walk reads block nodes only.
   throw new Error(
-    'CleanupOrphanedMedia: a Lexical editor enables blocks and lists none where lexicalBlocks reads them. Nothing was trashed or deleted.',
+    'CleanupOrphanedMedia: a Lexical editor holds blocks that lexicalBlocks cannot read. Nothing was trashed or deleted.',
   )
 }
 
