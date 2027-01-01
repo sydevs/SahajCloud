@@ -449,7 +449,7 @@ export const Regions: CollectionConfig = {
           useAsSlug: 'label',
           reservedSlugs: RESERVED_SEGMENTS,
           description:
-            'Stable identifier for Atlas routing (auto-generated from label). Picking a country fills it with that country\'s code. Cannot be a route word such as "world", "search" or "calendar".',
+            "Stable identifier for Atlas routing (auto-generated from label). Picking a country fills it with that country's code.",
           overrides: (field) => {
             // The importer disambiguates duplicate names (`georgia` / `georgia-united-states`),
             // and an on-by-default checkbox would rewrite those back to the colliding
