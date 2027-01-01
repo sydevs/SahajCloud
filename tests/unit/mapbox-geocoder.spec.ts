@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { localeLanguages } from '@/lib/locales'
 import {
   geocodeLocation,
   lookupAddressNames,
@@ -978,6 +979,17 @@ describe('lookupMapboxPlace names', () => {
     const url = new URL(String(fetchSpy.mock.calls[0][0]))
     expect(url.searchParams.get('language')?.split(',')).toContain('kn')
     expect(url.searchParams.get('q')).toBe(ID)
+  })
+
+  it('asks for every locale’s language, with none cut by the cap', async () => {
+    // A cut language fails in silence: its towns come back named in English, and an import row
+    // naming a town only in it is refused. Read over every request, so asking twice passes.
+    const fetchSpy = stubFetch(() => ({ body: state({ en: 'Karnataka' }) }))
+    await settled(lookupMapboxPlace(ID))
+    const asked = fetchSpy.mock.calls.flatMap(
+      ([url]) => new URL(String(url)).searchParams.get('language')?.split(',') ?? [],
+    )
+    expect(asked).toEqual(expect.arrayContaining(localeLanguages()))
   })
 
   it('keeps the languages v6 spelled well when one translation entry drifts', async () => {
