@@ -36,7 +36,7 @@ describe('slugField: composing a posted slug', () => {
 })
 
 describe('slugField: the help text and its source field', () => {
-  const textField = (options: Parameters<typeof slugField>[0]) => {
+  const textField = (options?: Parameters<typeof slugField>[0]) => {
     const [, text] = slugField(options).fields
     if (text.type !== 'text') throw new Error('slugField no longer puts its text field second')
     return text
