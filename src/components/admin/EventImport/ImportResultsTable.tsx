@@ -47,8 +47,7 @@ const APPROXIMATE =
 const CONFIRM_MODAL = 'event-import-confirm'
 
 /** A count of classes, with the word the count takes: `2 draft classes`. */
-const classes = (count: number, kind = '') =>
-  `${count} ${kind}${count === 1 ? 'class' : 'classes'}`
+const classes = (count: number, kind = '') => `${count} ${kind}${count === 1 ? 'class' : 'classes'}`
 
 /**
  * A first line with quieter lines beneath it.
@@ -149,10 +148,7 @@ export const ImportResultsTable: React.FC<{
     )
     const errors = refusalMessages(response.body)
     const done = ((response.body as { docs?: unknown[] } | null)?.docs ?? []).length
-    if (done)
-      toast.success(
-        `${classes(done)} ${publishing ? 'published' : 'deleted'}.`,
-      )
+    if (done) toast.success(`${classes(done)} ${publishing ? 'published' : 'deleted'}.`)
     for (const error of errors) toast.error(error)
     if (!response.ok && errors.length === 0) toast.error('The change could not be made.')
     refresh()
