@@ -18,8 +18,7 @@ const seen = vi.hoisted(
   () =>
     ({}) as {
       description?: unknown
-      field?: { admin?: { readOnly?: boolean } }
-      useAsSlug?: string
+      props?: Partial<SlugFieldClientProps>
     },
 )
 
@@ -28,9 +27,8 @@ vi.mock('@payloadcms/ui', () => ({
     seen.description = description
     return null
   },
-  SlugField: ({ field, useAsSlug }: SlugFieldClientProps) => {
-    seen.field = field
-    seen.useAsSlug = useAsSlug
+  SlugField: (props: SlugFieldClientProps) => {
+    seen.props = props
     return null
   },
 }))
@@ -55,8 +53,7 @@ const render = (props: Partial<SlugFieldClientProps>) =>
 describe('LockedSlugField', () => {
   beforeEach(() => {
     delete seen.description
-    delete seen.field
-    delete seen.useAsSlug
+    delete seen.props
   })
 
   it('draws the description the field declares', () => {
@@ -76,14 +73,21 @@ describe('LockedSlugField', () => {
     // It reads `field.admin.readOnly` alone, so a derived or a declared
     // read-only that stayed on the props would offer Unlock to a refused save.
     render({ readOnly: true })
-    expect(seen.field?.admin?.readOnly).toBe(true)
+    expect(seen.props?.field?.admin?.readOnly).toBe(true)
 
     render({ field: { admin: { readOnly: true }, name: 'slug', type: 'text' }, readOnly: false })
-    expect(seen.field?.admin?.readOnly).toBe(true)
+    expect(seen.props?.field?.admin?.readOnly).toBe(true)
   })
 
   it('passes on the field a slug is generated from', () => {
     render({ useAsSlug: 'label' })
-    expect(seen.useAsSlug).toBe('label')
+    expect(seen.props?.useAsSlug).toBe('label')
+  })
+
+  it('hands on every prop it was given', () => {
+    // `SlugField` is `@experimental`, so the props it reads are its own to
+    // change. Naming a subset here would drop the next one silently.
+    render({ forceRender: true, permissions: true, schemaPath: 'slug' })
+    expect(seen.props).toMatchObject({ forceRender: true, permissions: true, schemaPath: 'slug' })
   })
 })
