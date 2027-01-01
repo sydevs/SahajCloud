@@ -34,11 +34,10 @@ like `'1748234234_abcdef'` were parsed as valid IDs.
 is a file or an image. Reading every id as a reference to both made one
 collection's live document count against the other's trash, and the two
 sequences overlap (#1118). The walk records, per block slug, the **name** of
-each block field pointing at the target — read off the editor's own sanitized
-block definitions, which
-`editor.editorConfig.features.getSubFields.get('block')` lists when asked with no node
-— and the content walk extracts only those. `payload.config.blocks` is the
-registry for block _references_, which these editors do not use, and is empty.
+each block field pointing at the target — off `lexicalBlocks`, the one reader of
+the editor's own sanitized block definitions — and the content walk extracts only
+those. `payload.config.blocks` is the registry for block _references_, which
+these editors do not use, and is empty.
 
 A block node's `fields` is shaped like a document of that block's own schema,
 so those are ordinary `FieldReference`s over it and `extractIdsFromDocument`
@@ -49,16 +48,13 @@ is also what gives a block field `hasMany`, a nested array, and a polymorphic
 
 ⚠ **An empty allowlist is never the answer to a shape Payload has moved.** Read
 as "no blocks", it drops every block reference, and the job trashes media a page
-still shows. So `lexicalBlocks` returns nothing only for an editor without the
-blocks feature and throws otherwise, which fails the run before either phase
-writes. It throws for an editor that accepts an inline block too: the content
-walk reads block nodes only. One move still reads as blockless: the feature and
-its node both renamed. The three `preserves images referenced in pages …Block`
-cases in `tests/int/cleanup-orphaned-media.int.spec.ts` are what fail then.
+still shows, so `lexicalBlocks` throws instead. One move still reads as
+blockless: the feature and its node both renamed. The three
+`preserves images referenced in pages …Block` cases in
+`tests/int/cleanup-orphaned-media.int.spec.ts` are what fail then.
 
 An embedded upload or relationship node is the other half: it carries its own
-`relationTo`, so it is matched directly rather than through a block. A link to a
-document carries the same pair as its `doc`.
+`relationTo`, so it is matched directly rather than through a block.
 
 ## Phase A re-checks the sets
 
