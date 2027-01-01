@@ -12,7 +12,7 @@
  */
 
 export { REDEEM_PATH } from './endpoints/redeem'
-export { EXPIRED_REASON, preflight } from './preflight'
+export { preflight, type RefusalReason } from './preflight'
 export { composeResponsibilityEmails } from './invite'
 export { INVITATION_DELAY_MS } from './invitations'
 export { setImpersonatedProject } from './impersonation/endpoints'

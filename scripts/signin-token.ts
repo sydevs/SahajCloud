@@ -70,7 +70,7 @@ export function sessionTokenFrom(
 
 /**
  * Why a redeem bought no session, from the `?error=` its refusal redirects to
- * (`EXPIRED_REASON` and `refuse` in `src/plugins/login/endpoints/redeem.ts`).
+ * (`RefusalReason` in `src/plugins/login/preflight.ts`).
  */
 export function describeRefusal(status: number, location: null | string): string {
   const reason = location ? new URL(location, 'http://placeholder').searchParams.get('error') : null

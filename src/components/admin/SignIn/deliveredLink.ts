@@ -4,11 +4,11 @@ import type { Payload } from 'payload'
 import { redeemUrl } from '@/app/(frontend)/_components/loginUrls'
 import { managersLogin } from '@/collections/Managers/login'
 import {
-  EXPIRED_REASON,
   preflight,
   recordReached,
   recordReachedByToken,
   SIGNIN_VALID_FOR,
+  type RefusalReason,
 } from '@/plugins/login'
 
 /** The page standing between a delivered link and the session it buys. */
@@ -43,11 +43,11 @@ export async function deliveredLink(
     token,
   })
   if (checked.status === 'refused') {
-    if (!EXPIRED_REASONS.has(checked.reason)) return linkNotice(checked.reason) ?? NOTICES.invalid
+    if (checked.reason === 'invalid') return NOTICES.invalid
     // An expired link offers "Send me a fresh link" rather than asking for the
     // address: the token is authentic, so it already names whose link to renew.
     await recordReachedByToken({ config: managersLogin, payload, token })
-    return { ...(linkNotice(checked.reason) ?? NOTICES.expired), renew: token }
+    return { ...NOTICES[checked.reason], renew: token }
   }
 
   const { account, token: delivered } = checked
@@ -84,12 +84,7 @@ export async function deliveredLink(
  * `?error=`, and this page already asks for a link. Only the reasons those
  * routes distinguish: naming the failed check would describe it to a prober.
  */
-type NoticeReason = 'expired' | 'invalid' | 'link-expired'
-
-/** The reasons an authentic token is refused for age alone, which a fresh link fixes. */
-const EXPIRED_REASONS = new Set<string>(Object.values(EXPIRED_REASON))
-
-const NOTICES: Record<NoticeReason, SignInNotice> = {
+const NOTICES: Record<RefusalReason, SignInNotice> = {
   expired: {
     tone: 'warning',
     title: 'This link has expired',
@@ -117,5 +112,5 @@ const NOTICES: Record<NoticeReason, SignInNotice> = {
  * the prototype chain — `?error=constructor` would hand the page a function.
  */
 export function linkNotice(reason: string | undefined): SignInNotice | null {
-  return reason && Object.hasOwn(NOTICES, reason) ? NOTICES[reason as NoticeReason] : null
+  return reason && Object.hasOwn(NOTICES, reason) ? NOTICES[reason as RefusalReason] : null
 }

@@ -10,10 +10,13 @@ import { readAnyLoginToken } from './token'
  * The `?error=` an authentic-but-elapsed token of each kind is sent back with.
  * Each kind's lifetime differs, so the sign-in page words each differently.
  */
-export const EXPIRED_REASON = {
+const EXPIRED_REASON = {
   link: 'link-expired',
   signin: 'expired',
 } as const satisfies Record<LoginTokenKind, string>
+
+/** Every `?error=` a refused link is sent back with. */
+export type RefusalReason = 'invalid' | (typeof EXPIRED_REASON)[LoginTokenKind]
 
 /** What one kind of token does differently once it checks out. */
 interface KindRules {
@@ -79,7 +82,7 @@ export type Preflight =
       status: 'ready'
       token: LoginToken
     }
-  | { reason: string; status: 'refused' }
+  | { reason: RefusalReason; status: 'refused' }
 
 /**
  * Every check a delivered link passes before either caller acts: authentic, unexpired,
