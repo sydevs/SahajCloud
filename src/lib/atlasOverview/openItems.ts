@@ -49,7 +49,7 @@ const LIST_READ_LIMIT = 500
 const LISTED_STAGES = [...OVERDUE_QUERY_STAGES, 'unverified'] as const
 
 const EVENT_SELECT = {
-  title: true,
+  label: true,
   verificationStage: true,
   _status: true,
   createdAt: true,
@@ -586,7 +586,7 @@ export async function loadOpenItems(args: OverviewArgs): Promise<OpenItemsResult
     rows.push({
       kind: 'event',
       id: doc.id,
-      title: doc.title?.trim() || 'Untitled event',
+      title: doc.label || 'Untitled event',
       verificationStage: doc.verificationStage,
       draft: doc._status === 'draft',
       unpublishedEditsAt: editedAt.get(doc.id) ?? null,

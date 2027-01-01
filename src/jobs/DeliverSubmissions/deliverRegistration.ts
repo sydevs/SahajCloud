@@ -5,12 +5,9 @@ import {
   registrationAnswers,
 } from '@/collections/UserSubmissions/submissionData'
 import { asLog, hasLogEntryType } from '@/fields'
-import {
-  loadRegistrantContext,
-  type RegistrantContext,
-} from '@/jobs/RegistrationNotifications/registrantContext'
 import { notificationFrequency } from '@/lib/notifications/preferences'
 import { managerDisplayName, pickChannel } from '@/lib/notifications/recipients'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { sendRegistrationConfirmation } from '@/lib/notifications/sendRegistrationConfirmation'
 import { sendRegistrationNotification } from '@/lib/notifications/sendRegistrationNotification'
 import { REGISTRATION_UPDATE_LOG_TYPE } from '@/lib/registrations/activityLog'
@@ -46,10 +43,9 @@ export async function deliverRegistration({
   }
 
   const registrantName = readSubmissionValue(submission.submissionData, 'name') ?? email
-  let context: RegistrantContext | null
 
   try {
-    context = await loadRegistrantContext(req, submission)
+    const context = await loadRegistrantContext(req, submission)
     if (!context) {
       // The event was deleted between the registration and this run. Nothing to
       // confirm, and no retry will bring it back.
@@ -66,6 +62,17 @@ export async function deliverRegistration({
       registrationUuid: submission.uuid,
       req,
     })
+
+    // Catches its own failures, so it cannot turn a sent confirmation into a retry.
+    await notifyManager({
+      req,
+      submission,
+      event: context.event,
+      registrantName,
+      registrantEmail: email,
+    })
+
+    return { ok: true, sentTo: email }
   } catch (error) {
     return {
       ok: false,
@@ -73,16 +80,6 @@ export async function deliverRegistration({
       retryable: true,
     }
   }
-
-  await notifyManager({
-    req,
-    submission,
-    event: context.event,
-    registrantName,
-    registrantEmail: email,
-  })
-
-  return { ok: true, sentTo: email }
 }
 
 /**

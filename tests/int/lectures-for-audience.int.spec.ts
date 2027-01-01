@@ -57,9 +57,8 @@ async function callEndpoint(
     headers: new Headers(),
     routeParams: {},
     user: user === undefined ? DEFAULT_CLIENT_USER : user,
-    // The endpoint's own `find` passes no `locale`, so it inherits the
-    // request's. That is what makes a localized relationship title resolve
-    // for the caller's locale (#526).
+    // The endpoint reads in the request's locale, which is what makes a
+    // localized relationship title resolve for the caller (#526).
     ...(options.locale ? { locale: options.locale } : {}),
   } as unknown as PayloadRequest
 
@@ -329,16 +328,24 @@ describe('lecturesForAudience endpoint', () => {
     })
 
     it('resolves the title for the request locale', async () => {
-      // The endpoint passes no `locale` of its own, so this is the only place
-      // the localized title can come from. Asserting the French value proves
-      // the relationship really is populated per-request, rather than the
-      // default locale leaking through.
+      // Asserting the French value proves the relationship really is populated
+      // per-request, rather than the default locale leaking through.
       const { body } = await callEndpoint(payload, { limit: 100 }, undefined, {
         defaultAudiences: beginnerOnly,
         locale: 'fr',
       })
       expect(findUserChoiceLecture(body)?.userChoices).toEqual([
         { id: choiceCalm.id, title: 'Calme' },
+      ])
+    })
+
+    it('answers `locale=all` in the default language rather than as a map', async () => {
+      const { body } = await callEndpoint(payload, { limit: 100 }, undefined, {
+        defaultAudiences: beginnerOnly,
+        locale: 'all',
+      })
+      expect(findUserChoiceLecture(body)?.userChoices).toEqual([
+        { id: choiceCalm.id, title: 'Calm' },
       ])
     })
 

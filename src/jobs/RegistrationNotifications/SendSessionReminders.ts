@@ -6,13 +6,13 @@ import { asLog, hasLogEntry } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { formatDateTime } from '@/lib/datetime'
 import { runClock } from '@/lib/jobs/runClock'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildRRuleTemporal } from '@/lib/schedule/scheduleHooks'
 import type { Event, UserSubmission } from '@/payload-types'
 import { capture } from '@/plugins/sentry/capture'
 import type { EventSchedule } from '@/types/schedule'
 
-import { loadRegistrantContext } from './registrantContext'
 import { reminderWindow, reminderWindowWhere, withinReminderWindow } from './reminderWindow'
 import { sendSessionReminder } from './sendSessionReminder'
 
@@ -21,9 +21,6 @@ const REMINDER_LOG_EVENT = 'session-reminder'
 
 const PAGINATION_LIMIT = 200
 
-/** What the sweep reads of a class: when it meets. */
-type SweptEvent = Pick<Event, 'id' | 'schedule'>
-
 interface ReminderResult {
   /** Published, registration-taking events examined. */
   processedEvents: number
@@ -31,7 +28,7 @@ interface ReminderResult {
   remindersSent: number
   /** Registrations skipped for a missing email address, or a class that has gone. */
   skipped: number
-  /** Events whose processing threw. */
+  /** Events, or single registrations of one, whose processing threw. */
   failed: number
 }
 
@@ -75,7 +72,7 @@ interface DueRegistration {
 async function remindForEvent(args: {
   payload: Payload
   req: PayloadRequest
-  event: SweptEvent
+  event: Pick<Event, 'id' | 'schedule'>
   now: Date
   window: ReminderWindow
   result: ReminderResult
@@ -136,7 +133,6 @@ async function remindForEvent(args: {
     hasNextPage = batch.hasNextPage
     page++
   }
-  if (pending.length === 0) return
 
   for (const { registration, due } of pending) {
     const submissionId = registration.id
@@ -157,51 +153,62 @@ async function remindForEvent(args: {
       })
       continue
     }
-    const context = await loadRegistrantContext(req, registration)
-    if (!context) {
-      // Deleted or trashed since the sweep listed it, so there is no session to remind of.
-      result.skipped++
-      payload.logger.info({
-        msg: 'SendSessionReminders: the class is gone; skipping',
-        submissionId,
-        eventId: event.id,
-      })
-      continue
-    }
-    const registrantName =
-      readSubmissionValue(registration.submissionData, 'name')?.trim() || registrantEmail
+    // Each registrant alone: one that fails every hour must not block those behind it.
+    try {
+      const context = await loadRegistrantContext(req, registration)
+      if (!context) {
+        // Deleted or trashed since the sweep listed it, so there is no session to remind of.
+        result.skipped++
+        payload.logger.info({
+          msg: 'SendSessionReminders: the class is gone; skipping',
+          submissionId,
+          eventId: event.id,
+        })
+        continue
+      }
+      const registrantName =
+        readSubmissionValue(registration.submissionData, 'name')?.trim() || registrantEmail
 
-    for (const occurrence of due) {
-      await sendSessionReminder({
-        payload,
-        ...context,
-        registrantName,
-        registrantEmail,
-        submissionId,
-        occurrenceIso: occurrence,
-        req,
-      })
+      for (const occurrence of due) {
+        await sendSessionReminder({
+          payload,
+          ...context,
+          registrantName,
+          registrantEmail,
+          submissionId,
+          occurrenceIso: occurrence,
+          req,
+        })
 
-      // Persist the ledger entry immediately — it's the exactly-once marker, so
-      // a crash mid-run resumes without re-sending what already went out.
-      // ⚠ Appended in the database rather than written back from the copy read
-      // above: a writer that dropped this entry is a reminder sent twice.
-      await appendLogEntry({
-        payload,
-        collection: 'user-submissions',
-        id: submissionId,
-        entry: {
-          at: now.toISOString(),
-          type: REMINDER_LOG_EVENT,
-          key: occurrence,
-          cells: {
-            activity: `Session reminder for ${formatDateTime(occurrence, 'UTC')}`,
-            sentTo: { label: 'email', text: registrantEmail },
+        // Persist the ledger entry immediately — it's the exactly-once marker, so
+        // a crash mid-run resumes without re-sending what already went out.
+        // ⚠ Appended in the database rather than written back from the copy read
+        // above: a writer that dropped this entry is a reminder sent twice.
+        await appendLogEntry({
+          payload,
+          collection: 'user-submissions',
+          id: submissionId,
+          entry: {
+            at: now.toISOString(),
+            type: REMINDER_LOG_EVENT,
+            key: occurrence,
+            cells: {
+              activity: `Session reminder for ${formatDateTime(occurrence, 'UTC')}`,
+              sentTo: { label: 'email', text: registrantEmail },
+            },
           },
-        },
-        req,
+          req,
+        })
+        result.remindersSent++
+      }
+    } catch (error) {
+      result.failed++
+      capture({
+        error,
+        message: 'SendSessionReminders: per-registration failure — continuing',
+        extra: { eventId: event.id, submissionId },
+        logger: payload.logger,
       })
-      result.remindersSent++
     }
   }
 }

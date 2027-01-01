@@ -217,9 +217,6 @@ export const eventCalendarFeed: Endpoint = {
       disableErrors: true,
       overrideAccess: true,
       select: FEED_SELECT,
-      // Clamped: under `?locale=all` a localized `address.street` comes back as a
-      // `{ en: … }` map that `addressOneLine` calls `.trim()` on — a 500 on a route with no
-      // credential. A calendar document names one language, never a map.
       locale: localeForRead(req),
       // The nightly sweep withdraws a class by setting `deletedAt` rather than
       // deleting it, and that row is exactly what the cancelled feed answers from.

@@ -2,17 +2,26 @@ import type { PayloadRequest } from 'payload'
 
 import { submissionLocale } from '@/collections/UserSubmissions/submissionData'
 import type { LocaleCode } from '@/lib/locales'
-import {
-  EMAIL_CLIENT_SELECT,
-  type EmailClient,
-} from '@/lib/notifications/sendRegistrationConfirmation'
 import { localeIsolatedReq } from '@/lib/utilities/localeIsolatedReq'
 import { relationId } from '@/lib/utilities/relationId'
 import { memoizeOnRequest } from '@/lib/utilities/requestMemo'
 import type { Event, UserSubmission } from '@/payload-types'
 
+import { EMAIL_CLIENT_SELECT, type EmailClient } from './sendRegistrationConfirmation'
+
+/** Computed or internal columns no registrant reads, several of them costing a query each. */
+const UNREAD_BY_REGISTRANTS = {
+  activityLog: false,
+  calendarFeedUrl: false,
+  legacyData: false,
+  offersMailingList: false,
+  qualityReport: false,
+  webPath: false,
+  webUrl: false,
+} as const
+
 /** What every registrant email is built from. */
-export interface RegistrantContext {
+interface RegistrantContext {
   /** The class, read in the registrant's language. */
   event: Event
   /** The website or app they registered through, its logo populated. `null` for none. */
@@ -24,8 +33,8 @@ export interface RegistrantContext {
  * Load what a registrant's mail is built from, or `null` where the class is gone or
  * trashed: nobody is mailed about a class that no longer exists.
  *
- * The one loader for the confirmation, the reminder and the follow-up, so none of them can
- * read the class in another language or leave the client's logo as a bare id.
+ * The one loader for the three registrant emails and the pages they link to, so none of them
+ * can read the class in another language or leave the client's logo as a bare id.
  */
 export async function loadRegistrantContext(
   req: PayloadRequest,
@@ -55,6 +64,7 @@ function readEvent(
       overrideAccess: true,
       disableErrors: true,
       locale,
+      select: UNREAD_BY_REGISTRANTS,
       // ⚠ A copy: Payload assigns the locale onto the request it is given, so the caller's
       // later work would otherwise run in this registrant's language.
       req: localeIsolatedReq(req),

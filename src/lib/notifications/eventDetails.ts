@@ -127,7 +127,7 @@ export async function buildEventEmailDetails(args: {
   )?.at
 
   return {
-    title: typeof event.title === 'string' ? event.title : `Event #${event.id}`,
+    title: managerEventName(event),
     locationLabel: isOnline ? 'Online' : 'Address',
     location: isOnline ? (event.onlineUrl ?? '') : addressOneLine(event.address ?? {}),
     schedule: scheduleOneLine(event.schedule),

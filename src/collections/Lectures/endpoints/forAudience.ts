@@ -7,6 +7,7 @@ import { audiencesQueryParamSchema } from '@/lib/audiences/audiencesQueryParam'
 import { parseQuery, requireActiveClient } from '@/lib/endpoints'
 import { selectAudienceFeed } from '@/lib/lectures/audienceFeed'
 import { LECTURE_FEED_POPULATE, LECTURE_FEED_SELECT } from '@/lib/lectures/lectureShape'
+import { localeForRead } from '@/lib/locales'
 import {
   audiencesIdsParam,
   CLIENT_FORBIDDEN,
@@ -80,6 +81,7 @@ export const lecturesForAudience: Endpoint = {
       // Keeps a populated `userChoices` row to its localized title, instead of
       // every field of an upload collection's document (#526).
       populate: LECTURE_FEED_POPULATE,
+      locale: localeForRead(req),
       req: asTrustedReq(req),
     })
 

@@ -388,9 +388,8 @@ describe('Event feedback (registrant voting)', () => {
     })
 
     /**
-     * The sweep reads each registration on its own, so the class comes populated at that
-     * read's locale — the one language the registrant chose, not the default. The ledger
-     * row beside the send is a manager's to read, so it names the class by `label`.
+     * The mail names the class in the registrant's language. The ledger row beside the send
+     * is a manager's to read, so it names the class by `label`.
      */
     it('names the class in the registrant’s language, and the ledger by its label', async () => {
       const event = await createUnverifiedEvent()

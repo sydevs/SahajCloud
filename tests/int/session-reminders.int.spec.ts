@@ -5,8 +5,8 @@ import type { Payload, PayloadRequest } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
-import { loadRegistrantContext } from '@/jobs/RegistrationNotifications/registrantContext'
 import { SendSessionReminders } from '@/jobs/RegistrationNotifications/SendSessionReminders'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { signUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
 import { withActor } from '@/lib/stateMachine/actor'
 import type { UserSubmission } from '@/payload-types'
@@ -219,6 +219,23 @@ describe('SendSessionReminders job', () => {
 
     expect(String(emailsTo('ingles@example.com')[0].subject)).toContain('Quayside Sitting')
     expect(String(emailsTo('espanol@example.com')[0].subject)).toContain('Sesión del Muelle')
+  })
+
+  it('still reminds the registrants behind one whose mail is refused', async () => {
+    const eventId = await createEvent()
+    await createRegistration(eventId, 'refused-first@example.com')
+    await createRegistration(eventId, 'refused-second@example.com')
+    const sendEmail = payload.sendEmail
+    let attempts = 0
+    const spy = vi.spyOn(payload, 'sendEmail').mockImplementation((message) => {
+      attempts += 1
+      return attempts === 1 ? Promise.reject(new Error('refused')) : sendEmail(message)
+    })
+    onTestFinished(() => spy.mockRestore())
+
+    const result = await runReminders(payload)
+
+    expect(result).toMatchObject({ failed: 1, remindersSent: 1 })
   })
 
   it('sends nothing for a class trashed after the sweep listed it', async () => {

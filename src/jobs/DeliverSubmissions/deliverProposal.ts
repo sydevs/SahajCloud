@@ -3,6 +3,7 @@ import type { DeliveryContext, DeliveryOutcome } from './types'
 import { submissionRoutingRegionId } from '@/collections/UserSubmissions/lifecycle/mergeProposal'
 import { readSubmissionValue } from '@/collections/UserSubmissions/submissionData'
 import { CONTACT_EMAIL } from '@/lib/contact'
+import { managerEventName } from '@/lib/notifications/eventDetails'
 import { NEVER_FREQUENCY, notificationFrequency } from '@/lib/notifications/preferences'
 import { findManagerForRegion } from '@/lib/notifications/recipients'
 import { sendSubmissionReview } from '@/lib/notifications/sendSubmissionReview'
@@ -93,7 +94,7 @@ async function loadTarget(req: DeliveryContext['req'], eventId: number) {
     collection: 'events',
     id: eventId,
     depth: 1,
-    select: { title: true, manager: true, region: true },
+    select: { label: true, manager: true, region: true },
     overrideAccess: true,
     disableErrors: true,
     req,
@@ -102,7 +103,7 @@ async function loadTarget(req: DeliveryContext['req'], eventId: number) {
   if (!event) return null
 
   return {
-    title: typeof event.title === 'string' ? event.title : null,
+    title: managerEventName(event),
     manager: typeof event.manager === 'object' ? event.manager : null,
     regionId: relationId(event.region),
   }

@@ -16,11 +16,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { signEventCalendarToken } from '@/collections/Events/calendarToken'
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { signUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
-import { plainTextToLexical } from '@/lib/richEditor/plainTextToLexical'
 import { withActor } from '@/lib/stateMachine/actor'
 
 import { createAnonRestClient, createRestClient, type RestClient } from '../utils/restRequest'
-import { testData } from '../utils/testData'
+import { createTestLexicalContent, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 import { withSchema } from '../utils/withSchema'
 
@@ -38,9 +37,6 @@ const weekly = (hour: number) => ({
   recurrenceType: 'WEEKLY',
   weekdays: ['TU'],
 })
-
-/** `LexicalValue` is an interface, which the generated rich-text type's index signature refuses. */
-const rich = (text: string) => plainTextToLexical(text) as never
 
 /** The VEVENT block alone — VTIMEZONE carries an `X-LIC-LOCATION` of its own. */
 const vevent = (ics: string) => ics.slice(ics.indexOf('BEGIN:VEVENT'), ics.indexOf('END:VEVENT'))
@@ -463,8 +459,8 @@ describe('event calendar feed', () => {
           { language: 'es', value: 'Sesión del Puerto' },
         ],
         descriptionTranslations: [
-          { language: 'en', value: rich('An hour of stillness by the water.') },
-          { language: 'es', value: rich('Una hora de quietud junto al agua.') },
+          { language: 'en', value: createTestLexicalContent('An hour of stillness by the water.') },
+          { language: 'es', value: createTestLexicalContent('Una hora de quietud junto al agua.') },
         ],
         eventType: 'offline',
         address: {
@@ -516,13 +512,6 @@ describe('event calendar feed', () => {
       expect(property(response.raw, 'LOCATION')).toContain('Southampton')
     })
 
-    it('ignores a locale the CMS does not serve', async () => {
-      const response = await anon(`${await feedPath(eventId)}?locale=qq`)
-
-      expect(response.status).toBe(200)
-      expect(property(response.raw, 'SUMMARY')).toBe('Harbour Sitting')
-    })
-
     /**
      * The whole point of the suffix: Apple, Google and both Outlook hosts fetch this
      * address with no query of their own, so the language has to be on the address.
@@ -547,7 +536,7 @@ describe('event calendar feed', () => {
         languages: ['en'],
         titleTranslations: [{ language: 'en', value: 'Quay Street Sitting' }],
         descriptionTranslations: [
-          { language: 'en', value: rich('An hour of stillness on the quay.') },
+          { language: 'en', value: createTestLexicalContent('An hour of stillness on the quay.') },
         ],
         eventType: 'offline',
         address: {

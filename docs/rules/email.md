@@ -134,8 +134,8 @@ The follow-up email once shipped missing four of these, which is why they're wri
 
 `sendSessionReminder` is the reference implementation — copy its shape, not a template's. Row 7 is
 the caller's because the senders take the class as a document: a preview script hands them one that
-was never stored. `loadRegistrantContext` (`src/jobs/RegistrationNotifications/registrantContext.ts`)
-loads the class, the client with its logo, and the locale for all three registrant emails.
+was never stored. `loadRegistrantContext` (`src/lib/notifications/registrantContext.ts`)
+loads the class, the client with its logo, and the locale for all three registrant emails and the pages they link to.
 
 ### Manager mail vs registrant mail
 
@@ -164,7 +164,7 @@ Email glue lives in the plugin (`@/plugins/email`). Only JSX templates live in `
 
 - **Branding is per-project** by default, through `getEmailBrand(project)`. A template takes branding as a prop, never a hardcoded color: the project slug when the template is its only consumer, or a resolved `EmailBrand` when the sender needs it too — e.g. for the `From` name — so header and body can't resolve to different brands.
 - **The function a sender calls is who it writes to.** A manager reads a project's name, through `getEmailBrand(project)`. A seeker reads the website's or app's, through `getSeekerEmailBrand(client)`, which falls back field by field: the name and the logo to We Meditate's, the colours to the atlas's. ⚠ Read the client at `depth >= 1` and take the logo's explicit `format=png` variant: the default `auto` negotiates WebP/AVIF from headers an email client never sends, and Outlook renders neither.
-- **A manager-facing string names the class by `Events.label`, never `title`.** `title` is computed per reader, so a manager reads the name the admin lists the class under whatever language the registrant chose: the registration notice's subject, and the follow-up's activity-log row.
+- **Mail to a manager names the class by `managerEventName` (`Events.label`), never `title`.** `title` is computed per reader, so it follows whatever language the class was read in. `label` is the name the admin lists the class under.
 - **Sending as a client service is not possible.** Resend verifies senders per domain, so `From` stays a sender constant (above) with the client's public name as display name — `clientPublicTitle` (`src/lib/clients/site.ts`), never its `label`, which is the internal name manager-facing mail uses. The client's `supportEmail` rides on `Reply-To`.
 - **Preview**: render a template in a unit test (`tests/unit/email-templates.spec.ts`), or run `pnpm exec email dev` for the `react-email` CLI's local preview. To see a real message in a real client, use the Mailpit preview scripts, which drive the real send path so they can't drift from production:
 

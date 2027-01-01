@@ -6,6 +6,7 @@ import { getPayload } from 'payload'
 import { MANAGER_SIGNIN_PATH, managersLogin } from '@/collections/Managers/login'
 import { serverEnv } from '@/lib/env'
 import { buildEventEmailDetails } from '@/lib/notifications'
+import { managerEventName } from '@/lib/notifications/eventDetails'
 import { getProjectEmailIcon } from '@/plugins/access'
 import { getEmailBrand } from '@/plugins/email'
 import { readLinkToken, recordReachedByToken } from '@/plugins/login'
@@ -92,7 +93,7 @@ export default async function VerifyEventPage({
   // Authentic, but the event is gone — nothing to verify.
   if (!event) notFound()
 
-  const eventTitle = typeof event.title === 'string' ? event.title : `Event #${event.id}`
+  const eventTitle = managerEventName(event)
   const details = await buildEventEmailDetails({ payload, event }).catch(() => null)
   // Present only while the event is published (a publish-gated virtual field).
   const eventUrl = typeof event.webUrl === 'string' ? event.webUrl : null

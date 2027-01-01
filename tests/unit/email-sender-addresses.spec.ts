@@ -60,6 +60,8 @@ const CASES: {
       sendRegistrationConfirmation({
         payload,
         event,
+        client: null,
+        locale: 'en',
         registrantName: 'Asha',
         registrantEmail: REGISTRANT,
       }),
@@ -72,6 +74,8 @@ const CASES: {
       sendSessionReminder({
         payload,
         event,
+        client: null,
+        locale: 'en',
         registrantName: 'Asha',
         registrantEmail: REGISTRANT,
         submissionId: 12,

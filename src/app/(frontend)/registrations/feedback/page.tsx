@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 
 import { notFound } from 'next/navigation'
-import { getPayload } from 'payload'
+import { createLocalReq, getPayload } from 'payload'
 
 import { isFeedbackOpen } from '@/lib/eventVerification/communityFeedback'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { verifyFeedbackToken } from '@/lib/registrations/feedbackLinks'
-import type { Event, UserSubmission } from '@/payload-types'
 import { getProjectEmailIcon } from '@/plugins/access'
 import { getEmailBrand } from '@/plugins/email'
 
@@ -53,21 +53,20 @@ export default async function RegistrationFeedbackPage({
     )
   }
 
-  const registration = (await payload
+  const registration = await payload
     .findByID({
       collection: 'user-submissions',
       id: result.claims.submissionId,
-      depth: 1,
+      depth: 0,
       overrideAccess: true,
     })
-    .catch(() => null)) as UserSubmission | null
+    .catch(() => null)
   if (!registration) notFound()
 
-  const event = registration.event as Event | number
-  const eventTitle =
-    typeof event === 'object' && typeof event.title === 'string' ? event.title : 'this class'
+  const context = await loadRegistrantContext(await createLocalReq({}, payload), registration)
 
-  if (typeof event === 'object' && !isFeedbackOpen(event)) {
+  // A class deleted or trashed since is closed too.
+  if (!context || !isFeedbackOpen(context.event)) {
     return (
       <VerificationCard
         brand={brand}
@@ -93,7 +92,7 @@ export default async function RegistrationFeedbackPage({
       brand={brand}
       iconSrc={iconSrc}
       token={token}
-      eventTitle={eventTitle}
+      eventTitle={context.event.title || 'this class'}
       initialVote={vote === 'confirmed' || vote === 'denied' ? vote : null}
       existingVote={existingVote}
     />

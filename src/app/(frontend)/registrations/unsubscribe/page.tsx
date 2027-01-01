@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 
 import { notFound } from 'next/navigation'
-import { getPayload } from 'payload'
+import { createLocalReq, getPayload } from 'payload'
 
 import { submissionLocale } from '@/collections/UserSubmissions/submissionData'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { readUnsubscribeToken } from '@/lib/registrations/unsubscribeToken'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
 import { createTranslator } from '@/lib/translations/translator'
-import { relationId } from '@/lib/utilities/relationId'
 import { getProjectEmailIcon } from '@/plugins/access'
 import { getEmailBrand } from '@/plugins/email'
 
@@ -76,21 +76,8 @@ export default async function UnsubscribePage({
   }
 
   // Named as the reminder that linked here named it: in the registrant's language.
-  const eventId = relationId(registration.event)
-  const event =
-    eventId == null
-      ? null
-      : await payload.findByID({
-          collection: 'events',
-          id: eventId,
-          depth: 0,
-          locale,
-          select: { title: true },
-          overrideAccess: true,
-          disableErrors: true,
-          trash: true,
-        })
-  const eventTitle = event?.title || 'your class'
+  const context = await loadRegistrantContext(await createLocalReq({}, payload), registration)
+  const eventTitle = context?.event.title || 'your class'
   const t = createTranslator(strings)
 
   return (

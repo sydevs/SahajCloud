@@ -263,6 +263,10 @@ describe('per-region canonical webUrl', () => {
       expect(feed.raw).toContain(
         `URL;VALUE=URI:https://${BE_DOMAIN}${BE_NL_MOUNT}${GHENT}/${subscribable.id}`,
       )
+
+      // `all` names no language, so it leads to the setup page as a bare address does.
+      const all = await anon(`/api/events/calendar/${token}.ics?locale=all`)
+      expect(all.raw).toContain(`URL;VALUE=URI:${SETUP_PAGE}${GHENT}/${subscribable.id}`)
     })
 
     it('falls through to We Meditate’s page in a language the owner has none for', async () => {

@@ -9,6 +9,7 @@ import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { isFeedbackOpen } from '@/lib/eventVerification/communityFeedback'
 import { runClock } from '@/lib/jobs/runClock'
 import { managerEventName } from '@/lib/notifications/eventDetails'
+import { loadRegistrantContext } from '@/lib/notifications/registrantContext'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
 import { buildFeedbackEmailLink, signFeedbackToken } from '@/lib/registrations/feedbackLinks'
 import { resolveEmailStrings } from '@/lib/translations/emailStrings'
@@ -17,18 +18,16 @@ import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { UserSubmission } from '@/payload-types'
 import { getSeekerEmailBrand, renderEmail, USER_EMAIL_FROM } from '@/plugins/email'
 
-import { loadRegistrantContext } from './registrantContext'
-
 const PAGINATION_LIMIT = 200
+
+/** `type` slug for follow-up entries in the registration's `activityLog`. */
+const FOLLOW_UP_LOG_EVENT = 'post-event-follow-up'
 
 /**
  * How far back the sweep looks for un-followed-up registrations. Bounds the
  * scan (rows outside the window are never revisited) and keeps the ask timely:
  * a "did it take place?" three months late is noise.
  */
-/** `type` slug for follow-up entries in the registration's `activityLog`. */
-const FOLLOW_UP_LOG_EVENT = 'post-event-follow-up'
-
 const FOLLOW_UP_WINDOW_DAYS = 30
 
 interface FollowUpResult {
@@ -181,7 +180,9 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
 
     let page = 1
     let hasNextPage = true
-    const dueIds: number[] = []
+    // Collected before any send: each send stamps its row out of `dueWhere`, which would
+    // shift the pages still to read.
+    const due: UserSubmission[] = []
     while (hasNextPage) {
       const batch = await payload.find({
         collection: 'user-submissions',
@@ -192,27 +193,20 @@ export const SendPostEventFollowUps: TaskConfig<'sendPostEventFollowUps'> = {
         overrideAccess: true,
         req,
       })
-      dueIds.push(...batch.docs.map((doc) => doc.id))
+      due.push(...batch.docs)
       hasNextPage = batch.hasNextPage
       page++
     }
 
-    for (const id of dueIds) {
+    for (const registration of due) {
       result.scanned++
       try {
-        const registration = (await payload.findByID({
-          collection: 'user-submissions',
-          id,
-          depth: 0,
-          overrideAccess: true,
-          req,
-        })) as UserSubmission
         if (await sendFollowUp(payload, req, registration, now)) result.sent++
       } catch (error) {
         result.failed++
         req.payload.logger.warn({
           msg: 'SendPostEventFollowUps: per-registration failure — continuing',
-          submissionId: id,
+          submissionId: registration.id,
           error: error instanceof Error ? error.message : String(error),
         })
       }
