@@ -1,32 +1,35 @@
 'use client'
 
-import type { SlugFieldClientProps, TextFieldClient, TextFieldClientProps } from 'payload'
+import type { TextFieldClientProps } from 'payload'
 
-import { FieldLabel, SlugField, TextInput, useAuth, useField } from '@payloadcms/ui'
-import React from 'react'
+import { FieldDescription, SlugField } from '@payloadcms/ui'
+import React, { useMemo } from 'react'
 
-import { fieldId } from '@/components/admin/helpers/fieldId'
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
 
-const LockedSlugField: React.FC<TextFieldClientProps> = (props) => {
-  const { field, path } = props
-  const { name, label } = field as TextFieldClient
-  const { user } = useAuth()
-  const resolvedPath = path ?? name
-  const { value } = useField<string>({ path: resolvedPath })
-  const useAsSlug =
-    (field.admin?.custom as { useAsSlug?: string } | undefined)?.useAsSlug ?? 'title'
+/**
+ * Payload's own slug field, plus the help text `slugField()` resolves into
+ * `admin.description` and `SlugField` draws nowhere.
+ *
+ * ⚠ `SlugField` reads read-only from `field.admin`, never from the `readOnly`
+ * prop Payload derives from the field's `access.update` — so the derived value
+ * is carried in, or a manager who may not update the slug is offered Unlock.
+ */
+const LockedSlugField: React.FC<TextFieldClientProps> = ({ field, path, readOnly }) => {
+  const { custom, description } = field.admin ?? {}
+  const useAsSlug = (custom as { useAsSlug?: string } | undefined)?.useAsSlug ?? 'title'
 
-  if (user?.collection === 'managers' && (user as { type?: string }).type === 'admin') {
-    return <SlugField {...(props as unknown as SlugFieldClientProps)} useAsSlug={useAsSlug} />
-  }
+  const lockedField = useMemo(
+    () => ({ ...field, admin: { ...field.admin, readOnly } }),
+    [field, readOnly],
+  )
 
+  // A root of ours, because the description cannot go inside `SlugField` and a
+  // sibling of its root would be a second flex item in the row the field sits in.
   return (
-    <div className="field-type slug-field-component" style={mergeFieldStyles(field.admin)}>
-      <div className="label-wrapper">
-        <FieldLabel htmlFor={fieldId(resolvedPath)} label={label || undefined} />
-      </div>
-      <TextInput path={resolvedPath} readOnly value={value ?? ''} />
+    <div className="field-type" style={mergeFieldStyles(field.admin)}>
+      <SlugField field={lockedField} path={path} useAsSlug={useAsSlug} />
+      <FieldDescription description={description} path={path} />
     </div>
   )
 }
