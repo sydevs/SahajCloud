@@ -51,9 +51,9 @@ export const UserChoices: CollectionConfig = {
   fields: [
     // Virtual URL field for CDN delivery (R2 for SVG support)
     virtualUrlField({ collection: 'user-choices', adapter: 'r2' }),
-    // Slug auto-generated from title. Hide the whole row from non-admins
-    // (the row is in the sidebar). Update access on the inner slug text and
-    // generateSlug checkbox is locked to admin-only by the slugField default.
+    // Hide the whole row from non-admins (the row is in the sidebar). Update
+    // access on the inner slug text and generateSlug checkbox is locked to
+    // admin-only by the slugField default.
     slugField({
       useAsSlug: 'title',
       overrides: (field) => {

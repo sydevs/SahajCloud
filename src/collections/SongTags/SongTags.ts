@@ -25,7 +25,6 @@ export const SongTags: CollectionConfig = {
   fields: [
     // Virtual URL field for CDN delivery (R2 for SVG support)
     virtualUrlField({ collection: 'song-tags', adapter: 'r2' }),
-    // Slug auto-generated from title
     slugField({ useAsSlug: 'title' }),
     // Title (localized, for public display)
     {
