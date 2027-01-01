@@ -17,12 +17,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { MANAGER_SIGNIN_PATH, managersLogin } from '@/collections/Managers/login'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
-import {
-  LINK_TOKEN_TTL_MS,
-  mintSignInLink,
-  pageLinkUrl,
-  readSigninToken,
-} from '@/plugins/login'
+import { LINK_TOKEN_TTL_MS, mintSignInLink, pageLinkUrl, readSigninToken } from '@/plugins/login'
 import { captureFailure } from '@/plugins/sentry/captureFailure'
 
 import { createAnonRestClient, type RestClient } from '../utils/restRequest'
