@@ -57,7 +57,8 @@ its node both renamed. The three `preserves images referenced in pages …Block`
 cases in `tests/int/cleanup-orphaned-media.int.spec.ts` are what fail then.
 
 An embedded upload or relationship node is the other half: it carries its own
-`relationTo`, so it is matched directly rather than through a block.
+`relationTo`, so it is matched directly rather than through a block. A link to a
+document carries the same pair as its `doc`.
 
 ## Phase A re-checks the sets
 

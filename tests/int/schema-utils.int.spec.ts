@@ -348,6 +348,21 @@ describe('Schema Introspection Utilities', () => {
       expect(ids.size).toBe(0)
     })
 
+    it('reads the document a link in the text points at', () => {
+      const link = {
+        type: 'link',
+        fields: { linkType: 'internal', doc: { relationTo: 'files', value: 77 } },
+      }
+      const content = {
+        root: { type: 'root', children: [{ type: 'paragraph', children: [link] }] },
+      }
+
+      expect([...extractIdsFromLexicalContent(content, lexicalRef({}, 'files'), 'files')]).toEqual([
+        77,
+      ])
+      expect(extractIdsFromLexicalContent(content, lexicalRef({}), 'images').size).toBe(0)
+    })
+
     it('handles empty content gracefully', () => {
       const ref = lexicalRef({ textbox: [blockField('image')] })
       const ids = extractIdsFromLexicalContent(null, ref, 'images')

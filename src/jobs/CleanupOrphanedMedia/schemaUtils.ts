@@ -548,7 +548,7 @@ export function extractIdsFromDocument(
  *
  * A block node's fields are read through the block's own references, which the
  * schema walk recorded for this target. An embedded upload or relationship node
- * names its own collection, so it is matched directly.
+ * names its own collection, as a link to a document does, so each is matched directly.
  *
  * @param content - The Lexical content object
  * @param reference - The marker reference the walk recorded for this field
@@ -566,12 +566,17 @@ export function extractIdsFromLexicalContent(
 
   const contentObj = content as Record<string, unknown>
 
-  // An upload or relationship node carries the slug it points at (#1118).
+  // An upload or relationship node carries the slug it points at (#1118), and a link to
+  // a document carries the same pair as its `doc`.
+  const pointer =
+    contentObj.type === 'upload' || contentObj.type === 'relationship'
+      ? contentObj
+      : contentObj.type === 'link' && isRecord(contentObj.fields) && contentObj.fields.doc
   if (
-    (contentObj.type === 'upload' || contentObj.type === 'relationship') &&
-    matchesTarget(contentObj.relationTo as string | string[], targetCollection)
+    isRecord(pointer) &&
+    matchesTarget(pointer.relationTo as string | string[], targetCollection)
   ) {
-    const id = extractId(contentObj.value)
+    const id = extractId(pointer.value)
     if (id !== null) ids.add(id)
   }
 
