@@ -11,10 +11,8 @@ import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
  * Payload's own slug field, plus the help text `slugField()` resolves into
  * `admin.description` and `SlugField` draws nowhere.
  *
- * ⚠ `SlugField` reads read-only from `field.admin` alone, and a custom Field's
- * `readOnly` prop is the server's own derivation from `access.update`, which no
- * client hook folds back in — so the two are merged here, or Unlock is offered
- * where the save would be refused.
+ * ⚠ It reads read-only from `field.admin` alone, and nothing folds a custom
+ * Field's server-derived `readOnly` back in, so both are merged below.
  */
 const LockedSlugField: React.FC<SlugFieldClientProps> = ({ field, path, readOnly, useAsSlug }) => (
   // This root stands in for the field in its row: the description cannot go

@@ -1,9 +1,3 @@
-import type { FieldHook, FieldHookArgs } from 'payload'
-
-import { describe, expect, it } from 'vitest'
-
-import { slugField } from '../../src/fields/slugField'
-
 /**
  * What `slugField()` builds, beside the component that draws it
  * (`tests/unit/slug-field-description.spec.ts`).
@@ -12,6 +6,12 @@ import { slugField } from '../../src/fields/slugField'
  * an admin save posts the stored slug back, so a composed one must come out
  * byte for byte as it went in — otherwise the save moves a URL.
  */
+import type { FieldHook, FieldHookArgs } from 'payload'
+
+import { describe, expect, it } from 'vitest'
+
+import { slugField } from '../../src/fields/slugField'
+
 describe('slugField: composing a posted slug', () => {
   const compose = async (data: Record<string, unknown>) => {
     const [checkbox] = slugField().fields
