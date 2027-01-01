@@ -1219,6 +1219,9 @@ export interface Author {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * URL-friendly identifier (auto-generated from name)
+   */
   slug: string;
   name: string;
   /**
@@ -1639,6 +1642,9 @@ export interface Region {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * Stable identifier for Atlas routing (auto-generated from label). Picking a country fills it with that country's code. Cannot be a route word such as "world", "search" or "calendar".
+   */
   slug: string;
   /**
    * Two-letter country code (IN) or ISO 3166-2 state code (IN-MH), filled in from the location you pick. Required for a country; leave a state's empty if it has none.
@@ -3275,6 +3281,9 @@ export interface SongTag {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * URL-friendly identifier (auto-generated from title)
+   */
   slug: string;
   /**
    * Localized title shown to public users
@@ -4276,6 +4285,9 @@ export interface UserChoice {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * URL-friendly identifier (auto-generated from title)
+   */
   slug: string;
   /**
    * Localized title shown to public users

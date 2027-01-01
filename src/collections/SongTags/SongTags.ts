@@ -28,6 +28,7 @@ export const SongTags: CollectionConfig = {
     // Slug auto-generated from title
     slugField({
       useAsSlug: 'title',
+      description: 'URL-friendly identifier (auto-generated from title)',
     }),
     // Title (localized, for public display)
     {
