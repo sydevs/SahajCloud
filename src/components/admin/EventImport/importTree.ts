@@ -48,21 +48,28 @@ export interface RegionResultRow {
 const NO_CITY = 'city-none'
 
 /**
- * One line of the import's tree: a city, or a class filed under one.
+ * A city of the import's tree: the line its rows are filed under.
  *
- * `cityId` is also the city line's own id, which is what the table draws as a
- * row's `data-id` — so a city the run created and has since lost carries the
- * prefix the stylesheet greys out.
+ * `cityId` is also this line's own id, which is what the table draws as a row's
+ * `data-id` — so a city the run created and has since lost carries the prefix
+ * the stylesheet greys out.
  */
-export type ImportTreeLine = {
-  /** Set where the import created this city, on the city's line and its classes'. */
+export type ImportCityLine = {
+  /** Set where the import created this city. */
   city?: RegionResultRow
   cityId: string
-  /** The city's name, on a city's line only. */
+  kind: 'city'
   name: string
-  /** Absent on a city's line. */
-  row?: ResultRow
 }
+
+/** One row of the file, under the city line it is filed in. */
+type ImportClassLine = {
+  cityId: string
+  kind: 'class'
+  row: ResultRow
+}
+
+type ImportTreeLine = ImportCityLine | ImportClassLine
 
 /**
  * Every row of the file under the city it was filed in, in file order.
@@ -98,9 +105,9 @@ export function importTreeLines(
         : NO_CITY
     if (!grouped.has(cityId)) {
       grouped.add(cityId)
-      lines.push({ city, cityId, name: city?.name ?? row.city })
+      lines.push({ city, cityId, kind: 'city', name: city?.name ?? row.city })
     }
-    lines.push({ city, cityId, name: '', row })
+    lines.push({ cityId, kind: 'class', row })
   }
   return lines
 }

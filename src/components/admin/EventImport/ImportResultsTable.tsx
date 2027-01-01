@@ -20,7 +20,12 @@ import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-import { importTreeLines, type RegionResultRow, type ResultRow } from './importTree'
+import {
+  importTreeLines,
+  type ImportCityLine,
+  type RegionResultRow,
+  type ResultRow,
+} from './importTree'
 import { LinkButton } from '../helpers/LinkButton'
 import { refusalMessages, sendJson } from '../helpers/payloadApi'
 import { useDrawerLink } from '../helpers/useDrawerLink'
@@ -220,10 +225,14 @@ export const ImportResultsTable: React.FC<{
 
   const treeRows: TreeTableRow[] = useMemo(
     () =>
-      treeLines.map(({ cityId, name, row }) =>
-        row
-          ? { id: `${row.status}-${row.row}`, parentId: cityId, title: row.title || 'Untitled' }
-          : { id: cityId, parentId: null, title: name || 'No city' },
+      treeLines.map((line) =>
+        line.kind === 'class'
+          ? {
+              id: `${line.row.status}-${line.row.row}`,
+              parentId: line.cityId,
+              title: line.row.title || 'Untitled',
+            }
+          : { id: line.cityId, parentId: null, title: line.name || 'No city' },
       ),
     [treeLines],
   )
@@ -231,8 +240,8 @@ export const ImportResultsTable: React.FC<{
   /** A column's cells: what a class's row shows, and what a city's row shows. */
   const cells = (
     row: (row: ResultRow) => React.ReactNode,
-    city: (line: { city?: RegionResultRow; name: string }) => React.ReactNode = () => null,
-  ) => treeLines.map((line) => (line.row ? row(line.row) : city(line)))
+    city: (line: ImportCityLine) => React.ReactNode = () => null,
+  ) => treeLines.map((line) => (line.kind === 'class' ? row(line.row) : city(line)))
 
   return (
     <div className="field-type event-import__results" style={style}>

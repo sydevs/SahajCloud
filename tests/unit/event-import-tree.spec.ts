@@ -29,7 +29,7 @@ const created = (over: Partial<RegionResultRow> = {}): RegionResultRow => ({
 
 /** Each line as `id` for a city, or `row <n>` for a class, with the city it sits under. */
 const drawn = (lines: ReturnType<typeof importTreeLines>) =>
-  lines.map((line) => [line.row ? `row ${line.row.row}` : line.cityId, line.cityId])
+  lines.map((line) => [line.kind === 'class' ? `row ${line.row.row}` : line.cityId, line.cityId])
 
 describe('importTreeLines', () => {
   it('opens each city once, at its first row, and keeps the file order beneath it', () => {
@@ -53,7 +53,7 @@ describe('importTreeLines', () => {
       ['city-region-7', 'city-region-7'],
       ['row 3', 'city-region-7'],
     ])
-    expect(lines[0].name).toBe('Well Spring')
+    expect(lines[0]).toMatchObject({ kind: 'city', name: 'Well Spring' })
   })
 
   it('keeps a row the run refused under the city its town already got', () => {
@@ -82,7 +82,9 @@ describe('importTreeLines', () => {
       [result(3, 'Wellspring', { status: 'removed' })],
       [created({ id: 3, removed: true, rows: [3] })],
     )
-    const ids = lines.map(({ cityId, row }) => (row ? `${row.status}-${row.row}` : cityId))
+    const ids = lines.map((line) =>
+      line.kind === 'class' ? `${line.row.status}-${line.row.row}` : line.cityId,
+    )
     expect(new Set(ids).size).toBe(ids.length)
   })
 
