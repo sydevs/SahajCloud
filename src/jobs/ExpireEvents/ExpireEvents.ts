@@ -12,7 +12,7 @@ import {
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { addDays } from '@/lib/eventVerification/periods'
 import { stageAction, transitionUnpublishes, unpublishDate } from '@/lib/eventVerification/stages'
-import { remindersSilenced, resolveNextCheckAt } from '@/lib/eventVerification/watermark'
+import { resolveNextCheckAt } from '@/lib/eventVerification/watermark'
 import {
   buildEventEmailDetails,
   buildEventListingProgress,
@@ -163,27 +163,6 @@ async function processEvent(args: {
   }
 
   const action = stageAction(stage)
-
-  // A class its manager has hidden is nobody's to chase (#1120 decision 3). A save leaves such
-  // a row out of the due query, unless it has lost its manager or was last saved before #1121.
-  // shortcut: a backfill in the run, not a migration. Delete it once a save covers the first
-  // and production holds none of the second: 29 on 2026-12-31, the last due 2027-03-11.
-  if (remindersSilenced({ stage, status: event._status })) {
-    await updateBookkeeping({
-      payload,
-      req,
-      id: event.id,
-      data: {
-        nextCheckAt: resolveNextCheckAt({
-          stage,
-          schedule: event.schedule,
-          inactive: event.inactive,
-          status: event._status,
-        }),
-      },
-    })
-    return
-  }
 
   // Terminal: the expired grace period elapsed, or a finished event outlived
   // its retention window. No email either way. The doc is then excluded from

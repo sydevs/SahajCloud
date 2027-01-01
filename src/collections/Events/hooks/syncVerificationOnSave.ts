@@ -1,8 +1,12 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
-import { isPreAdoptionStage } from '@/lib/eventVerification/stages'
-import { resolveNextCheckAt, retentionFrom } from '@/lib/eventVerification/watermark'
+import { isPreAdoptionStage, type VerificationStage } from '@/lib/eventVerification/stages'
+import {
+  remindersSilenced,
+  resolveNextCheckAt,
+  retentionFrom,
+} from '@/lib/eventVerification/watermark'
 import { lastOccurrenceEnd } from '@/lib/schedule/scheduleHooks'
 import { declareActor } from '@/lib/stateMachine/actor'
 import { relationId } from '@/lib/utilities/relationId'
@@ -60,7 +64,14 @@ export const syncVerificationOnSave: CollectionBeforeChangeHook = async ({
   // revived or restored it: then it awaits adoption again, or its stage's own
   // deadline would trash a live listing.
   if (!managerId) {
-    if (originalDoc?.verificationStage !== 'finished' && !restored) return data
+    if (originalDoc?.verificationStage !== 'finished' && !restored) {
+      // Hidden, it gets no reminders. Nothing re-arms it here: to publish it again needs a
+      // manager, whose save opens a cycle below.
+      const status = (data._status ?? originalDoc?._status) as string | null | undefined
+      return remindersSilenced({ stage: stage as VerificationStage, status })
+        ? { ...data, nextCheckAt: null }
+        : data
+    }
     declareActor(req, EVENT_MACHINE, 'hook:save')
     return {
       ...data,
