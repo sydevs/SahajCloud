@@ -46,10 +46,9 @@ const APPROXIMATE =
 
 const CONFIRM_MODAL = 'event-import-confirm'
 
-const classes = (count: number) => `${count} draft ${count === 1 ? 'class' : 'classes'}`
-
-/** A created city's surviving classes, published ones included. */
-const classesHeld = (count: number) => `${count} ${count === 1 ? 'class' : 'classes'}`
+/** A count of classes, with the word the count takes: `2 draft classes`. */
+const classes = (count: number, kind = '') =>
+  `${count} ${kind}${count === 1 ? 'class' : 'classes'}`
 
 /**
  * A first line with quieter lines beneath it.
@@ -152,7 +151,7 @@ export const ImportResultsTable: React.FC<{
     const done = ((response.body as { docs?: unknown[] } | null)?.docs ?? []).length
     if (done)
       toast.success(
-        `${done} ${done === 1 ? 'class' : 'classes'} ${publishing ? 'published' : 'deleted'}.`,
+        `${classes(done)} ${publishing ? 'published' : 'deleted'}.`,
       )
     for (const error of errors) toast.error(error)
     if (!response.ok && errors.length === 0) toast.error('The change could not be made.')
@@ -318,7 +317,7 @@ export const ImportResultsTable: React.FC<{
             cells: cells(
               ({ schedule }) => schedule,
               ({ city }) =>
-                city ? lines([`Filed under ${city.parentName}`, classesHeld(city.classes)]) : null,
+                city ? lines([`Filed under ${city.parentName}`, classes(city.classes)]) : null,
             ),
             heading: 'Details',
           },
@@ -363,8 +362,8 @@ export const ImportResultsTable: React.FC<{
       <ConfirmationModal
         body={
           publishing
-            ? `Publish ${classes(toPublish.length)}? They appear in the Atlas straight away.`
-            : `Delete ${classes(toDelete.length)} that ${toDelete.length === 1 ? 'is' : 'are'} not ticked, including any placed only near the address? This cannot be undone.`
+            ? `Publish ${classes(toPublish.length, 'draft ')}? They appear in the Atlas straight away.`
+            : `Delete ${classes(toDelete.length, 'draft ')} that ${toDelete.length === 1 ? 'is' : 'are'} not ticked, including any placed only near the address? This cannot be undone.`
         }
         confirmLabel={
           publishing ? `Publish (${toPublish.length})` : `Clean Up (${toDelete.length})`
