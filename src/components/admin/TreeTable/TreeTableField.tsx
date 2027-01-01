@@ -182,6 +182,12 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
   const status =
     !columnState || !data ? (failure ?? t('general:loading')) : data.docs.length ? null : emptyLabel
 
+  // A cut subtree otherwise reads as a missing city, with nothing to say so.
+  const cut =
+    data && data.totalDocs > SUBTREE_LIMIT
+      ? `Showing the first ${SUBTREE_LIMIT} of ${data.totalDocs}.`
+      : null
+
   const body =
     status === null ? (
       <ListQueryProvider
@@ -224,6 +230,7 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
   return (
     <div className="field-type" id={fieldId(path)} style={mergeFieldStyles(field.admin)}>
       {body}
+      {cut && <p className={styles.status}>{cut}</p>}
       <Drawer onDelete={reread} onSave={reread} />
     </div>
   )
