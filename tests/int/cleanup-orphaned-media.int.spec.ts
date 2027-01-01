@@ -8,6 +8,7 @@ import {
   createLexicalWithTextBoxBlock,
   uniqueId,
 } from '../utils/lexicalTestHelpers'
+import { placePages } from '../utils/servicePages'
 import { testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
@@ -293,6 +294,24 @@ describe('CleanupOrphanedMedia Job', () => {
       // Verify file is preserved (not trashed)
       expect(await fileExists(payload, file.id)).toBe(true)
       expect(await fileInTrash(payload, file.id)).toBe(false)
+    })
+
+    it('preserves files only a global references', async () => {
+      const audio = await testData.createFile(payload)
+      const subtitles = await testData.createFile(payload)
+      for (const file of [audio, subtitles]) await backdateCreatedAt(payload, 'files', file.id)
+      // Beneath validation, as `placePages` writes it: the configuration demands far more.
+      await placePages(payload, 'app', {})
+      const track = { id: 'cool', identifier: 'BH-COOL', audio: audio.id, subtitles: subtitles.id }
+      await payload.db.updateGlobal({
+        slug: 'wm-app-config',
+        data: { vibeCheckTracks: { en: [track] } },
+      })
+
+      await runCleanupJob(payload)
+
+      expect(await fileInTrash(payload, audio.id)).toBe(false)
+      expect(await fileInTrash(payload, subtitles.id)).toBe(false)
     })
 
     it('preserves files referenced by lessons.panels[].media', async () => {

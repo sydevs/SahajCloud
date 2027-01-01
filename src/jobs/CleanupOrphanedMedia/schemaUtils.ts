@@ -29,6 +29,8 @@ import { isRecord } from '@/lib/utilities/isRecord'
 export interface FieldReference {
   /** Source collection slug (e.g., 'lessons') */
   collection: string
+  /** Set where the source is a global, which `collection` then names. */
+  global?: true
   /** Path to field using dot notation, with * for array items (e.g., 'panels.*.media') */
   fieldPath: string
   /** Type of field: upload or relationship */
@@ -386,6 +388,16 @@ export function discoverReferencesForCollection(
     for (const field of config.fields) {
       traverseField(field, targetCollection, '', slug, references)
     }
+  }
+
+  // ⚠ A global is a document too: `wm-app-config` holds the vibe check's audio and subtitles.
+  for (const global of payload.globals.config) {
+    if (global.slug.startsWith('payload-')) continue
+    const found: FieldReference[] = []
+    for (const field of global.fields) {
+      traverseField(field, targetCollection, '', global.slug, found)
+    }
+    for (const reference of found) references.push({ ...reference, global: true })
   }
 
   // ⚠ **A cascade child is not a user of its parent**: its pointer goes *with* the parent. Yet

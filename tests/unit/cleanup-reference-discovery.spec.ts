@@ -15,8 +15,11 @@ import {
 } from '@/jobs/CleanupOrphanedMedia/schemaUtils'
 
 /** Discover references to `files` in a collection made of `fields`. */
-function walk(fields: Field[]): FieldReference[] {
-  const payload = { collections: { lessons: { config: { fields } } } } as unknown as Payload
+function walk(fields: Field[], globalFields: Field[] = []): FieldReference[] {
+  const payload = {
+    collections: { lessons: { config: { fields } } },
+    globals: { config: [{ slug: 'app-config', fields: globalFields }] },
+  } as unknown as Payload
   return discoverReferencesForCollection(payload, 'files')
 }
 
@@ -61,6 +64,14 @@ describe('discoverReferencesForCollection', () => {
 
     expect(walk(fields)).toEqual([
       expect.objectContaining({ fieldPath: 'media', localizedAt: [0] }),
+    ])
+  })
+
+  it('records a reference a global holds, marked as one', () => {
+    const tracks: Field = { name: 'tracks', type: 'array', fields: [media] }
+
+    expect(walk([], [tracks])).toEqual([
+      { ...reference('tracks.*.media', []), collection: 'app-config', global: true },
     ])
   })
 

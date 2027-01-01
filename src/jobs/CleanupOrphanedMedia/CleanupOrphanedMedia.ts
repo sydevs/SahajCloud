@@ -1,4 +1,11 @@
-import type { CollectionSlug, TaskConfig, Payload, PayloadRequest, Where } from 'payload'
+import type {
+  CollectionSlug,
+  GlobalSlug,
+  TaskConfig,
+  Payload,
+  PayloadRequest,
+  Where,
+} from 'payload'
 
 import type { Image } from '@/payload-types'
 
@@ -561,7 +568,8 @@ async function getAllReferencedIds(
   // a second pass for the same collection's rich text doubles the most
   // expensive read this job makes.
   for (const [collectionSlug, collectionRefs] of groupByCollection(references)) {
-    await forEachStoredDoc(
+    const forEach = collectionRefs[0].global ? forEachStoredGlobalDoc : forEachStoredDoc
+    await forEach(
       payload,
       collectionSlug,
       collectionRefs.map((ref) => ref.fieldPath),
@@ -651,4 +659,28 @@ async function forEachStoredDoc(
       page++
     }
   }
+}
+
+/** The same for a global, which is one document: its stored copy and, with drafts on, its latest version. */
+async function forEachStoredGlobalDoc(
+  payload: Payload,
+  globalSlug: string,
+  fieldPaths: string[],
+  visit: (doc: Record<string, unknown>) => void,
+): Promise<void> {
+  const slug = globalSlug as GlobalSlug
+  const select = selectRootsOf(fieldPaths)
+  const read = { slug, depth: 0, locale: 'all' } as const
+
+  const stored: unknown[] = [await payload.findGlobal({ ...read, select })]
+  if (payload.globals.config.find((global) => global.slug === slug)?.versions?.drafts) {
+    const latest = await payload.findGlobalVersions({
+      ...read,
+      limit: 1,
+      select: { version: select },
+      where: { latest: { equals: true } },
+    })
+    stored.push(...latest.docs.map((doc) => doc.version))
+  }
+  for (const doc of stored) visit(doc as Record<string, unknown>)
 }
