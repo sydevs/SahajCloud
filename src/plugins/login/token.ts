@@ -238,12 +238,12 @@ export async function readFollowToken(
   return { status: 'valid', claims: { ...base, url } }
 }
 
-/** The kinds that open the sign-in page, as the rest of the plugin names them. */
-export type LoginTokenKind = 'link' | 'signin'
-
 /** A verified token of any kind, with the claims that kind carries. */
 export type LoginToken =
   { claims: LinkTokenClaims; kind: 'link' } | { claims: LoginTokenClaims; kind: 'signin' }
+
+/** The kinds that open the sign-in page, as the rest of the plugin names them. */
+export type LoginTokenKind = LoginToken['kind']
 
 /**
  * Who an expired link was for, and where it led — enough to mail its holder a
