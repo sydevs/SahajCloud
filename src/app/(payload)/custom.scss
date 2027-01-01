@@ -115,6 +115,18 @@
   width: 100%;
 }
 
+/* A refused slug says what to do about it. Payload cuts a field's error to one line, and hides
+   it in a window up to 1024px wide. Anchored by its foot, so a second line grows upwards, off
+   the input. */
+.slug-field-component .field-error.tooltip {
+  display: block;
+  top: auto;
+  bottom: 100%;
+  width: max-content;
+  max-width: 100%;
+  white-space: normal;
+}
+
 /* Shared CMS presentation. Keep status colours, focus rings and disabled
    states owned by Payload. */
 

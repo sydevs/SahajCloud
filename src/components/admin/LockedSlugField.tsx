@@ -20,7 +20,7 @@ const LockedSlugField: React.FC<TextFieldClientProps> = (props) => {
   const { name, label } = field as TextFieldClient
   const { user } = useAuth()
   const resolvedPath = path ?? name
-  const { value } = useField<string>({ path: resolvedPath })
+  const { showError, value } = useField<string>({ path: resolvedPath })
   const useAsSlug =
     (field.admin?.custom as { useAsSlug?: string } | undefined)?.useAsSlug ?? 'title'
 
@@ -41,7 +41,13 @@ const LockedSlugField: React.FC<TextFieldClientProps> = (props) => {
       <div className="label-wrapper">
         <FieldLabel htmlFor={fieldId(resolvedPath)} label={label || undefined} />
       </div>
-      <TextInput description={description} path={resolvedPath} readOnly value={value ?? ''} />
+      <TextInput
+        description={description}
+        path={resolvedPath}
+        readOnly
+        showError={showError}
+        value={value ?? ''}
+      />
     </div>
   )
 }
