@@ -146,7 +146,6 @@ export const VIEWS: ViewRegistry = {
     doc('regions', REGION_COUNTRY),
     doc('regions', REGION_CITY),
   ),
-  '@/components/admin/NewChildDocumentButton#default': links(doc('regions', REGION_CITY)),
   '@/components/admin/TreeTable/TreeTableField#default': links(
     doc('regions', REGION_COUNTRY),
     doc('regions', REGION_REGION),

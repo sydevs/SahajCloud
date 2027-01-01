@@ -12,6 +12,11 @@ import { TreeTable, type TreeTableRow } from './TreeTable'
 /** Past this many documents the tree starts collapsed to its top level. */
 const OPEN_UP_TO = 50
 
+const NO_GROUPS: TreeGroup[] = []
+
+/** A row that is not one of the documents, for some of them to sit under. */
+export type TreeGroup = { cell: ReactNode; id: string; title: string }
+
 /**
  * One collection's documents as a tree, drawn from the cells Payload rendered.
  *
@@ -24,6 +29,7 @@ export function DocumentTree({
   columns,
   docs,
   enableRowSelections,
+  groups = NO_GROUPS,
   parentOf,
 }: {
   actions?: ReactNode
@@ -31,20 +37,24 @@ export function DocumentTree({
   columns: Column[]
   docs: PaginatedDocs['docs']
   enableRowSelections?: boolean
-  /** The id of a document's parent, or null for none. */
+  /** Listed first, each filling the tree column alone. */
+  groups?: TreeGroup[]
+  /** The id of a document's parent or group, or null for none. */
   parentOf: (doc: PaginatedDocs['docs'][number]) => null | number | string
 }) {
   const { getEntityConfig } = useConfig()
   const useAsTitle = getEntityConfig({ collectionSlug })?.admin?.useAsTitle ?? 'id'
 
   const rows: TreeTableRow[] = useMemo(
-    () =>
-      docs.map((doc) => ({
+    () => [
+      ...groups.map(({ id, title }) => ({ id, parentId: null, title })),
+      ...docs.map((doc) => ({
         id: doc.id as number | string,
         parentId: parentOf(doc),
         title: String(doc[useAsTitle] ?? doc.id),
       })),
-    [docs, parentOf, useAsTitle],
+    ],
+    [docs, groups, parentOf, useAsTitle],
   )
 
   const treeColumns: StackedColumn[] = useMemo(
@@ -53,16 +63,19 @@ export function DocumentTree({
         ? [
             {
               accessor: '_select',
-              cells: docs.map((doc, row) => <SelectRow key={row} rowData={doc} />),
+              cells: [
+                ...groups.map(() => null),
+                ...docs.map((doc, row) => <SelectRow key={row} rowData={doc} />),
+              ],
               heading: <SelectAll />,
             },
           ]
         : []),
       ...columns
         .filter(({ active }) => active)
-        .map(({ accessor, field, Heading, renderedCells }) => ({
+        .map(({ accessor, field, Heading, renderedCells }, index) => ({
           accessor,
-          cells: renderedCells,
+          cells: [...groups.map(({ cell }) => (index === 0 ? cell : null)), ...renderedCells],
           heading: Heading,
           // The heading is a sort control, so the phone layout needs the plain name.
           label: (
@@ -70,7 +83,7 @@ export function DocumentTree({
           ),
         })),
     ],
-    [columns, docs, enableRowSelections],
+    [columns, docs, enableRowSelections, groups],
   )
 
   return (
@@ -78,7 +91,7 @@ export function DocumentTree({
       actions={actions}
       columns={treeColumns}
       rows={rows}
-      startCollapsed={docs.length > OPEN_UP_TO}
+      startCollapsed={rows.length > OPEN_UP_TO}
       // The first column after the checkboxes.
       treeColumn={columns.find(({ active }) => active)?.accessor}
     />

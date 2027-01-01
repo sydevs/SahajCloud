@@ -70,7 +70,6 @@ import { default as default_7994614945cfe693dd6db5da6470f962 } from '@/component
 import { default as default_ef5838f2c1b8d0747618a584b33f2f1e } from '@/components/admin/AddressSearchField'
 import { default as default_efabfd45ae44c926b547917c01146c1d } from '@/components/admin/RegionEvents'
 import { default as default_3eb2b2656d64869e712642003499c64d } from '@/components/admin/TreeTable/TreeTableField'
-import { default as default_0714786db333cfaa96ca249f1baa3349 } from '@/components/admin/NewChildDocumentButton'
 import { default as default_6ed75a1733b63404e4dd1cd6766b78ef } from '@/components/admin/EventImport/ImportClassesMenuItem'
 import { default as default_ed3b039830992dc45486e37aaf03df7c } from '@/components/admin/EventVerificationNotice'
 import { default as default_ba3eec9b5b146c1571377ed6c34c5b79 } from '@/components/admin/TranslatableField'
@@ -196,7 +195,6 @@ export const importMap = {
   "@/components/admin/AddressSearchField#default": default_ef5838f2c1b8d0747618a584b33f2f1e,
   "@/components/admin/RegionEvents#default": default_efabfd45ae44c926b547917c01146c1d,
   "@/components/admin/TreeTable/TreeTableField#default": default_3eb2b2656d64869e712642003499c64d,
-  "@/components/admin/NewChildDocumentButton#default": default_0714786db333cfaa96ca249f1baa3349,
   "@/components/admin/EventImport/ImportClassesMenuItem#default": default_6ed75a1733b63404e4dd1cd6766b78ef,
   "@/components/admin/EventVerificationNotice#default": default_ed3b039830992dc45486e37aaf03df7c,
   "@/components/admin/TranslatableField#default": default_ba3eec9b5b146c1571377ed6c34c5b79,

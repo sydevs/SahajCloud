@@ -3,7 +3,6 @@ import type { CollectionConfig } from 'payload'
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
-import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
 import type { TreeListConfig, TreeTableTab } from '@/components/admin/TreeTable/config'
 import {
   defaultFromQueryParam,
@@ -19,7 +18,6 @@ import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
 import { REGION_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
-import { regionLevelLabel } from '@/lib/atlasSidebar/sidebarModel'
 import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
@@ -105,11 +103,7 @@ export const Regions: CollectionConfig = {
       openByDefault: true,
     },
   },
-  // The venues join is recursive, over every descendant, and only the edit view
-  // reads it. So a region hydrated through a relationship leaves it out, as
-  // Meditations does its `tagAssignments`.
   defaultPopulate: {
-    childrenVenues: false,
     // An outline runs to tens of kilobytes. Only a read that names it gets it.
     shape: false,
     bbox: false,
@@ -400,58 +394,13 @@ export const Regions: CollectionConfig = {
                   descendantsField: 'breadcrumbs.doc',
                   emptyLabel: 'No regions or cities here yet.',
                   levelField: 'level',
-                  newChildren: AREA_LEVELS.map((level) => ({
-                    label: `New ${regionLevelLabel(level)}`,
-                    params: { level },
-                    under: ALLOWED_PARENT_LEVELS[level] ?? [],
-                  })),
+                  // The first level each may hold; the form's Type can still be changed.
+                  createParams: { country: { level: 'region' }, region: { level: 'city' } },
                   // `level` sorts in REGION_LEVEL_OPTIONS order, so regions lead.
                   sort: ['level', 'label'],
                   where: { level: { in: AREA_LEVELS } },
                 } satisfies TreeTableTab,
                 components: { Field: '@/components/admin/TreeTable/TreeTableField' },
-              },
-            },
-          ],
-        },
-        {
-          label: 'Venues',
-          admin: { condition: childTabVisible(['venue']) },
-          fields: [
-            {
-              name: 'addVenue',
-              type: 'ui',
-              admin: {
-                disableListColumn: true,
-                custom: {
-                  collectionSlug: 'regions',
-                  label: 'New Venue',
-                  params: { level: 'venue' },
-                } satisfies NewChildDocument,
-                components: { Field: '@/components/admin/NewChildDocumentButton' },
-              },
-            },
-            {
-              name: 'childrenVenues',
-              // The tab already names it.
-              label: false,
-              type: 'join',
-              collection: 'regions',
-              // A breadcrumb trail holds every ancestor, so this selects
-              // descendants at any depth, where `parent` would give only direct
-              // children. Payload indexes the nested column itself.
-              on: 'breadcrumbs.doc',
-              where: { level: { equals: 'venue' } },
-              defaultLimit: 50,
-              admin: {
-                disableListColumn: true,
-                // The native "Add New" button seeds the `on` field
-                // (breadcrumbs.doc), which is useless here. `addVenue`
-                // replaces it.
-                allowCreate: false,
-                // `level` is constant here, so `parent` earns the column.
-                defaultColumns: ['label', 'parent'],
-                description: 'Venues anywhere beneath this one.',
               },
             },
           ],

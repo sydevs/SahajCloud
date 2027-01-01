@@ -25,10 +25,10 @@ export type TreeTableTab = {
   descendantsField: string
   /** Shown when there is nothing beneath the document. */
   emptyLabel: string
-  /** The document's own field that `newChildren` compares `under` with. */
+  /** The document's own field that `createParams` is keyed by. */
   levelField: string
-  /** The "New …" buttons, each shown where the document's level is in `under`. */
-  newChildren: { label: string; params?: Record<string, string>; under: string[] }[]
+  /** What the create form starts with, besides `parent`, by the document's level. */
+  createParams: Record<string, Record<string, string>>
   sort?: Sort
   /** Narrows the tree — to the levels this tab lists, say. */
   where?: Where

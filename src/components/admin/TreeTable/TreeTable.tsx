@@ -1,7 +1,7 @@
 'use client'
 
 import { Button, ChevronIcon } from '@payloadcms/ui'
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
+import { type CSSProperties, type MouseEvent, type ReactNode, useMemo, useState } from 'react'
 
 import { type StackedColumn, StackedTable } from '@/components/admin/helpers/stackedTable'
 import { treeOrder, type TreePlacement, type TreeRow } from '@/lib/utilities/treeOrder'
@@ -79,6 +79,13 @@ export function TreeTable({
     )
   }
 
+  // The whole cell expands, and not only the button in it. Payload's `Table`
+  // draws the cell, so the click is caught here.
+  const expandFromCell = ({ target }: MouseEvent<HTMLDivElement>) => {
+    if (!(target instanceof Element) || target.closest('a, button')) return
+    target.closest('td')?.querySelector<HTMLButtonElement>(`.${styles.toggle}`)?.click()
+  }
+
   return (
     <>
       <div className={styles.toolbar}>
@@ -95,19 +102,23 @@ export function TreeTable({
           </Button>
         )}
       </div>
-      <StackedTable
-        appearance="condensed"
-        columns={columns.map((column) => ({
-          ...column,
-          cells: visible.map((placement) =>
-            column.accessor === treeColumn
-              ? indented(placement, column.cells[placement.index])
-              : column.cells[placement.index],
-          ),
-        }))}
-        rows={visible.map(({ index }) => ({ id: rows[index].id }))}
-        verticalAlign="middle"
-      />
+      {/* A wider target for the button in the cell, which the keyboard reaches. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      <div className={styles.tree} onClick={expandFromCell}>
+        <StackedTable
+          appearance="condensed"
+          columns={columns.map((column) => ({
+            ...column,
+            cells: visible.map((placement) =>
+              column.accessor === treeColumn
+                ? indented(placement, column.cells[placement.index])
+                : column.cells[placement.index],
+            ),
+          }))}
+          rows={visible.map(({ index }) => ({ id: rows[index].id }))}
+          verticalAlign="middle"
+        />
+      </div>
     </>
   )
 }

@@ -39,7 +39,12 @@
   cursor: pointer;
 }
 
-.toggle:hover {
+.tree td:has(.toggle) {
+  cursor: pointer;
+}
+
+.toggle:hover,
+.tree td:hover .toggle {
   color: var(--theme-elevation-800);
 }
 
