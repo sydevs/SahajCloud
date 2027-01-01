@@ -38,14 +38,12 @@ A `join` resolves one reverse lookup, so a tab that must list rows reached throu
 
 ### A tree of one collection — `TreeTable`
 
-Payload 3 has no tree table: a list or join table orders rows by a sort alone, and `plugin-nested-docs` ships hooks and fields, no view. `TreeTable` (`src/components/admin/TreeTable/`) draws one, through `StackedTable`. It knows no collection: it takes cells already rendered, one per row — the shape `columnState` carries — reorders them with `treeOrder`, and indents the column the caller names. The import results are its third caller, with rows that never became documents (`EventImport/importTree.ts`).
+Payload 3 has no tree table: a list or join table orders rows by a sort alone, and `plugin-nested-docs` ships hooks and fields, no view. `TreeTable` (`src/components/admin/TreeTable/`) draws one, through `StackedTable`, and `EventImport/importTree.ts` is the caller whose rows never became documents.
 
 `DocumentTree` is the adapter for a collection's own `columnState`, and two surfaces mount it:
 
-- **A list view**, registered at `admin.components.views.list.Component` and declared by `admin.custom.tree` beside it (`Regions.ts`, `Pages.ts`). That declaration is read on the server, so it needs no client prop — and a top-level `custom` never reaches the client config anyway. Payload hands that component every client prop, `columnState` and its own rendered `Table` among them, and wraps it in `ListQueryProvider` — so swapping only `DefaultListView`'s `Table` prop keeps the header, search, filters, column picker, bulk actions, paging and trash, and puts the tree inside the providers row selection and the picker read. ⚠ `columnState` carries **no** selection column: `renderTable` unshifts `_select` onto the table it builds, never onto the state, so the tree adds `SelectAll` / `SelectRow` itself and indents one column further along.
-- **A document tab**, a `ui` field configured by its own `admin.custom` (`TreeTableField`, `config.ts`, which holds both declarations and the subtree query). It fetches through the `getTableState` server function, as `RelationshipTable` does, and provides `ListQueryProvider` and `TableColumnsProvider` itself.
-
-⚠ **The list's own read selects the columns it shows and nothing else** — `transformColumnsToSelect`, under `admin.enableListViewSelectAPI` — so the parent column is absent from every row the view is handed, and without that flag the read carries every column of every row instead. The server half of the list view (`TreeListView`) reads the parents separately, one indexed column over the ids already on the page. A collection whose list is a tree also raises `admin.pagination.defaultLimit`, since the tree draws that page and nothing more.
+- **A list view** (`TreeListView`, `TreeList.tsx`), which a collection gets by declaring `admin.custom.tree` — `treeListPlugin` applies the view, the page size and the select API together from that one field.
+- **A document tab** (`TreeTableField.tsx`, `config.ts`), a `ui` field configured by its own `admin.custom`.
 
 ⚠ **`ColumnSelector` cannot be imported here.** It is absent from `@payloadcms/ui`'s barrel, and reaching it at `@payloadcms/ui/elements/ColumnSelector` resolves a **second** copy of the table-columns context: it then reads no columns and renders nothing, with no error. `TreeTableField` draws the picker from `useTableColumns()` and the barrel's own `PillSelector` instead. Check the barrel before reaching for a subpath whenever a component reads context.
 
