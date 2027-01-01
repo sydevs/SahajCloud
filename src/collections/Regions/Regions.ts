@@ -4,6 +4,8 @@ import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
 import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
+import type { DocumentTreeConfig } from '@/components/admin/TreeTable/DocumentTree'
+import type { TreeTableTab } from '@/components/admin/TreeTable/TreeTableField'
 import {
   defaultFromQueryParam,
   hideUntilCreated,
@@ -18,6 +20,7 @@ import { getCanonicalUrl, requestedLocale } from '@/lib/atlas/ownerPages'
 import { REGION_PAGE_FIELDS } from '@/lib/atlas/pageFields'
 import { RESERVED_SEGMENTS } from '@/lib/atlas/reservedSegments'
 import { revalidateAtlasSidebarHook } from '@/lib/atlasSidebar/cache'
+import { regionLevelLabel } from '@/lib/atlasSidebar/sidebarModel'
 import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
@@ -79,10 +82,22 @@ export const Regions: CollectionConfig = {
     // per join and the public-URL virtuals per page. With this on, that
     // batch selects `label` alone.
     enableListViewSelectAPI: true,
+    // The tree draws the rows Payload already fetched for the page, so one page
+    // holds the whole collection. Above this, the list pages and a row whose
+    // parent fell on another page is drawn at the top level.
+    pagination: { defaultLimit: 500, limits: [25, 50, 100, 250, 500] },
     components: {
       // The Events tab's heading carries the same link. The edit menu offers
       // it from every tab.
       edit: { editMenuItems: ['@/components/admin/EventImport/ImportClassesMenuItem'] },
+      views: {
+        list: {
+          Component: {
+            clientProps: { parentField: 'parent' } satisfies DocumentTreeConfig,
+            path: '@/components/admin/TreeTable/TreeListView',
+          },
+        },
+      },
     },
     // Live Preview loads the Atlas widget's /preview route (same contract as
     // Events — see Events.ts for the CORS and draft-unlock notes). Regions
@@ -390,7 +405,26 @@ export const Regions: CollectionConfig = {
               // nests each city under its region.
               name: 'areas',
               type: 'ui',
-              admin: { components: { Field: '@/components/admin/RegionAreas' } },
+              admin: {
+                custom: {
+                  collectionSlug: 'regions',
+                  // A breadcrumb trail holds every ancestor, so this matches the
+                  // whole subtree rather than the direct children `parent` gives.
+                  descendantsField: 'breadcrumbs.doc',
+                  emptyLabel: 'No regions or cities here yet.',
+                  levelField: 'level',
+                  newChildren: AREA_LEVELS.map((level) => ({
+                    label: `New ${regionLevelLabel(level)}`,
+                    params: { level },
+                    under: ALLOWED_PARENT_LEVELS[level] ?? [],
+                  })),
+                  parentField: 'parent',
+                  // `level` sorts in REGION_LEVEL_OPTIONS order, so regions lead.
+                  sort: ['level', 'label'],
+                  where: { level: { in: AREA_LEVELS } },
+                } satisfies TreeTableTab,
+                components: { Field: '@/components/admin/TreeTable/TreeTableField' },
+              },
             },
           ],
         },

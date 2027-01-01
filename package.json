@@ -47,6 +47,7 @@
     "@payloadcms/plugin-nested-docs": "3.97.0",
     "@payloadcms/plugin-seo": "3.97.0",
     "@payloadcms/richtext-lexical": "3.97.0",
+    "@payloadcms/translations": "3.97.0",
     "@payloadcms/ui": "3.97.0",
     "@photostructure/tz-lookup": "^11.8.0",
     "@sentry/nextjs": "^11.23.0",

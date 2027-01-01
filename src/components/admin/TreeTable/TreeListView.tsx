@@ -1,0 +1,53 @@
+'use client'
+
+import type { ListViewClientProps } from 'payload'
+
+import { DefaultListView, useListDrawerContext, useListQuery } from '@payloadcms/ui'
+
+import { DocumentTree, type DocumentTreeConfig } from './DocumentTree'
+
+/**
+ * A nested collection's list view, with Payload's table drawn as a tree.
+ *
+ * Only the table is ours: `DefaultListView` renders the header, search,
+ * filters, column picker, bulk actions and trash view, and puts our node where
+ * its own table went — inside the providers the picker and row selection read.
+ *
+ * The rows are the page Payload already fetched, so the collection raises its
+ * `admin.pagination.defaultLimit` to hold its whole tree.
+ */
+const TreeListView = ({ parentField, ...props }: DocumentTreeConfig & ListViewClientProps) => {
+  const { data, isGroupingBy, query } = useListQuery()
+  const { isInDrawer } = useListDrawerContext()
+
+  // Payload's own flat, paged table wherever a tree cannot answer: a search or
+  // filter whose matches need parents that do not match, a grouped list drawn
+  // one table per group, the trash, and a drawer picking a single document.
+  const flat =
+    isInDrawer ||
+    isGroupingBy ||
+    props.viewType !== 'list' ||
+    Boolean(query?.search) ||
+    Object.keys(query?.where ?? {}).length > 0
+
+  return (
+    <DefaultListView
+      {...props}
+      Table={
+        flat ? (
+          props.Table
+        ) : (
+          <DocumentTree
+            collectionSlug={props.collectionSlug}
+            columns={props.columnState}
+            docs={data?.docs ?? []}
+            enableRowSelections={props.enableRowSelections}
+            parentField={parentField}
+          />
+        )
+      }
+    />
+  )
+}
+
+export default TreeListView

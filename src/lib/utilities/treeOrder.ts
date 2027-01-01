@@ -1,26 +1,31 @@
-/** One row of a self-referential collection, as a tree reads it. */
-export type TreeRow = { id: number; parentId: number | null }
+/**
+ * One row of a self-referential collection, as a tree reads it.
+ *
+ * An id is whatever the table draws as its `data-id`, so a caller whose rows
+ * are not documents — an import's result lines — keys them by their own string.
+ */
+export type TreeRow = { id: number | string; parentId: number | string | null }
 
 export type TreePlacement = {
   /** The row's position in the list handed in, which its cells are indexed by. */
   index: number
   /** Ancestors within the list, root first, so its length is the row's depth. */
-  ancestorIds: number[]
+  ancestorIds: (number | string)[]
   hasChildren: boolean
 }
 
 /**
  * Each row's children, and the rows with no parent in the list.
  *
- * Such a row is a root: its parent is the document the list hangs from, or one
- * the reader may not see. Siblings keep the order they arrive in, so the
- * caller's query sorts them.
+ * Such a row is a root: its parent is the document the list hangs from, one
+ * the reader may not see, or a page the query did not reach. Siblings keep the
+ * order they arrive in, so the caller's query sorts them.
  */
 export function groupByParent<Row extends TreeRow>(
   rows: readonly Row[],
-): { childrenByParent: Map<number, Row[]>; roots: Row[] } {
+): { childrenByParent: Map<number | string, Row[]>; roots: Row[] } {
   const ids = new Set(rows.map(({ id }) => id))
-  const childrenByParent = new Map<number, Row[]>()
+  const childrenByParent = new Map<number | string, Row[]>()
   const roots: Row[] = []
   for (const row of rows) {
     if (row.parentId === null || !ids.has(row.parentId)) roots.push(row)
@@ -46,7 +51,10 @@ export function treeOrder(rows: readonly TreeRow[]): TreePlacement[] {
 
   const placed: TreePlacement[] = []
   const seen = new Set<number>()
-  const place = ({ id, index }: { id: number; index: number }, ancestorIds: number[]) => {
+  const place = (
+    { id, index }: { id: number | string; index: number },
+    ancestorIds: (number | string)[],
+  ) => {
     if (seen.has(index)) return
     seen.add(index)
     const children = childrenByParent.get(id) ?? []

@@ -41,3 +41,12 @@
 .toggle:hover {
   color: var(--theme-elevation-800);
 }
+
+/* The column picker, above the toolbar, as a relationship table shows it. */
+.columns {
+  padding-block-end: var(--base);
+}
+
+.status {
+  margin-block-start: var(--base);
+}
