@@ -17,13 +17,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { MANAGER_SIGNIN_PATH, managersLogin } from '@/collections/Managers/login'
 import { getServerUrl } from '@/lib/utilities/serverUrl'
-import {
-  LINK_TOKEN_TTL_MS,
-  mintSignInLink,
-  pageLinkUrl,
-  readSigninToken,
-  signInviteToken,
-} from '@/plugins/login'
+import { LINK_TOKEN_TTL_MS, mintSignInLink, pageLinkUrl, readAnyLoginToken } from '@/plugins/login'
 import { captureFailure } from '@/plugins/sentry/captureFailure'
 
 import { createAnonRestClient, type RestClient } from '../utils/restRequest'
@@ -195,8 +189,8 @@ describe('manager sign-in page', () => {
 
       await submit(manager.email, '/admin/collections/events/3?locale=fr')
 
-      const read = await readSigninToken(tokenMailedTo(manager.email), payload.secret)
-      expect(read.status === 'valid' && read.claims.to).toBe(
+      const read = await readAnyLoginToken(tokenMailedTo(manager.email), payload.secret)
+      expect(read.status === 'valid' && read.token.claims.to).toBe(
         '/admin/collections/events/3?locale=fr',
       )
     })
@@ -212,8 +206,8 @@ describe('manager sign-in page', () => {
 
       expect(answer.status).toBe(200)
       expect(answer.body).toEqual({ ok: true })
-      const read = await readSigninToken(tokenMailedTo(manager.email), payload.secret)
-      expect(read.status === 'valid' && read.claims.to).toBeUndefined()
+      const read = await readAnyLoginToken(tokenMailedTo(manager.email), payload.secret)
+      expect(read.status === 'valid' && read.token.claims.to).toBeUndefined()
     })
   })
 
@@ -232,11 +226,8 @@ describe('manager sign-in page', () => {
       })
     })
 
-    it('opens a legacy invitation as a sign-in, and names the page a reminder opens', async () => {
+    it('names the page a reminder opens', async () => {
       const manager = await testData.createManager(payload, { name: 'Jane Doe' })
-      const now = new Date()
-      const claims = { collection: 'managers', issuedAt: now.getTime(), userId: manager.id }
-      const invite = await signInviteToken(claims, payload.secret, now)
       const link = await pageLinkUrl(
         managersLogin,
         manager.id,
@@ -244,11 +235,6 @@ describe('manager sign-in page', () => {
         payload.secret,
       )
 
-      // An invitation still in an inbox from before page links replaced it.
-      expect(await deliveredLink(invite, payload)).toMatchObject({
-        heading: 'Sign in as Jane Doe',
-        submitLabel: 'Continue',
-      })
       expect(await deliveredLink(tokenOf(link), payload)).toMatchObject({
         heading: 'Sign in as Jane Doe',
         detail: `${manager.email} · opens “Spring retreat”`,
@@ -299,8 +285,8 @@ describe('manager sign-in page', () => {
       emailAdapter.clearCapturedEmails()
       expect(await submitRenew(expired)).toMatchObject({ tone: 'success' })
 
-      const fresh = await readSigninToken(tokenMailedTo(manager.email), payload.secret)
-      expect(fresh.status === 'valid' && fresh.claims).toMatchObject({
+      const fresh = await readAnyLoginToken(tokenMailedTo(manager.email), payload.secret)
+      expect(fresh.status === 'valid' && fresh.token.claims).toMatchObject({
         userId: manager.id,
         to: '/admin/collections/events/7',
       })
@@ -419,7 +405,8 @@ describe('manager sign-in page', () => {
     // Every refusal lands back on this page, which states what happened and
     // already carries the form that fixes it. A dead end that says "request a
     // new sign-in link" is the failure the 404 was rejected for.
-    const refusedTo = (reason: string) => `${getServerUrl()}${MANAGER_SIGNIN_PATH}?error=${reason}`
+    const backWith = (token: string) =>
+      `${getServerUrl()}${MANAGER_SIGNIN_PATH}?token=${encodeURIComponent(token)}`
 
     it('sends an unreadable link back to this page, and serves no GET at all', async () => {
       const visited = await anon(`${REDEEM_PATH}?token=rubbish`)
@@ -432,11 +419,11 @@ describe('manager sign-in page', () => {
       expect(visited.status).toBe(403)
 
       expect(posted.status).toBe(302)
-      expect(posted.headers.get('Location')).toBe(refusedTo('invalid'))
+      expect(posted.headers.get('Location')).toBe(backWith('rubbish'))
       expect(posted.headers.get('Set-Cookie')).toBeNull()
     })
 
-    it('keeps the expiry distinction on the way back', async () => {
+    it('sends an expired link back with itself, so the page can offer a fresh one', async () => {
       const manager = await activeManager()
       const { signSigninToken } = await import('@/plugins/login')
       const stale = new Date(Date.now() - 60 * 60 * 1000)
@@ -451,7 +438,9 @@ describe('manager sign-in page', () => {
       })
 
       expect(answer.status).toBe(302)
-      expect(answer.headers.get('Location')).toBe(refusedTo('expired'))
+      expect(answer.headers.get('Location')).toBe(backWith(token))
+      // The page reads the link again, so it offers a fresh one.
+      expect(await deliveredLink(token, payload)).toMatchObject({ tone: 'warning', renew: token })
     })
   })
 

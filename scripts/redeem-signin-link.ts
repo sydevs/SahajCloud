@@ -45,7 +45,7 @@ async function main(): Promise<void> {
     { method: 'POST', redirect: 'manual' },
   )
   const session = sessionTokenFrom(redeemed.headers.getSetCookie())
-  if (!session) fail(describeRefusal(redeemed.status, redeemed.headers.get('location')))
+  if (!session) fail(describeRefusal(redeemed.status))
 
   const me = await fetch(`${origin}/api/${collection}/me`, {
     // Without `DisableAutologin`, a dev server answers /me with its auto-login

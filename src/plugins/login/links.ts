@@ -11,7 +11,7 @@ import { signFollowToken, signLinkToken, signSigninToken } from './token'
  * mail scanner's `GET` spends nothing and signs nobody in — the session is minted behind
  * that page's form. Both use `?token=`, told apart by audience (`readAnyLoginToken`).
  */
-function pageUrl(config: LoginCollectionConfig, token: string) {
+export function signInPageUrl(config: LoginCollectionConfig, token: string) {
   return `${getServerUrl()}${config.requestPagePath}?token=${encodeURIComponent(token)}`
 }
 
@@ -36,7 +36,7 @@ export async function signInLinkUrl(
   to?: string,
 ): Promise<string> {
   const claims = { ...claimsFor(config, userId, now), ...(to && { to }) }
-  return pageUrl(config, await signSigninToken(claims, secret, now))
+  return signInPageUrl(config, await signSigninToken(claims, secret, now))
 }
 
 /**
@@ -60,7 +60,7 @@ export async function pageLinkUrl(
     now,
     ttlMs,
   )
-  return pageUrl(config, token)
+  return signInPageUrl(config, token)
 }
 
 /**

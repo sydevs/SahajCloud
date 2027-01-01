@@ -8,21 +8,10 @@
  * `submission-feedback` or `submission-unsubscribe` (`tests/unit/login-token.spec.ts`).
  */
 
-import { decodeJwt } from 'jose'
-
 import { signToken, verifyToken, type SignedTokenResult } from '@/lib/utilities/signedToken'
 
 /** An emailed sign-in link. Short-lived: the holder asked for it seconds ago. */
 const SIGNIN_TOKEN_KIND = 'manager-signin'
-
-/**
- * The retired invitation link. Nothing mints one; it is still read as a page link to the
- * dashboard, so an invitation already in an inbox keeps working until it expires.
- *
- * shortcut: read-only for invitations mailed before the responsibility-email rewrite;
- * delete the kind, its reader and `INVITE_TOKEN_TTL_MS` 7 days after that deploy.
- */
-const INVITE_TOKEN_KIND = 'manager-invite'
 
 /** An emailed link that signs its holder in on the way to one admin page. */
 const LINK_TOKEN_KIND = 'manager-link'
@@ -35,8 +24,6 @@ const LINK_TOKEN_KIND = 'manager-link'
 const FOLLOW_TOKEN_KIND = 'manager-follow'
 
 export const SIGNIN_TOKEN_TTL_MS = 15 * 60 * 1000 // 15 minutes
-
-export const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 
 /**
  * 30 days, and reusable. Long enough for someone who reads their email weeks
@@ -76,8 +63,6 @@ interface LoginTokenClaims {
    */
   to?: string
 }
-
-type LoginTokenResult = SignedTokenResult<LoginTokenClaims>
 
 export interface LinkTokenClaims extends LoginTokenClaims {
   /**
@@ -132,42 +117,23 @@ function baseClaims(claims: Partial<LoginTokenClaims>): LoginTokenClaims | null 
   return { collection, issuedAt, userId }
 }
 
-/**
- * The sign/read pair for one of the two kinds that carry only the base claims.
- * `now` is injectable for deterministic tests.
- */
-function baseKind(kind: string, ttlMs: number) {
-  return {
-    sign: (claims: LoginTokenClaims, secret: string, now: Date = new Date()): Promise<string> =>
-      signToken({ ...claims }, { kind, ttlMs }, secret, now),
-    /**
-     * Inspect a token, distinguishing an authentic-but-expired one from a
-     * missing, tampered or wrong-audience one.
-     */
-    read: async (
-      token: null | string | undefined,
-      secret: string,
-      now: Date = new Date(),
-    ): Promise<LoginTokenResult> => {
-      const result = await verifyToken<LoginTokenClaims>(token, kind, secret, now)
-      if (result.status !== 'valid') return result
-
-      const base = baseClaims(result.claims)
-      const { to } = result.claims
-      if (!base || (to !== undefined && !isAdminPath(to))) return { status: 'invalid' }
-      return { status: 'valid', claims: { ...base, ...(to !== undefined && { to }) } }
-    },
-  }
+/** Sign a sign-in link. `now` is injectable for deterministic tests. */
+export function signSigninToken(
+  claims: LoginTokenClaims,
+  secret: string,
+  now: Date = new Date(),
+): Promise<string> {
+  const kind = { kind: SIGNIN_TOKEN_KIND, ttlMs: SIGNIN_TOKEN_TTL_MS }
+  return signToken({ ...claims }, kind, secret, now)
 }
 
-export const { read: readSigninToken, sign: signSigninToken } = baseKind(
-  SIGNIN_TOKEN_KIND,
-  SIGNIN_TOKEN_TTL_MS,
-)
-export const { read: readInviteToken, sign: signInviteToken } = baseKind(
-  INVITE_TOKEN_KIND,
-  INVITE_TOKEN_TTL_MS,
-)
+/** The claims of a verified sign-in token, or null where they are malformed. */
+function signinClaims(claims: LoginTokenClaims): LoginTokenClaims | null {
+  const base = baseClaims(claims)
+  const { to } = claims
+  if (!base || (to !== undefined && !isAdminPath(to))) return null
+  return { ...base, ...(to !== undefined && { to }) }
+}
 
 /**
  * Sign a link token. Unlike a sign-in link it is **not single-use**: a reminder
@@ -185,7 +151,10 @@ export function signLinkToken(
   return signToken({ ...claims }, { kind: LINK_TOKEN_KIND, ttlMs }, secret, now)
 }
 
-/** Inspect a link token. See `baseKind`'s `read`. */
+/**
+ * Inspect a link token, distinguishing an authentic-but-expired one from a
+ * missing, tampered or wrong-audience one.
+ */
 export async function readLinkToken(
   token: null | string | undefined,
   secret: string,
@@ -193,9 +162,14 @@ export async function readLinkToken(
 ): Promise<LinkTokenResult> {
   const result = await verifyToken<LinkTokenClaims>(token, LINK_TOKEN_KIND, secret, now)
   if (result.status !== 'valid') return result
+  const claims = linkClaims(result.claims)
+  return claims ? { status: 'valid', claims } : { status: 'invalid' }
+}
 
-  const base = baseClaims(result.claims)
-  const { label, tab, to, verifies } = result.claims
+/** The claims of a verified link token, or null where they are malformed. */
+function linkClaims(claims: LinkTokenClaims): LinkTokenClaims | null {
+  const base = baseClaims(claims)
+  const { label, tab, to, verifies } = claims
   if (
     !base ||
     typeof label !== 'string' ||
@@ -203,17 +177,14 @@ export async function readLinkToken(
     (verifies !== undefined && typeof verifies !== 'number') ||
     (tab !== undefined && typeof tab !== 'string')
   ) {
-    return { status: 'invalid' }
+    return null
   }
   return {
-    status: 'valid',
-    claims: {
-      ...base,
-      label,
-      to,
-      ...(verifies !== undefined && { verifies }),
-      ...(tab !== undefined && { tab }),
-    },
+    ...base,
+    label,
+    to,
+    ...(verifies !== undefined && { verifies }),
+    ...(tab !== undefined && { tab }),
   }
 }
 
@@ -260,79 +231,42 @@ export async function readFollowToken(
   return { status: 'valid', claims: { ...base, url } }
 }
 
-/** The kinds that open the sign-in page, as the rest of the plugin names them. */
-export type LoginTokenKind = 'invite' | 'link' | 'signin'
-
 /** A verified token of any kind, with the claims that kind carries. */
 export type LoginToken =
-  | { claims: LinkTokenClaims; kind: 'link' }
-  | { claims: LoginTokenClaims; kind: 'invite' | 'signin' }
+  { claims: LinkTokenClaims; kind: 'link' } | { claims: LoginTokenClaims; kind: 'signin' }
 
-/**
- * Who an expired link was for, and where it led — enough to mail its holder a
- * fresh one, and nothing it could act with. @see renewExpiredLink
- */
-export type ExpiredLinkClaims = Omit<LoginTokenClaims, 'issuedAt'>
+/** The kinds that open the sign-in page, as the rest of the plugin names them. */
+export type LoginTokenKind = LoginToken['kind']
 
+/** An expired token is authentic too: it names its holder, so they can be mailed a fresh one. */
 export type AnyLoginTokenResult =
-  | { status: 'expired'; kind: LoginTokenKind; claims?: ExpiredLinkClaims }
-  | { status: 'invalid' }
-  | { status: 'valid'; token: LoginToken }
-
-const KIND_BY_AUDIENCE: Record<string, LoginTokenKind> = {
-  [INVITE_TOKEN_KIND]: 'invite',
-  [LINK_TOKEN_KIND]: 'link',
-  [SIGNIN_TOKEN_KIND]: 'signin',
-}
+  { status: 'invalid' } | { status: 'expired' | 'valid'; token: LoginToken }
 
 /**
  * Read a delivered token of whichever kind it is — what the sign-in page and
  * the redeem route both do, so neither needs a route or a parameter per kind.
  *
- * ⚠ **The kind is read off the token's audience before it is verified**, and
- * that is safe because the kind only chooses the reader: that kind's own reader
- * then checks the signature *and the same audience*. A forged audience fails
- * the signature; one naming no login kind — `submission-feedback`, say — picks
- * no reader. So the audiences stay exactly as separate as before: a 30-day
- * page link still cannot be spent as a 15-minute sign-in link.
+ * ⚠ **The kind is the verified audience**, read only after the signature holds. So a 30-day
+ * page link cannot be spent as a 15-minute sign-in link.
  */
 export async function readAnyLoginToken(
   token: null | string | undefined,
   secret: string,
   now: Date = new Date(),
 ): Promise<AnyLoginTokenResult> {
-  let kind: LoginTokenKind | undefined
-  try {
-    const { aud } = decodeJwt(token ?? '')
-    kind =
-      typeof aud === 'string' && Object.hasOwn(KIND_BY_AUDIENCE, aud)
-        ? KIND_BY_AUDIENCE[aud]
-        : undefined
-  } catch {
-    // Not a JWT at all.
-  }
-  if (!kind) return { status: 'invalid' }
+  const result = await verifyToken<LinkTokenClaims & { aud: string }>(
+    token,
+    [LINK_TOKEN_KIND, SIGNIN_TOKEN_KIND],
+    secret,
+    now,
+  )
+  if (result.status === 'invalid') return result
+  const { claims: verified, status } = result
 
-  if (kind === 'link') {
-    const result = await readLinkToken(token, secret, now)
-    if (result.status === 'valid')
-      return { status: 'valid', token: { kind, claims: result.claims } }
-    return result.status === 'expired' ? expired(kind, result.claims) : result
+  if (verified.aud === LINK_TOKEN_KIND) {
+    const claims = linkClaims(verified)
+    return claims ? { status, token: { kind: 'link', claims } } : { status: 'invalid' }
   }
-
-  const result = await (kind === 'invite' ? readInviteToken : readSigninToken)(token, secret, now)
-  if (result.status === 'valid') return { status: 'valid', token: { kind, claims: result.claims } }
-  return result.status === 'expired' ? expired(kind, result.claims) : result
-}
-
-/** An expired result, carrying who it named only when that reads as one of ours. */
-function expired(kind: LoginTokenKind, claims: unknown): AnyLoginTokenResult {
-  const { collection, to, userId } = (claims ?? {}) as Partial<LoginTokenClaims>
-  const named =
-    typeof collection === 'string' && (typeof userId === 'number' || typeof userId === 'string')
-  return {
-    status: 'expired',
-    kind,
-    ...(named && { claims: { collection, userId, ...(isAdminPath(to) && { to }) } }),
-  }
+  const claims = signinClaims(verified)
+  return claims ? { status, token: { kind: 'signin', claims } } : { status: 'invalid' }
 }

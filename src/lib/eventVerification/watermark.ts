@@ -45,10 +45,9 @@ export function retentionFrom(from: Date): string {
  * Whether the reminder ladder is silent on this class: a draft on a stage that
  * sends reminders.
  *
- * ⚠ **One predicate, because the job reads it too.** The watermark rule below
- * keeps such a row out of the due query from its next save on, and
- * `ExpireEvents` applies the same answer to a row written before the rule
- * existed — two spellings would be free to disagree on exactly those rows.
+ * ⚠ **`ExpireEvents` never asks.** It works whatever its due query returns, so every save that
+ * hides a class must clear the watermark: the rule below, and the save hook for a class with no
+ * manager, which has no cadence to run the rule on.
  */
 export function remindersSilenced(args: {
   stage: VerificationStage

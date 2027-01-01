@@ -686,29 +686,6 @@ describe('ExpireEvents job', () => {
       expect((await reload(payload, event.id)).verificationStage).toBe('reminded')
     })
 
-    it('leaves a class its manager has hidden alone, and clears its watermark', async () => {
-      // A draft is nobody's to chase: the ladder asks whether a *listed* class
-      // still runs (#1120 decision 3). The watermark rule keeps such a row out
-      // of the due query from its next save on; this is the row written before
-      // that rule existed, which the run must clear rather than advance.
-      const event = await createDueEvent(payload, 'Hidden By Its Manager', {
-        _status: 'draft',
-      })
-
-      const sendEmail = vi.spyOn(payload, 'sendEmail').mockResolvedValue(undefined as never)
-      try {
-        await runTask(payload)
-      } finally {
-        sendEmail.mockRestore()
-      }
-
-      const after = await reload(payload, event.id)
-      expect(after.verificationStage).toBe('verified')
-      expect(sendEmail).not.toHaveBeenCalled()
-      // Cleared, or the row is examined every night for ever.
-      expect(after.nextCheckAt ?? null).toBeNull()
-    })
-
     // Valid stored data on purpose: the second half is an ordinary editor save,
     // which an invalid event would refuse for the reason this block is about.
     // The property is the job's write mechanism, which is the same either way.

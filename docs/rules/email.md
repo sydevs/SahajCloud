@@ -237,7 +237,6 @@ There is no "Confirm your email" step (owner decision, 2026-12-04). `_verified` 
 - ⚠ **Opening a page confirms on a `GET`, so a mail scanner confirms the address too.** Accepted: the flag says only that the address takes mail, and grants nothing — a session still needs the page's `POST`. `lastLoginAt` is what says a person used SahajCloud, and only `createSession` stamps it.
 - **A public page is reached through `GET /api/managers/follow?link=…`**, which 302s to the token's own signed `url` — never the request's, so it cannot be pointed elsewhere. It signs nobody in and spends nothing, so a follow link never expires.
 - **A page link is reusable for 30 days** (`LINK_TOKEN_TTL_MS`). An expired one still confirms the address, and the sign-in page offers a fresh link to the account's stored address, returning to the same page through `issueMagicLink`, so its throttle and its silence hold.
-- `shortcut: a legacy manager-invite token (7 days) still redeems, reusable, onto the dashboard; delete INVITE_TOKEN_KIND once the last one mailed before this release has expired.`
 
 ### A permanent bounce flags the address and tells someone who can fix it
 

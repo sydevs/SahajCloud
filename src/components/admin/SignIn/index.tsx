@@ -7,7 +7,7 @@ import Logo from '@/components/branding/Logo'
 import { returnPath } from '@/plugins/login'
 import { previewSignInHere } from '@/plugins/previewAdmin'
 
-import { deliveredLink, linkNotice } from './deliveredLink'
+import { deliveredLink } from './deliveredLink'
 import { PreviewPicker } from './PreviewPicker'
 import styles from './SignIn.module.css'
 import { SignInForm } from './SignInForm'
@@ -21,15 +21,14 @@ import { firstParam } from '../helpers/searchParams'
  *
  * ⚠ **One page, because a refusal must not arrive in a second visual language.**
  * The login plugin renders no HTML of its own — `?token=` reaches the
- * confirmation, and the redeem route sends every refusal back here as `?error=`,
- * where the form that fixes it is already on screen.
+ * confirmation, and the redeem route sends a refused link back here with it, where
+ * the form that fixes it is already on screen.
  */
 export default async function SignInView({
   initPageResult,
   searchParams = {},
 }: AdminViewServerProps) {
   const { payload, user } = initPageResult.req
-  const error = firstParam(searchParams, 'error')
   const token = firstParam(searchParams, 'token')
   // `?redirect=` is where Payload sends a signed-out visitor from. The form
   // carries it into the emailed link, so following that link lands on the page
@@ -41,7 +40,7 @@ export default async function SignInView({
   // on.** Payload's own view redirects every signed-in visitor, which would send
   // a manager following a reminder's "verify this event" link to the dashboard
   // instead of the event. A delivered link is confirmed whoever is signed in.
-  if (user && !error && !token) {
+  if (user && !token) {
     // `returnPath`, not Payload's `getSafeRedirect`: that one keeps any
     // site-relative path, so `?redirect=/admin/logout` would send a live session
     // straight back out of the panel — the bounce this guard exists to refuse.
@@ -76,13 +75,9 @@ export default async function SignInView({
           </Button>
         </form>
       ) : previewSignInHere() ? (
-        <PreviewPicker
-          notice={shown ?? linkNotice(error)}
-          req={initPageResult.req}
-          returnTo={returnTo}
-        />
+        <PreviewPicker notice={shown} req={initPageResult.req} returnTo={returnTo} />
       ) : (
-        <SignInForm notice={shown ?? linkNotice(error)} returnTo={returnTo} />
+        <SignInForm notice={shown} returnTo={returnTo} />
       )}
     </>
   )
