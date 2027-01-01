@@ -23,19 +23,10 @@ export const Pages: CollectionConfig = {
     group: 'Content',
     useAsTitle: 'title',
     defaultColumns: ['title', '_status'],
-    // The tree draws the rows Payload already fetched for the page, so one page
-    // holds the whole collection. Above this, the list pages and a page whose
-    // parent fell on another page is drawn at the top level.
-    pagination: { defaultLimit: 500, limits: [25, 50, 100, 250, 500] },
-    // What bounds the read that page costs: without it Payload selects every
-    // field of every row, and a page's address is walked per read (`webPath.ts`).
-    enableListViewSelectAPI: true,
-    // Read by that list view on the server, which is why it is `admin.custom`
-    // rather than a client prop.
+    // Draws the list as a tree, and carries the page size and the select API
+    // that go with one (`treeListPlugin`). Read on the server, so it is
+    // `admin.custom` rather than a client prop.
     custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
-    components: {
-      views: { list: { Component: '@/components/admin/TreeTable/TreeListView' } },
-    },
     livePreview: {
       // The real page, not a preview route: `buildPageWebPath` is the composer
       // `webPath` publishes, so the two cannot disagree; a page with no slug has

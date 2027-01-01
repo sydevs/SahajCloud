@@ -76,23 +76,19 @@ export const Regions: CollectionConfig = {
     useAsTitle: 'label',
     defaultColumns: ['label', 'level'],
     groupBy: true,
-    // A relationship cell on another list — the Events list's City / Venue
-    // column — batch-fetches this collection whole, which costs a subquery
-    // per join and the public-URL virtuals per page. With this on, that
-    // batch selects `label` alone.
+    // Declared although `treeListPlugin` also sets it, because this collection
+    // needs it whatever its list view is: the Events list's City / Venue cell
+    // batch-fetches this collection whole, and with the flag on that batch
+    // selects `label` alone.
     enableListViewSelectAPI: true,
-    // The tree draws the rows Payload already fetched for the page, so one page
-    // holds the whole collection. Above this, the list pages and a row whose
-    // parent fell on another page is drawn at the top level.
-    pagination: { defaultLimit: 500, limits: [25, 50, 100, 250, 500] },
-    // Read by that list view on the server, which is why it is `admin.custom`
-    // rather than a client prop.
+    // Draws the list as a tree, and carries the page size and the select API
+    // that go with one (`treeListPlugin`). Read on the server, so it is
+    // `admin.custom` rather than a client prop.
     custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
     components: {
       // The Events tab's heading carries the same link. The edit menu offers
       // it from every tab.
       edit: { editMenuItems: ['@/components/admin/EventImport/ImportClassesMenuItem'] },
-      views: { list: { Component: '@/components/admin/TreeTable/TreeListView' } },
     },
     // Live Preview loads the Atlas widget's /preview route (same contract as
     // Events — see Events.ts for the CORS and draft-unlock notes). Regions
