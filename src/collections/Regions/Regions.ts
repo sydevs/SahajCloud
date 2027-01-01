@@ -22,7 +22,6 @@ import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
-import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
@@ -51,15 +50,6 @@ import { buildRegionWebPath } from './webPath'
  */
 const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
-
-/**
- * Shows a child tab once the document exists, and only where a node of one of
- * its `levels` may sit directly beneath this one.
- */
-const childTabVisible =
-  (levels: Region['level'][]) =>
-  (data: Record<string, unknown>): boolean =>
-    hideUntilCreated(data) && levels.some((level) => canParent(data?.level, level))
 
 /**
  * Regions: the nested Sahaj Atlas geo tree. `@payloadcms/plugin-nested-docs`
@@ -377,7 +367,9 @@ export const Regions: CollectionConfig = {
           // On the tab, not on the `ui` field below: a `ui` field's `admin`
           // carries no description, and Payload draws a tab's above its fields.
           admin: {
-            condition: childTabVisible(AREA_LEVELS),
+            // Only where a region or city may sit directly beneath this one.
+            condition: (data) =>
+              hideUntilCreated(data) && AREA_LEVELS.some((level) => canParent(data?.level, level)),
             description: 'Regions and cities anywhere beneath this one.',
           },
           fields: [

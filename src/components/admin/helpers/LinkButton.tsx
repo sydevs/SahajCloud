@@ -4,9 +4,6 @@ import type { ReactNode } from 'react'
 
 import styles from './LinkButton.module.css'
 
-/** The same look, for an element someone else's component renders. */
-export const linkButtonClass = styles.linkButton
-
 /**
  * A control drawn as a link.
  *

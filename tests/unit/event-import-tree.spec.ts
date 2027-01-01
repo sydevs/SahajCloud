@@ -26,7 +26,7 @@ const region = (over: Partial<RegionResultRow> = {}): RegionResultRow => ({
 
 /** Each line as `id` for a city, or `row <n>` for a class, with the city it sits under. */
 const drawn = (lines: ReturnType<typeof importTreeLines>) =>
-  lines.map((line) => [line.kind === 'class' ? `row ${line.row.row}` : line.cityId, line.cityId])
+  lines.map((line) => ('row' in line ? [`row ${line.row.row}`, line.parentId] : [line.id, line.id]))
 
 describe('importTreeLines', () => {
   it('opens each city once, at its first row, and keeps the file order beneath it', () => {
@@ -53,7 +53,7 @@ describe('importTreeLines', () => {
       ['row 2', 'city-region-7'],
       ['row 3', 'city-region-7'],
     ])
-    expect(lines[0]).toMatchObject({ kind: 'city', name: 'Bengaluru (Bangalore)' })
+    expect(lines[0]).toMatchObject({ parentId: null, title: 'Bengaluru (Bangalore)' })
   })
 
   it('keeps two towns of one name apart', () => {
@@ -61,7 +61,7 @@ describe('importTreeLines', () => {
       [result(2, 'Springfield', { regionId: 7 }), result(3, 'Springfield', { regionId: 8 })],
       [region(), region({ id: 8 })],
     )
-    expect(lines.map(({ cityId }) => cityId)).toEqual([
+    expect(drawn(lines).map(([, city]) => city)).toEqual([
       'city-region-7',
       'city-region-7',
       'city-region-8',
@@ -86,7 +86,7 @@ describe('importTreeLines', () => {
       [result(3, 'Wellspring', { regionId: 7 })],
       [region({ name: undefined, removed: true })],
     )
-    expect(lines[0]).toMatchObject({ cityId: 'city-removed-7', name: 'Wellspring' })
+    expect(lines[0]).toMatchObject({ id: 'city-removed-7', title: 'Wellspring' })
   })
 
   it('keeps a city line out of a class line\u2019s id namespace', () => {
@@ -95,9 +95,7 @@ describe('importTreeLines', () => {
       [result(3, 'Wellspring', { regionId: 3, status: 'removed' })],
       [region({ id: 3, removed: true })],
     )
-    const ids = lines.map((line) =>
-      line.kind === 'class' ? `${line.row.status}-${line.row.row}` : line.cityId,
-    )
+    const ids = lines.map(({ id }) => id)
     expect(new Set(ids).size).toBe(ids.length)
   })
 
@@ -105,5 +103,6 @@ describe('importTreeLines', () => {
     const lines = importTreeLines([result(2, 'Harbourton'), result(3, '', { status: 'error' })], [])
     expect(drawn(lines).at(-2)).toEqual(['city-none', 'city-none'])
     expect(drawn(lines).at(-1)).toEqual(['row 3', 'city-none'])
+    expect(lines.at(-2)?.title).toBe('No city')
   })
 })

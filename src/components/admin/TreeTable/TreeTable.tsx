@@ -1,7 +1,7 @@
 'use client'
 
 import { Button, ChevronIcon } from '@payloadcms/ui'
-import { type CSSProperties, type MouseEvent, type ReactNode, useMemo, useState } from 'react'
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
 
 import { CountBadge } from '@/components/admin/helpers/CountBadge'
 import { type StackedColumn, StackedTable } from '@/components/admin/helpers/stackedTable'
@@ -29,7 +29,7 @@ export function TreeTable({
   /** One cell per row, in `rows` order. */
   columns: StackedColumn[]
   rows: TreeTableRow[]
-  /** Open on the top level alone. Read once, when the tree mounts. */
+  /** Open on the top level alone, until the reader expands or collapses something. */
   startCollapsed?: boolean
   /** The accessor of the column that is indented and holds the expand buttons. */
   treeColumn: string | undefined
@@ -42,16 +42,14 @@ export function TreeTable({
         .map(({ index }) => rows[index].id),
     [placed, rows],
   )
-  const [collapsed, setCollapsed] = useState<ReadonlySet<number | string>>(
-    () => new Set(startCollapsed ? parentIds : []),
-  )
+  const [chosen, setCollapsed] = useState<ReadonlySet<number | string>>()
+  const collapsed = chosen ?? new Set(startCollapsed ? parentIds : [])
 
-  const toggle = (id: number | string) =>
-    setCollapsed((current) => {
-      const next = new Set(current)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
+  const toggle = (id: number | string) => {
+    const next = new Set(collapsed)
+    if (!next.delete(id)) next.add(id)
+    setCollapsed(next)
+  }
 
   const visible = placed.filter(({ ancestorIds }) => !ancestorIds.some((id) => collapsed.has(id)))
   const anyCollapsed = parentIds.some((id) => collapsed.has(id))
@@ -88,13 +86,6 @@ export function TreeTable({
     )
   }
 
-  // The whole cell expands, and not only the button in it. Payload's `Table`
-  // draws the cell, so the click is caught here.
-  const expandFromCell = ({ target }: MouseEvent<HTMLDivElement>) => {
-    if (!(target instanceof Element) || target.closest('a, button')) return
-    target.closest('td')?.querySelector<HTMLButtonElement>(`.${styles.toggle}`)?.click()
-  }
-
   return (
     <>
       <div className={styles.toolbar}>
@@ -111,23 +102,20 @@ export function TreeTable({
           </Button>
         )}
       </div>
-      {/* A wider target for the button in the cell, which the keyboard reaches. */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <div className={styles.tree} onClick={expandFromCell}>
-        <StackedTable
-          appearance="condensed"
-          columns={columns.map((column) => ({
-            ...column,
-            cells: visible.map((placement) =>
-              column.accessor === treeColumn
-                ? indented(placement, column.cells[placement.index])
-                : column.cells[placement.index],
-            ),
-          }))}
-          rows={visible.map(({ index }) => ({ id: rows[index].id }))}
-          verticalAlign="middle"
-        />
-      </div>
+      <StackedTable
+        appearance="condensed"
+        columns={columns.map((column) => ({
+          ...column,
+          cells: visible.map((placement) =>
+            column.accessor === treeColumn
+              ? indented(placement, column.cells[placement.index])
+              : column.cells[placement.index],
+          ),
+        }))}
+        rows={visible.map(({ index }) => ({ id: rows[index].id }))}
+        titleColumn={treeColumn}
+        verticalAlign="middle"
+      />
     </>
   )
 }

@@ -42,17 +42,20 @@ export type StackedColumn = {
  * header row then sits above the first row only. So each cell carries its own
  * label, which the stylesheet hides while the table is a table.
  *
- * ⚠ **The first column takes no label.** It is the row's own title, and
- * "Region: Pune" above the rest reads as one field among them.
+ * ⚠ **The title column takes no label.** It names the row, and "Region: Pune"
+ * above the rest reads as one field among them.
  */
 export function StackedTable({
   appearance,
   columns,
   rows,
+  titleColumn = columns[0]?.accessor,
   verticalAlign = 'top',
 }: {
   appearance?: 'condensed' | 'default'
   columns: StackedColumn[]
+  /** The accessor of the column naming each row. The first, unless said otherwise. */
+  titleColumn?: string
   /** Payload's `Table` tops every cell; a row of one-line values reads better centred. */
   verticalAlign?: 'middle' | 'top'
   /** `Table` reads nothing off a row but `id`. */
@@ -62,9 +65,11 @@ export function StackedTable({
     <div className={`${styles.stacked} ${verticalAlign === 'middle' ? styles.middle : ''}`}>
       <Table
         appearance={appearance}
-        columns={columns.map(({ accessor, cells, heading, label }, index) => {
+        columns={columns.map(({ accessor, cells, heading, label }) => {
           const name =
-            index === 0 ? undefined : (label ?? (typeof heading === 'string' ? heading : undefined))
+            accessor === titleColumn
+              ? undefined
+              : (label ?? (typeof heading === 'string' ? heading : undefined))
           if (name === undefined) return tableColumn(accessor, heading, cells)
           return tableColumn(
             accessor,
@@ -75,7 +80,7 @@ export function StackedTable({
               cell == null ? (
                 cell
               ) : (
-                <Fragment key={row}>
+                <Fragment key={rows[row].id}>
                   <span className={styles.label}>{name}</span>
                   {cell}
                 </Fragment>

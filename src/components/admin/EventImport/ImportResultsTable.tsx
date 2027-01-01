@@ -20,16 +20,11 @@ import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-import {
-  importTreeLines,
-  type ImportCityLine,
-  type RegionResultRow,
-  type ResultRow,
-} from './importTree'
+import { importTreeLines, type RegionResultRow, type ResultRow } from './importTree'
 import { LinkButton } from '../helpers/LinkButton'
 import { refusalMessages, sendJson } from '../helpers/payloadApi'
 import { useDrawerLink } from '../helpers/useDrawerLink'
-import { TreeTable, type TreeTableRow } from '../TreeTable'
+import { TreeTable } from '../TreeTable'
 
 import './styles.css'
 
@@ -217,34 +212,18 @@ export const ImportResultsTable: React.FC<{
 
   const treeLines = useMemo(() => importTreeLines(rows, regions), [rows, regions])
 
-  const treeRows: TreeTableRow[] = useMemo(
-    () =>
-      treeLines.map((line) =>
-        line.kind === 'class'
-          ? {
-              id: `${line.row.status}-${line.row.row}`,
-              parentId: line.cityId,
-              title: line.row.title || 'Untitled',
-            }
-          : { id: line.cityId, parentId: null, title: line.name || 'No city' },
-      ),
-    [treeLines],
-  )
-
   /** A column's cells: what a class's row shows, and what a city's row shows. */
   const cells = (
     row: (row: ResultRow) => React.ReactNode,
-    city: (line: ImportCityLine) => React.ReactNode = () => null,
-  ) => treeLines.map((line) => (line.kind === 'class' ? row(line.row) : city(line)))
+    city: (line: { region?: RegionResultRow; title: string }) => React.ReactNode = () => null,
+  ) => treeLines.map((line) => ('row' in line ? row(line.row) : city(line)))
 
   return (
     <div className="field-type event-import__results" style={style}>
-      <div className="event-import__results-header">
-        <FieldLabel label={label} />
-      </div>
+      <FieldLabel label={label} />
       <TreeTable
         actions={
-          <div className="event-import__results-actions">
+          <>
             {allDrafts.length > 0 && (
               <>
                 {/* The table's own select-all sits in its header row, which the
@@ -262,7 +241,7 @@ export const ImportResultsTable: React.FC<{
               </>
             )}
             {skipped > 0 && pill(`Download Skipped Rows (${skipped})`, download)}
-          </div>
+          </>
         }
         columns={[
           ...(drafts.length
@@ -297,11 +276,11 @@ export const ImportResultsTable: React.FC<{
             accessor: 'title',
             cells: cells(
               ({ eventId, title }) => (eventId ? eventLink(eventId, title) : title || '—'),
-              ({ name, region }) =>
+              ({ region, title }) =>
                 region && !region.removed ? (
-                  <regionDrawer.Trigger id={region.id}>{name}</regionDrawer.Trigger>
+                  <regionDrawer.Trigger id={region.id}>{title}</regionDrawer.Trigger>
                 ) : (
-                  name
+                  title
                 ),
             ),
             heading: 'City and class',
@@ -343,7 +322,7 @@ export const ImportResultsTable: React.FC<{
             heading: 'Status',
           },
         ]}
-        rows={treeRows}
+        rows={treeLines}
         treeColumn="title"
       />
       <FieldDescription

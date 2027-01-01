@@ -2,7 +2,7 @@
 
 import type { JoinFieldClient, PaginatedDocs, Where } from 'payload'
 
-import { Button, useAuth, useDocumentDrawer, useLocale } from '@payloadcms/ui'
+import { Button, useAuth, useDocumentDrawer, useLocale, useTranslation } from '@payloadcms/ui'
 import * as qs from 'qs-esm'
 import { useMemo, useState } from 'react'
 import useSWR from 'swr'
@@ -19,7 +19,7 @@ import type { Region } from '@/payload-types'
 import { ImportClassesLabel } from '../EventImport/ImportClassesLabel'
 
 /** No City / Venue column: the tree says which venue a class is at. */
-const COLUMNS = ['label', 'publicStatus', 'verificationStage'] as const
+const COLUMNS = ['label', 'publicStatus', 'verificationStage']
 
 const venueRowId = (id: number) => `venue-${id}`
 
@@ -35,6 +35,7 @@ export function CityEvents({
 }) {
   const { code: locale } = useLocale()
   const { permissions } = useAuth()
+  const { t } = useTranslation()
   const [where, setWhere] = useState(() => classesIn(cityId))
   const { Drawer: VenueDrawer, Trigger: VenueTrigger } = useDrawerLink('regions')
   const [NewClassDrawer, , { closeDrawer, openDrawer }] = useDocumentDrawer({
@@ -49,7 +50,11 @@ export function CityEvents({
     sort: 'label',
     where: { and: [{ parent: { equals: cityId } }, { level: { equals: 'venue' } }] },
   }
-  const { data: venues, mutate } = useSWR(
+  const {
+    data: venues,
+    error,
+    mutate,
+  } = useSWR(
     `/api/regions${qs.stringify(query, { addQueryPrefix: true })}`,
     payloadFetcher<PayloadList<Pick<Region, 'id' | 'label'>>>,
     { revalidateOnFocus: false },
@@ -67,10 +72,6 @@ export function CityEvents({
     [VenueTrigger, venues],
   )
 
-  const parent = useMemo(
-    () => ({ collectionSlug: 'regions' as const, id: cityId, joinPath: path }),
-    [cityId, path],
-  )
   const rereadAll = () => {
     void mutate()
     // A new object is what makes the table read again.
@@ -82,37 +83,41 @@ export function CityEvents({
       <h4 style={{ margin: '0 0 calc(var(--base) / 2)' }}>
         <ImportClassesLabel field={field} path={path} />
       </h4>
-      <SubtreeTable
-        buttons={
-          <>
-            {permissions?.collections?.events?.create && (
-              <Button
-                buttonStyle="secondary"
-                icon="plus"
-                iconPosition="left"
-                margin={false}
-                onClick={openDrawer}
-                size="small"
-              >
-                New Class
-              </Button>
-            )}
-            <NewChildDocumentButton
-              collectionSlug="regions"
-              label="New Venue"
-              params={{ level: 'venue' }}
-              parentId={cityId}
-            />
-          </>
-        }
-        collectionSlug="events"
-        defaultColumns={COLUMNS}
-        emptyLabel="No classes or venues here yet."
-        groups={groups}
-        parent={parent}
-        parentOf={parentOf}
-        where={where}
-      />
+      {/* Not before the venues: its classes would be drawn at no venue. */}
+      {groups && (
+        <SubtreeTable
+          buttons={
+            <>
+              {permissions?.collections?.events?.create && (
+                <Button
+                  buttonStyle="secondary"
+                  icon="plus"
+                  iconPosition="left"
+                  margin={false}
+                  onClick={openDrawer}
+                  size="small"
+                >
+                  New Class
+                </Button>
+              )}
+              <NewChildDocumentButton
+                collectionSlug="regions"
+                label="New Venue"
+                params={{ level: 'venue' }}
+                parentId={cityId}
+              />
+            </>
+          }
+          collectionSlug="events"
+          defaultColumns={COLUMNS}
+          emptyLabel="No classes or venues here yet."
+          groups={groups}
+          parentOf={parentOf}
+          path={path}
+          where={where}
+        />
+      )}
+      {(error || !groups) && <p>{error?.message ?? t('general:loading')}</p>}
       <VenueDrawer onDelete={rereadAll} onSave={rereadAll} />
       <NewClassDrawer
         initialData={{ region: cityId }}

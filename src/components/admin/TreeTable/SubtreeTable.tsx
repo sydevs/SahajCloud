@@ -12,19 +12,15 @@ import {
   PillSelector,
   TableColumnsProvider,
   useCellProps,
+  useDocumentInfo,
   useServerFunctions,
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui'
-import {
-  fieldIsHiddenOrDisabled,
-  fieldIsID,
-  transformColumnsToPreferences,
-  transformColumnsToSearchParams,
-} from 'payload/shared'
+import { transformColumnsToPreferences } from 'payload/shared'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
-import { linkButtonClass } from '@/components/admin/helpers/LinkButton'
+import { LinkButton } from '@/components/admin/helpers/LinkButton'
 import { useDrawerLink } from '@/components/admin/helpers/useDrawerLink'
 
 import { TREE_LIMIT } from './config'
@@ -34,17 +30,12 @@ import styles from './TreeTable.module.css'
 /** ⚠ Payload's `ColumnSelector` renders nothing if imported here (`docs/rules/admin-ui.md`). */
 const ColumnPicker = ({ collectionSlug }: { collectionSlug: string }) => {
   const { columns, moveColumn, toggleColumn } = useTableColumns()
-  const pills = (columns ?? [])
-    .filter(
-      ({ field }) =>
-        (!fieldIsHiddenOrDisabled(field) || fieldIsID(field)) && !field?.admin?.disableListColumn,
-    )
-    .map(({ accessor, active, field }) => ({
-      key: `${collectionSlug}-${accessor}`,
-      Label: <FieldLabel label={'label' in field ? field.label : accessor} unstyled />,
-      name: accessor,
-      selected: active,
-    }))
+  const pills = columns.map(({ accessor, active, field }) => ({
+    key: `${collectionSlug}-${accessor}`,
+    Label: <FieldLabel label={'label' in field ? field.label : accessor} unstyled />,
+    name: accessor,
+    selected: active,
+  }))
 
   return (
     <PillSelector
@@ -62,16 +53,10 @@ const ColumnPicker = ({ collectionSlug }: { collectionSlug: string }) => {
 const DrawerCell = ({ onOpen }: { onOpen: (id: number) => void }) => {
   const cellProps = useCellProps()
   if (!cellProps) return null
-  // ⚠ `DefaultCell` draws a `<button>` for an `onClick`, which is what a drawer
-  // trigger must be: with unsaved edits Payload's leave guard catches a click on
-  // any `<a href>` first.
   return (
-    <DefaultCell
-      {...cellProps}
-      className={linkButtonClass}
-      link={false}
-      onClick={() => onOpen(Number(cellProps.rowData.id))}
-    />
+    <LinkButton onClick={() => onOpen(Number(cellProps.rowData.id))}>
+      <DefaultCell {...cellProps} link={false} onClick={undefined} />
+    </LinkButton>
   )
 }
 
@@ -86,8 +71,8 @@ export const SubtreeTable = ({
   defaultColumns,
   emptyLabel,
   groups,
-  parent,
   parentOf,
+  path,
   sort: defaultSort,
   where,
 }: {
@@ -95,17 +80,18 @@ export const SubtreeTable = ({
   buttons?: ReactNode
   collectionSlug: CollectionSlug
   /** Shown until the reader picks others. The collection's own where absent. */
-  defaultColumns?: readonly string[]
+  defaultColumns?: string[]
   /** Shown when there are no rows. */
   emptyLabel: string
   groups?: TreeGroup[]
-  /** The document and field this table sits on. */
-  parent: { collectionSlug: CollectionSlug; id: number | string; joinPath: string }
   parentOf: (doc: PaginatedDocs['docs'][number]) => null | number | string
+  /** The field this table sits on. */
+  path: string
   sort?: Sort
-  /** ⚠ Keep this and `parent` stable between renders: a new object reads again. */
+  /** ⚠ Keep this stable between renders: a new object reads again. */
   where: Where
 }) => {
+  const { collectionSlug: parentSlug, id: parentId } = useDocumentInfo()
   const { getTableState } = useServerFunctions()
   const { t } = useTranslation()
   const { Drawer, open } = useDrawerLink(collectionSlug)
@@ -119,33 +105,41 @@ export const SubtreeTable = ({
   const load = useCallback(async () => {
     const answer = await getTableState({
       collectionSlug,
-      columns:
-        transformColumnsToPreferences(query?.columns) ??
-        defaultColumns?.map((accessor) => ({ accessor, active: true })),
+      columns: transformColumnsToPreferences(query?.columns ?? defaultColumns),
       enableRowSelections: false,
       orderableFieldName: undefined as unknown as string,
       // ⚠ Payload saves the columns and sort under this key. Without it they
       // would overwrite the manager's choices for the collection's own list.
-      parent,
+      parent: { collectionSlug: parentSlug as CollectionSlug, id: parentId!, joinPath: path },
       query: { limit: TREE_LIMIT, sort, where },
       tableAppearance: 'condensed',
     })
-    // ⚠ The server function answers `undefined` for a thrown call and `null`
-    // for an unauthorized one, so the failure branch is unreachable unguarded.
+    // ⚠ A failed read answers rather than throws: nothing, or an error with no `state`.
     if (!answer?.state) {
-      setFailure((answer && 'message' in answer && answer.message) || t('error:unknown'))
+      setFailure(t('error:unknown'))
       return
     }
     setFailure(undefined)
     setTable({ columns: answer.state, data: answer.data })
-  }, [collectionSlug, defaultColumns, getTableState, parent, query, sort, t, where])
+  }, [
+    collectionSlug,
+    defaultColumns,
+    getTableState,
+    parentId,
+    parentSlug,
+    path,
+    query,
+    sort,
+    t,
+    where,
+  ])
 
   useEffect(() => {
     void load()
   }, [load])
 
   const reread = () => void load()
-  const pickerId = `${parent.joinPath}-columns`
+  const pickerId = `${path}-columns`
   const hasRows = Boolean(table?.data.docs.length || groups?.length)
   const status = failure ?? (!table ? t('general:loading') : hasRows ? null : emptyLabel)
 
@@ -156,12 +150,7 @@ export const SubtreeTable = ({
           data={table.data}
           modifySearchParams={false}
           onQueryChange={setQuery}
-          query={{
-            // Payload's own spelling, which marks an inactive column with a `-`.
-            columns: transformColumnsToSearchParams(table.columns),
-            limit: TREE_LIMIT,
-            sort,
-          }}
+          query={{ limit: TREE_LIMIT, sort }}
         >
           <TableColumnsProvider
             collectionSlug={collectionSlug}

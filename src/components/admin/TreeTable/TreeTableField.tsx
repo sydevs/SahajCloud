@@ -25,7 +25,6 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
   const { t } = useTranslation()
   const { parentField } = (getEntityConfig({ collectionSlug }).admin.custom as TreeListConfig).tree
 
-  const parent = useMemo(() => ({ collectionSlug, id, joinPath: path }), [collectionSlug, id, path])
   const where = useMemo(() => subtreeWhere(tab, id), [tab, id])
   const parentOf = useCallback(
     (doc: PaginatedDocs['docs'][number]) => relationId(doc[parentField]),
@@ -48,8 +47,8 @@ const TreeTableField: UIFieldClientComponent = ({ field, path }) => {
         }
         collectionSlug={collectionSlug}
         emptyLabel={tab.emptyLabel}
-        parent={parent}
         parentOf={parentOf}
+        path={path}
         sort={tab.sort}
         where={where}
       />

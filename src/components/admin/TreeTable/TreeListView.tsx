@@ -22,6 +22,7 @@ const TreeListView = async ({
   locale,
   params: _params,
   payload,
+  permissions: _permissions,
   searchParams,
   user,
   visibleEntities: _visibleEntities,

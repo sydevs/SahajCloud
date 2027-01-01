@@ -1,3 +1,5 @@
+import type { TreeTableRow } from '../TreeTable'
+
 export type ResultStatus = 'draft' | 'duplicate' | 'error' | 'published' | 'removed'
 
 export interface ResultRow {
@@ -43,37 +45,26 @@ export interface RegionResultRow {
   }
 }
 
-/**
- * The id of the group for rows that name no city.
- *
- * ⚠ Every city line's id starts `city-`. A class line's is `<status>-<row>`, so
- * a deleted city would otherwise share `removed-<n>` with a deleted class.
- */
-const NO_CITY = 'city-none'
-
-/** The line a city's rows sit under. Its `cityId` is its own row id too. */
-export type ImportCityLine = {
-  cityId: string
-  kind: 'city'
-  name: string
+/** The line a city's rows sit under. */
+type ImportCityLine = TreeTableRow & {
   /** Absent where no row of the group found a city region. */
   region?: RegionResultRow
 }
 
 /** One row of the file, under its city's line. */
-type ImportClassLine = {
-  cityId: string
-  kind: 'class'
-  row: ResultRow
-}
+type ImportClassLine = TreeTableRow & { row: ResultRow }
 
-type ImportTreeLine = ImportCityLine | ImportClassLine
-
-/** Every row of the file under its city, both in file order. */
+/**
+ * Every row of the file under its city, both in file order.
+ *
+ * ⚠ Every city line's id starts `city-`. A class line's is `<status>-<row>`,
+ * which the stylesheet colours by, so a deleted city would otherwise share
+ * `removed-<n>` with a deleted class.
+ */
 export function importTreeLines(
   rows: readonly ResultRow[],
   regions: readonly RegionResultRow[],
-): ImportTreeLine[] {
+): (ImportCityLine | ImportClassLine)[] {
   const regionById = new Map(regions.map((region) => [region.id, region]))
   // A row refused before its address was looked up knows only the town as typed,
   // so it joins the rows that spell it the same way.
@@ -83,7 +74,7 @@ export function importTreeLines(
     ),
   )
 
-  const lines: ImportTreeLine[] = []
+  const lines: (ImportCityLine | ImportClassLine)[] = []
   const grouped = new Set<string>()
   for (const row of rows) {
     const regionId = row.regionId ?? regionIdByTown.get(row.city)
@@ -92,12 +83,18 @@ export function importTreeLines(
       ? `city-${region.removed ? 'removed' : 'region'}-${region.id}`
       : row.city
         ? `city-named-${row.city}`
-        : NO_CITY
+        : 'city-none'
     if (!grouped.has(cityId)) {
       grouped.add(cityId)
-      lines.push({ cityId, kind: 'city', name: region?.name ?? row.city, region })
+      const title = region?.name || row.city || 'No city'
+      lines.push({ id: cityId, parentId: null, region, title })
     }
-    lines.push({ cityId, kind: 'class', row })
+    lines.push({
+      id: `${row.status}-${row.row}`,
+      parentId: cityId,
+      row,
+      title: row.title || 'Untitled',
+    })
   }
   return lines
 }

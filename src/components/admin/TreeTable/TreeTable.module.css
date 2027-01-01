@@ -39,13 +39,21 @@
   cursor: pointer;
 }
 
-.tree td:has(.toggle) {
-  cursor: pointer;
+/* The whole cell expands the row: Payload positions every `td`. */
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
-.toggle:hover,
-.tree td:hover .toggle {
+.toggle:hover {
   color: var(--theme-elevation-800);
+}
+
+/* The cell's own links and buttons stay above it. */
+.title :is(a, button):not(.toggle) {
+  position: relative;
+  z-index: 1;
 }
 
 /* The negative margin keeps a row's height the same open and collapsed. */
