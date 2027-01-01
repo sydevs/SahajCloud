@@ -1,49 +1,55 @@
+import type { FieldHook } from 'payload'
+
 import { describe, expect, it } from 'vitest'
 
 import { slugField } from '../../src/fields/slugField'
 
 /**
  * Which saves refuse a reserved slug. A collection without drafts leaves a stored slug alone,
- * so a row that predates a word still saves. One with drafts saves a draft unjudged, so its
- * publish is the first save that can refuse the slug the draft already holds.
+ * so a row that predates a word still saves. One with drafts saves a draft unjudged, so every
+ * publish is judged, the slug the draft already holds included.
  */
 describe('slugField: a reserved slug', () => {
-  type Judge = (value: string, options: unknown) => Promise<string | true>
-
+  /** The refusal a save of `slug` meets, or null where it is let through. */
   const judge = (
-    { drafts = false, stored }: { drafts?: boolean; stored?: string },
-    value: string,
-  ) => {
-    const [, text] = slugField({
-      collectionSlug: 'things',
-      reservedSlugs: new Set(['world']),
-    }).fields
-    if (text.type !== 'text') throw new Error('slugField no longer ends with its text field')
-    const payload = {
-      collections: { things: { config: { versions: drafts ? { drafts: {} } : undefined } } },
-      find: () => Promise.resolve({ totalDocs: 0 }),
+    { drafts = false, status, stored }: { drafts?: boolean; status?: string; stored?: string },
+    slug: string,
+  ): string | null => {
+    const [checkbox] = slugField({ reservedSlugs: new Set(['world']) }).fields
+    // Last in the chain, after Payload's generator: it judges the slug that gets stored.
+    const refuse = (checkbox as { hooks: { beforeChange: FieldHook[] } }).hooks.beforeChange.at(-1)!
+    try {
+      void refuse({
+        collection: { slug: 'things', versions: drafts ? { drafts: {} } : undefined },
+        data: { slug, _status: status },
+        originalDoc: stored === undefined ? undefined : { slug: stored },
+        req: { t: (key: string) => key },
+      } as unknown as Parameters<FieldHook>[0])
+      return null
+    } catch (error) {
+      return (error as { data: { errors: { message: string }[] } }).data.errors[0].message
     }
-    return (text.validate as unknown as Judge)(value, { previousValue: stored, req: { payload } })
   }
 
   const refusal = expect.stringContaining('reserved word')
 
-  it('refuses a reserved slug a save brings, however it is cased', async () => {
-    await expect(judge({}, 'world')).resolves.toEqual(refusal)
-    await expect(judge({ stored: 'europe' }, 'World')).resolves.toEqual(refusal)
-    await expect(judge({ drafts: true }, 'world')).resolves.toEqual(refusal)
+  it('refuses a reserved slug a save brings, however it is cased', () => {
+    expect(judge({}, 'world')).toEqual(refusal)
+    expect(judge({ stored: 'europe' }, 'World')).toEqual(refusal)
+    expect(judge({ drafts: true, status: 'published' }, 'world')).toEqual(refusal)
   })
 
-  it('leaves a stored one alone where the collection has no drafts', async () => {
-    await expect(judge({ stored: 'world' }, 'world')).resolves.toBe(true)
+  it('leaves a stored one alone where the collection has no drafts', () => {
+    expect(judge({ stored: 'world' }, 'world')).toBeNull()
   })
 
-  it('refuses the slug a draft already holds, on the publish that first judges it', async () => {
-    await expect(judge({ drafts: true, stored: 'world' }, 'world')).resolves.toEqual(refusal)
+  it('lets a draft hold one, and refuses it on every publish', () => {
+    expect(judge({ drafts: true, status: 'draft' }, 'world')).toBeNull()
+    expect(judge({ drafts: true, status: 'published', stored: 'world' }, 'world')).toEqual(refusal)
   })
 
-  it('accepts any other slug', async () => {
-    await expect(judge({ drafts: true, stored: 'europe' }, 'europe')).resolves.toBe(true)
-    await expect(judge({}, 'worldwide')).resolves.toBe(true)
+  it('accepts any other slug', () => {
+    expect(judge({ drafts: true, status: 'published', stored: 'europe' }, 'europe')).toBeNull()
+    expect(judge({}, 'worldwide')).toBeNull()
   })
 })

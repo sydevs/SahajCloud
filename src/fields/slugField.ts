@@ -1,11 +1,4 @@
-import type {
-  CollectionSlug,
-  FieldHook,
-  FieldHookArgs,
-  RowField,
-  SanitizedCollectionConfig,
-  TextField,
-} from 'payload'
+import type { CollectionSlug, FieldHook, FieldHookArgs, RowField, TextField } from 'payload'
 
 import { slugField as payloadSlugField, ValidationError } from 'payload'
 import { hasDraftsEnabled } from 'payload/shared'
@@ -40,10 +33,10 @@ export type SlugFieldOptions = {
    */
   collectionSlug?: string
   /**
-   * Words a slug may not be, such as a route word that would shadow a document.
-   * Judged with the uniqueness check, so it applies only with `collectionSlug`.
-   * A slug already stored is left alone, so a row that predates a word still saves —
-   * except on a collection with drafts, whose publish is the first save judged.
+   * Words a slug may not be, such as a route word that would shadow a document. A
+   * generated slug is refused as a typed one is. A slug already stored is left alone, so
+   * a row that predates a word still saves — except on a collection with drafts, where a
+   * draft may hold one and every publish is judged.
    */
   reservedSlugs?: ReadonlySet<string>
   /** The documents allowed a blank slug, stored as `''`. */
@@ -160,6 +153,36 @@ const composeSlugHook =
     return undefined
   }
 
+/**
+ * Refuses a reserved word. ⚠ A hook after the generator, not the field's `validate`: Payload
+ * validates the slug beside the generator, so `validate` never sees a generated one.
+ */
+const refuseReserved =
+  (reservedSlugs: ReadonlySet<string>, slugFieldName: string): FieldHook =>
+  ({ collection, data, originalDoc, req }) => {
+    const slug: unknown = data?.[slugFieldName]
+    if (typeof slug !== 'string' || !reservedSlugs.has(slug.toLowerCase())) return undefined
+    // A draft is saved unjudged, so each publish is judged. Only a collection without
+    // drafts stores a slug some save has judged.
+    const judged =
+      collection && hasDraftsEnabled(collection)
+        ? isPublished(data?._status, req.locale ?? undefined)
+        : slug !== originalDoc?.[slugFieldName]
+    if (!judged) return undefined
+    throw new ValidationError(
+      {
+        collection: collection?.slug,
+        errors: [
+          {
+            message: `"${slug}" is a reserved word. Please choose a different slug.`,
+            path: slugFieldName,
+          },
+        ],
+      },
+      req.t,
+    )
+  }
+
 /** Payload's own `slugField`, plus a description placeholder and the locks below. */
 export function slugField(options: SlugFieldOptions = {}): RowField {
   const {
@@ -203,7 +226,12 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
             ...(field.fields[0].hooks?.beforeValidate ?? []),
             composeSlugHook(slugFieldName),
           ],
-          beforeChange: [blank.before, ...(field.fields[0].hooks?.beforeChange ?? []), blank.after],
+          beforeChange: [
+            blank.before,
+            ...(field.fields[0].hooks?.beforeChange ?? []),
+            blank.after,
+            ...(reservedSlugs ? [refuseReserved(reservedSlugs, slugFieldName)] : []),
+          ],
         }
       }
 
@@ -229,23 +257,10 @@ export function slugField(options: SlugFieldOptions = {}): RowField {
             value: string | null | undefined,
             opts: {
               id?: string | number | null
-              previousValue?: string | null
-              req?: {
-                payload?: {
-                  collections?: Record<string, { config: SanitizedCollectionConfig } | undefined>
-                  find: (...args: unknown[]) => Promise<{ totalDocs: number }>
-                }
-              }
+              req?: { payload?: { find: (...args: unknown[]) => Promise<{ totalDocs: number }> } }
             },
           ) => {
-            const { id, previousValue, req } = opts
-            // ⚠ A draft is saved unjudged, so on a publish `previousValue` is the draft's own
-            // slug, which no save has judged. Only a collection without drafts stores one.
-            const config = req?.payload?.collections?.[collectionSlug]?.config
-            const stored = value === previousValue && !(config && hasDraftsEnabled(config))
-            if (value && !stored && reservedSlugs?.has(value.toLowerCase())) {
-              return `"${value}" is a reserved word. Please choose a different slug.`
-            }
+            const { id, req } = opts
             if (!value || !req?.payload) return true
             const existing = await req.payload.find({
               collection: collectionSlug as CollectionSlug,
