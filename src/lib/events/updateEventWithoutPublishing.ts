@@ -43,16 +43,8 @@ type VersionRow = TypeWithVersion<Record<string, unknown>>
  * Payload's `beforeValidate` walk fills every absent field from the stored document, so
  * `beforeChange` validates the merged whole: an event whose *stored* data fails a validator
  * added after the row was written could never be advanced, finished or logged (#835), and a
- * visitor's registration or feedback vote was rolled back by a manager's data problem (#842).
- * A write carrying editor-supplied content must validate, so it must not come through here —
- * verifying an event is one (#842).
- *
- * ⚠ **Every write takes the `where` form, which reads the main row.** The `id` form bases the
- * write on the `latest: true` version instead, so a class with a pending draft was published
- * with the manager's unsaved text and then unpublished (#1390). `unpublishAllLocales` is what
- * scopes validation to the submitted fields, and it also makes `saveVersion` overwrite that
- * pending draft in place (#841) — so the draft is snapshotted before the write and put back
- * after it, carrying the values the write landed.
+ * visitor's registration or vote was rolled back by a manager's data problem (#842). Editor
+ * content must validate, so it writes elsewhere — verifying a class is one.
  */
 export async function updateEventWithoutPublishing(args: {
   payload: Payload
@@ -78,15 +70,17 @@ export async function updateEventWithoutPublishing(args: {
   const owned = await initTransaction(req)
 
   try {
+    // ⚠ **The `where` form below reads the main row; the `id` form reads the `latest: true`
+    // version.** That version is a manager's pending draft where there is one, so the id form
+    // published unsaved text and then unpublished the class (#1390). The flag below makes
+    // `saveVersion` overwrite that draft in place (#841), which is what the snapshot answers.
     const pending = await latestVersion(payload, id, req)
 
     const landed = await updateIfUnchanged({
       payload,
       collection: 'events',
       id,
-      // Unconditional, as the id form was: `updateIfUnchanged` ANDs this with
-      // the row's own id, so the two clauses agree and the write still lands.
-      expect: expect ?? { id: { equals: id } },
+      expect,
       // `address` arrives locale-keyed under `locale: 'all'`, which Payload's
       // per-locale `Event` type cannot spell.
       data: data as Record<string, unknown>,

@@ -12,8 +12,11 @@ export async function updateIfUnchanged(args: {
   payload: Payload
   collection: CollectionSlug
   id: number | string
-  /** What the caller read, as a `Where` over this one row. */
-  expect: Where
+  /**
+   * What the caller read, as a `Where` over this one row. Absent, the id is the whole `where`:
+   * the caller wants this form's reads and writes, and guards nothing.
+   */
+  expect?: Where
   data: Record<string, unknown>
   context?: RequestContext
   depth?: number
@@ -36,7 +39,7 @@ export async function updateIfUnchanged(args: {
   const { docs, errors } = (await payload.update({
     ...update,
     collection,
-    where: { and: [{ id: { equals: id } }, expect] },
+    where: expect ? { and: [{ id: { equals: id } }, expect] } : { id: { equals: id } },
   } as never)) as { docs: unknown[]; errors: { message: string }[] }
 
   // A lost race is reported, never thrown: the caller has already done its outside work and
@@ -47,7 +50,7 @@ export async function updateIfUnchanged(args: {
   if (docs.length > 0) return true
 
   payload.logger.info({
-    msg: 'updateIfUnchanged: the row moved while this write was being prepared; leaving it',
+    msg: 'updateIfUnchanged: no row matched at write time; leaving it',
     collection,
     id,
   })

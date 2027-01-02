@@ -170,8 +170,16 @@ describe('an event update by id', () => {
     expect(await reports(SYNTAX, BY_ID, 'src/fields/jsonField.ts')).toHaveLength(1)
   })
 
+  // `updateByID` reads the latest version whatever `draft` says, so only the
+  // spelling that means "the draft row" may pass.
+  it('is refused where `draft` is anything but a literal true', async () => {
+    const code = update("collection: 'events', id, draft: false, data")
+
+    expect(await reports(SYNTAX, code, 'src/jobs/Probe/probe.ts')).toHaveLength(1)
+  })
+
   it.each([
-    ['a write naming which row it means', update("collection: 'events', id, draft: true, data")],
+    ['a draft save', update("collection: 'events', id, draft: true, data")],
     ['the where form the helper takes', update("collection: 'events', where, data")],
     ['another collection', update("collection: 'regions', id, data")],
   ])('leaves %s alone', async (_name, code) => {

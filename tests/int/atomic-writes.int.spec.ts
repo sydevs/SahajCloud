@@ -2,16 +2,10 @@
  * The two writes under `src/lib/atomicWrites/` (#1116), and the bookkeeping
  * write built on the second of them (`@/lib/events/`, #1390).
  *
- * The first two exist because a background writer reads a row, spends seconds
- * sending an email or rendering a page, and only then writes — so what these
- * pin is what a second writer working on the same row in that window keeps.
- * The third guards the same row against the manager editing it, which is the
- * same question asked of a person instead of a job.
- *
- * They are exercised here rather than in the unit lane because none is a fold:
- * one inserts a row of its own into the log's table, the second turns on
- * Payload re-selecting the row at write time, and the third is about which of
- * two stored rows each write reads and leaves behind.
+ * The first two pin what a second writer keeps while a background writer
+ * spends seconds sending an email; the third asks the same of a manager
+ * editing the class. None is a fold — each is about rows Payload writes — so
+ * they are exercised here rather than in the unit lane.
  */
 import type { Payload, PayloadRequest } from 'payload'
 

@@ -38,12 +38,13 @@ const NO_JSON_SCHEMA_LITERAL = {
 
 // The id form of `payload.update` bases the write on the `latest: true` version, which is a
 // manager's pending draft where there is one — so it published unsaved text and unpublished the
-// class (#1390). `draft` is what says which row a write means, so naming it opts out.
+// class (#1390). ⚠ Only a literal `draft: true` opts out: `updateByID` reads that version
+// whatever `draft` says, so `draft: false` would be the same bug with a lint rule blessing it.
 const NO_EVENT_UPDATE_BY_ID = {
   selector:
-    "CallExpression[callee.property.name='update'] > ObjectExpression:has(> Property[key.name='collection'][value.value='events']):has(> Property[key.name='id']):not(:has(> Property[key.name='draft']))",
+    "CallExpression[callee.property.name='update'] > ObjectExpression:has(> Property[key.name='collection'][value.value='events']):has(> Property[key.name='id']):not(:has(> Property[key.name='draft'][value.raw='true']))",
   message:
-    'Updating an event by id writes its pending draft into the live row (#1390). Bookkeeping goes through updateEventWithoutPublishing (@/lib/events/); a write that means the draft names `draft` itself.',
+    'Updating an event by id writes its pending draft into the live row (#1390). Bookkeeping goes through updateEventWithoutPublishing (@/lib/events/); a draft save says `draft: true`.',
 }
 
 const NO_TIMEZONE_OFFSET = {

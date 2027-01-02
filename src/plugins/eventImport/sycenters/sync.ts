@@ -196,9 +196,7 @@ async function trashClass(
     const fresh = await currentState(req, line.eventId)
     if (!fresh || fresh.manager || fresh.deletedAt) return
     const at = now.toISOString()
-    // `deletedAt` makes this a trash attempt, which reads the draft whichever form
-    // it takes (payloadcms/payload#19537). The row is leaving the site.
-    // eslint-disable-next-line no-restricted-syntax -- no form escapes it (#1390)
+    // eslint-disable-next-line no-restricted-syntax -- a trash attempt reads the draft in either form (payloadcms/payload#19537), and the row is leaving the site (#1390)
     await req.payload.update({
       collection: 'events',
       id: line.eventId,
