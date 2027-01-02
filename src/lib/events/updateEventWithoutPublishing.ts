@@ -1,7 +1,8 @@
 import type { Payload, PayloadRequest, RequestContext, TypeWithVersion, Where } from 'payload'
 
-import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
+import { createLocalReq } from 'payload'
 
+import { inOwnedTransaction } from '@/lib/atomicWrites/inOwnedTransaction'
 import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
 import type { LocalizedText } from '@/lib/locales'
 import type { Event } from '@/payload-types'
@@ -71,9 +72,8 @@ export async function updateEventWithoutPublishing(args: {
   // between them leaves the draft overwritten. `LocalizeEventAddress` passes no
   // `req`, and a transaction needs one to hang on.
   const req = inherited ?? (await createLocalReq({}, payload))
-  const owned = await initTransaction(req)
 
-  try {
+  return inOwnedTransaction(req, async () => {
     // ⚠ **The `where` form below reads the main row; the `id` form reads the `latest: true`
     // version.** That version is a manager's pending draft where there is one, so the id form
     // published unsaved text and then unpublished the class (#1390). The flag below makes
@@ -111,15 +111,8 @@ export async function updateEventWithoutPublishing(args: {
       await restorePendingDraft({ payload, id, req, pending, sent: Object.keys(data) })
     }
 
-    if (owned) await commitTransaction(req)
     return landed
-  } catch (error) {
-    // Only what this call opened. Payload kills an inherited transaction itself
-    // when its own operation throws, and a throw from the snapshot or the
-    // restore reaches the caller's operation, which kills it there.
-    if (owned) await killTransaction(req)
-    throw error
-  }
+  })
 }
 
 /**

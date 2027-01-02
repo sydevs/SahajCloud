@@ -1,10 +1,11 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 
-import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
+import { createLocalReq } from 'payload'
 import { z } from 'zod'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
+import { inOwnedTransaction } from '@/lib/atomicWrites/inOwnedTransaction'
 import { parseBody, requireManagerPermission } from '@/lib/endpoints'
 import { transition } from '@/lib/stateMachine/transition'
 import { reportHandlerFailure } from '@/plugins/sentry/handlerFailure'
@@ -61,40 +62,38 @@ export const blockUser: Endpoint = {
     // the form; this endpoint is the already-gated decision, so it writes as the
     // system writer it is, and one transaction holds the block with its refusals.
     const systemReq = await createLocalReq({}, req.payload)
-    const owned = await initTransaction(systemReq)
 
     try {
-      const user = await req.payload.update({
-        collection: 'users',
-        id,
-        // A block always writes its own reason, `null` included: the button
-        // pre-fills the textarea from the lifted block's reason, so an admin
-        // who clears it would otherwise leave that text reading as current.
-        data: blocked ? { blockedAt: now, blockedReason: reason ?? null } : { blockedAt: null },
-        depth: 0,
-        overrideAccess: true,
-        req: systemReq,
-      })
+      return await inOwnedTransaction(systemReq, async () => {
+        const user = await req.payload.update({
+          collection: 'users',
+          id,
+          // A block always writes its own reason, `null` included: the button
+          // pre-fills the textarea from the lifted block's reason, so an admin
+          // who clears it would otherwise leave that text reading as current.
+          data: blocked ? { blockedAt: now, blockedReason: reason ?? null } : { blockedAt: null },
+          depth: 0,
+          overrideAccess: true,
+          req: systemReq,
+        })
 
-      const logged = blocked
-        ? await refuseOpenSubmissions({ req: systemReq, userId: id, actor, now, reason })
-        : await logOnSubmission({
-            req: systemReq,
-            userId: id,
-            submission,
-            now,
-            activity: `Sender unblocked by ${actor}`,
-          })
+        const logged = blocked
+          ? await refuseOpenSubmissions({ req: systemReq, userId: id, actor, now, reason })
+          : await logOnSubmission({
+              req: systemReq,
+              userId: id,
+              submission,
+              now,
+              activity: `Sender unblocked by ${actor}`,
+            })
 
-      if (owned) await commitTransaction(systemReq)
-
-      return Response.json({
-        blockedAt: user.blockedAt ?? null,
-        blockedReason: user.blockedReason ?? null,
-        markedSpam: blocked ? logged : 0,
+        return Response.json({
+          blockedAt: user.blockedAt ?? null,
+          blockedReason: user.blockedReason ?? null,
+          markedSpam: blocked ? logged : 0,
+        })
       })
     } catch (error) {
-      if (owned) await killTransaction(systemReq)
       if ((error as { status?: number }).status === 404) return refusal('No such registrant.', 404)
       reportHandlerFailure({
         error,
