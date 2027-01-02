@@ -47,6 +47,14 @@ function toAddressList(
 }
 
 /**
+ * Whether Resend refused a send because the account's daily or monthly quota is spent, so
+ * every later send will be refused too. Payload's adapter keeps only Resend's error name,
+ * inside the message.
+ */
+export const isQuotaError = (error: unknown): boolean =>
+  error instanceof Error && /\b(daily|monthly)_quota_exceeded\b/.test(error.message)
+
+/**
  * Production mail: Payload's own Resend adapter (`@payloadcms/email-resend`), wrapped for
  * the two things it leaves to us — Reply-To display names, and a failed send reaching Sentry.
  *

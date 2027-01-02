@@ -43,7 +43,12 @@ monthly` only drains a row already past its `waitUntil`.
 - **`SendDigests`** (#1070) — one email per manager **per role**, carrying only the sections whose
   own notification pace is due that morning. ⚠ **One schedule, not three.** Daily, Weekly and
   Monthly are decided from the run's own clock (`PACES` in `src/jobs/Digests/buildDigest.ts`),
-  because three schedules would send three emails to one manager on a Monday the 1st. A "new
+  because three schedules would send three emails to one manager on a Monday the 1st. A section is
+  due until it has gone out in the current period, not only on the anchor day, so a send that was
+  held back or refused goes out the next morning. ⚠ **`DAILY_DIGEST_BUDGET` spreads the monthly
+  digests over days**: all 674 at once spent Resend's daily quota on 2027-01-01 and blocked every
+  sign-in link. Sections on a shorter pace go first and are never held. A spent quota ends the run.
+  A "new
   since" section reads from `Managers.digestWatermarks`, which the run advances per role and key —
   so a retry re-sends nothing.
 - **`RecordAtlasSnapshot`** — the only history a stage count has, since the stage is overwritten in

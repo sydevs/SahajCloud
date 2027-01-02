@@ -29,8 +29,12 @@ import { registrationGroups } from './registrations'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Midnight UTC, `days` before the day `now` falls on. */
+const dayStart = (now: Date, days = 0): Date =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days))
+
 /**
- * When each pace sends, and how far back its window reaches with no watermark.
+ * When each pace's current period began, and how far back its window reaches with no watermark.
  *
  * ⚠ **One schedule, three paces**, decided from the same 07:00 UTC run: three schedules
  * would send a Weekly manager two emails on a Monday the 1st. Both anchors are absolute —
@@ -39,15 +43,34 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // ⚠ **Keyed by `SummaryFrequency`**, so a fourth cadence fails `tsc` here rather than
 // leaving every manager who picks it unmailed. `Immediate`, `Never` and a retired pace are
 // in no row, so are never due.
-const PACES: Record<SummaryFrequency, { days: number; due(now: Date): boolean }> = {
-  Daily: { days: 1, due: () => true },
-  Weekly: { days: 7, due: (now) => now.getUTCDay() === 1 },
-  Monthly: { days: 30, due: (now) => now.getUTCDate() === 1 },
+const PACES: Record<SummaryFrequency, { days: number; start(now: Date): Date }> = {
+  Daily: { days: 1, start: (now) => dayStart(now) },
+  Weekly: { days: 7, start: (now) => dayStart(now, (now.getUTCDay() + 6) % 7) },
+  Monthly: { days: 30, start: (now) => dayStart(now, now.getUTCDate() - 1) },
 }
 
 const paceOf = (frequency: string) => (isSummaryFrequency(frequency) ? PACES[frequency] : null)
 
-export const isDue = (frequency: string, now: Date): boolean => paceOf(frequency)?.due(now) ?? false
+/**
+ * Whether a section still owes this period's send: nothing has gone out since the period began.
+ *
+ * ⚠ **Not "is today the anchor".** A send the daily budget held back or the mail provider
+ * refused stays due the next morning, where an anchor test drops it for a month. It is also
+ * what stops a retry or a second run re-sending.
+ *
+ * With no watermark, an account made inside the period waits for the next one, unless the
+ * period begins today.
+ */
+export function isDue(
+  frequency: string,
+  now: Date,
+  { createdAt, watermark }: { createdAt: string; watermark: null | string | undefined },
+): boolean {
+  const start = paceOf(frequency)?.start(now)
+  if (!start) return false
+  if (watermark) return new Date(watermark) < start
+  return start.getTime() === dayStart(now).getTime() || new Date(createdAt) < start
+}
 
 /**
  * The start of a pace's window: the watermark, or one period back when there is
@@ -68,10 +91,6 @@ export function windowStart(
     ? mark
     : new Date(runStart.getTime() - period)
 }
-
-/** Whether a section was already sent on `runStart`'s UTC day — a retry or a second manual run. */
-const sentToday = (watermark: null | string | undefined, runStart: Date): boolean =>
-  Boolean(watermark) && watermark!.slice(0, 10) === runStart.toISOString().slice(0, 10)
 
 /**
  * What each role is called in a digest's heading and subject, and why its email
@@ -195,17 +214,20 @@ export async function buildDigest(args: {
   req: PayloadRequest
   role: ManagerRole
   runStart: Date
+  /** Whether sections on the Monthly pace may join. `SendDigests` rations those. */
+  withMonthly: boolean
 }): Promise<BuiltDigest> {
-  const { manager, req, role, runStart } = args
+  const { manager, req, role, runStart, withMonthly } = args
   const prefs = manager.notificationPreferences
   const pace = (key: NotificationKey) => notificationFrequency(prefs, key)
   const mark = (key: NotificationKey) => manager.digestWatermarks?.[role]?.[key]
   // Only a row this hat is shown: a service's managers set no Statistics pace,
   // so the default must not send them one.
   const rows = new Set(notificationTypesFor([role]).map((type) => type.key))
-  // ⚠ Not again today: a task retry or a manual run must not re-send what went out this morning.
   const due = (key: NotificationKey) =>
-    rows.has(key) && isDue(pace(key), runStart) && !sentToday(mark(key), runStart)
+    rows.has(key) &&
+    (withMonthly || pace(key) !== 'Monthly') &&
+    isDue(pace(key), runStart, { createdAt: manager.createdAt, watermark: mark(key) })
   /** A section's "new since" bound: its watermark, or one period back. */
   const since = (key: NotificationKey) => windowStart(mark(key), pace(key), runStart)
 

@@ -130,6 +130,29 @@ describe('handleResendWebhook', () => {
     }
   })
 
+  it('reports an email Resend accepted and then failed, naming no recipient', async () => {
+    const { onBounce, result } = handle(
+      JSON.stringify({
+        type: 'email.failed',
+        created_at: '2027-01-01T07:30:00.000Z',
+        data: {
+          email_id: 'em_2',
+          to: ['jo@example.com'],
+          failed: { reason: 'reached_daily_quota' },
+        },
+      }),
+    )
+
+    await expect(result).resolves.toEqual({ status: 200, body: { reported: true } })
+    expect(onBounce).not.toHaveBeenCalled()
+    expect(reportHandlerFailure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        extra: { emailId: 'em_2', reason: 'reached_daily_quota' },
+        report: true,
+      }),
+    )
+  })
+
   it('refuses an unsigned delivery 400, and a wrongly signed one 401', async () => {
     const body = bounced()
 

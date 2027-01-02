@@ -51,8 +51,8 @@ function verifyDelivery(
 }
 
 /**
- * Verify and read one delivery. Everything but a permanent bounce is answered
- * 200 and ignored, so Resend stops retrying it. A verified body is Resend's
+ * Verify and read one delivery. A late failure is reported; everything else but a
+ * permanent bounce is answered 200 and ignored, so Resend stops retrying it. A verified body is Resend's
  * own, so it is read as the SDK types it.
  *
  * ⚠ **A throw from `onBounce` answers 500**, so Resend retries the delivery.
@@ -85,6 +85,20 @@ export async function handleResendWebhook({
   if (!delivery.ok) return delivery.answer
   const event = delivery.event as WebhookEventPayload
 
+  // Resend can accept a send and refuse it afterwards, over the quota for one, so the caller
+  // has already recorded it as delivered. This report is the only trace. No address or
+  // subject goes with it: the id finds the email in Resend.
+  if (event.type === 'email.failed') {
+    reportHandlerFailure({
+      extra: { emailId: event.data.email_id, reason: event.data.failed.reason },
+      handler: HANDLER,
+      logger,
+      message: 'Resend accepted an email, then failed to send it',
+      report: true,
+      status: 200,
+    })
+    return { status: 200, body: { reported: true } }
+  }
   if (event.type !== 'email.bounced') return { status: 200, body: { ignored: true } }
   // A transient bounce (mailbox full, greylisting) is retried by Resend and says
   // nothing about the address. Logged, so a change in how Resend words a

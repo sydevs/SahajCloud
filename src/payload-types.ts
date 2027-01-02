@@ -11763,6 +11763,7 @@ export interface TaskSendDigests {
     quiet: number;
     sectionsFailed: number;
     failed: number;
+    stoppedBy?: string | null;
   };
 }
 /**

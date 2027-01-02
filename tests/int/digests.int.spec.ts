@@ -2,10 +2,10 @@ import type { EmailTestAdapter } from '../utils/emailTestAdapter'
 import type { FixtureOverrides } from '../utils/testData'
 import type { Payload, PayloadRequest } from 'payload'
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
-import { SendDigests } from '@/jobs/Digests/SendDigests'
+import { DAILY_DIGEST_BUDGET, SendDigests } from '@/jobs/Digests/SendDigests'
 import { EMPTY_PAGE_RECORD } from '@/lib/clients/verification'
 import { withActor } from '@/lib/stateMachine/actor'
 import type { UserSubmission } from '@/payload-types'
@@ -625,5 +625,77 @@ describe('SendDigests job', () => {
 
       expect((await watermarksOf(managerId)).program?.open_items).toBe('2026-11-01T00:00:00.000Z')
     })
+  })
+
+  /**
+   * On 2027-01-01 every monthly digest went out at once, spent the mail
+   * provider's daily quota and blocked sign-in links until midnight.
+   *
+   * ⚠ Last in the file: its admins would read every other case's rows. A month
+   * ahead of every other run here, so nothing is already marked as sent.
+   */
+  describe('the daily budget', () => {
+    const first = firstOfMonthOnOrAfter(firstOfMonthOnOrAfter(new Date()))
+    const nextDay = new Date(first.getTime() + 24 * 60 * 60 * 1000)
+    const monthlyOnly = {
+      event_registration: { frequency: 'Never', method: '' },
+      new_proposals: { frequency: 'Never', method: '' },
+      open_items: { frequency: 'Never', method: '' },
+      refused_signups: { frequency: 'Never', method: '' },
+      statistics: { frequency: 'Monthly' },
+    }
+    const capturedFor = (prefix: string) =>
+      emailAdapter.getCapturedEmails().filter((email) => String(email.to).startsWith(prefix))
+
+    it('stops at a spent quota, and sends the rest the next morning', async () => {
+      await createManager('quota-a@example.com', monthlyOnly, 'admin')
+      await createManager('quota-b@example.com', monthlyOnly, 'admin')
+      const send = vi
+        .spyOn(payload, 'sendEmail')
+        .mockRejectedValue(new Error('Error sending email: 429 daily_quota_exceeded - Spent.'))
+
+      const output = await runDigests(payload, first)
+      expect(output).toMatchObject({ failed: 1, sent: 0, stoppedBy: 'quota' })
+      expect(send).toHaveBeenCalledTimes(1)
+      send.mockRestore()
+
+      await runDigests(payload, nextDay)
+      expect(capturedFor('quota-')).toHaveLength(2)
+    })
+
+    it('sends sign-ups first, holds the month’s digests past the budget, then catches up', async () => {
+      // Oldest, and the scan runs newest first: without a pass of its own this
+      // sign-up would be reached only after the budget was gone.
+      const managerId = await createManager('news@example.com', {
+        ...monthlyOnly,
+        event_registration: { frequency: 'Daily' },
+      })
+      const month = firstOfMonthOnOrAfter(nextDay)
+      await register(
+        await createEvent(managerId, 'News Event'),
+        'Nora',
+        {},
+        { createdAt: new Date(month.getTime() - 60_000).toISOString() },
+      )
+      for (let index = 0; index < DAILY_DIGEST_BUDGET; index += 1) {
+        await createManager(`held-${index}@example.com`, monthlyOnly, 'admin')
+      }
+
+      emailAdapter.clearCapturedEmails()
+      const output = await runDigests(payload, month)
+      expect(output).toMatchObject({ sent: DAILY_DIGEST_BUDGET, stoppedBy: 'budget' })
+      // One email, with the month's statistics in it rather than in a second.
+      const news = emailsTo('news@example.com')
+      expect(news).toHaveLength(1)
+      expect(String(news[0]!.subject)).toMatch(/statistics · 1 new registration$/)
+      const firstDay = capturedFor('held-').length
+      expect(firstDay).toBeLessThan(DAILY_DIGEST_BUDGET)
+
+      await runDigests(payload, new Date(month.getTime() + 24 * 60 * 60 * 1000))
+      const recipients = capturedFor('held-').map((email) => String(email.to))
+      expect(recipients).toHaveLength(DAILY_DIGEST_BUDGET)
+      expect(new Set(recipients).size).toBe(DAILY_DIGEST_BUDGET)
+      expect(emailsTo('news@example.com')).toHaveLength(1)
+    }, 120_000)
   })
 })
