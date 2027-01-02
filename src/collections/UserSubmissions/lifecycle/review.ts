@@ -122,6 +122,9 @@ export async function applyReview(args: {
 
   if (targetEventId != null) {
     // Update proposal: apply the patch as a normal save (verifyOnSave runs).
+    // An accepted correction is editor content, so it must validate, and it lands
+    // on the text its sender read — the draft included.
+    // eslint-disable-next-line no-restricted-syntax -- validates on purpose (#1390)
     await payload.update({
       collection: 'events',
       id: targetEventId,

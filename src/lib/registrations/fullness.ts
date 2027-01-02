@@ -1,6 +1,6 @@
 import type { Payload, PayloadRequest, Where } from 'payload'
 
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import type { Event } from '@/payload-types'
 import { asTrustedReq } from '@/plugins/usage/hooks'
 
@@ -95,5 +95,5 @@ export async function syncEventRegistrationsFull(args: {
   // unguarded afterChange hook, and a throw kills the visitor's transaction —
   // the registration taking the last seat was refused outright (#842).
   const data: Pick<Event, 'registrationsFull'> = { registrationsFull: full }
-  await updateEventBookkeeping({ payload, id: eventId, data, req })
+  await updateEventWithoutPublishing({ payload, id: eventId, data, req })
 }

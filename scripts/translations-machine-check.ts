@@ -11,8 +11,6 @@
 
 import { GLOSSARY, STYLE, TERMS, type GlossaryEntry } from '@/lib/glossary'
 import { baseLanguage, type LocaleCode } from '@/lib/locales'
-import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
-
 import { canonicalText, isFilled, textHash, type TranslationLeaf } from '@/lib/translations/catalog'
 import { type MachineFile, type MachineValue } from '@/lib/translations/machineFiles'
 import {
@@ -21,6 +19,7 @@ import {
   type PluralCategory,
 } from '@/lib/translations/pluralCategories'
 import { markdownLinks } from '@/lib/translations/richText'
+import { escapeRegExp } from '@/lib/utilities/escapeRegExp'
 
 /** The text a leaf's machine values are translated from: its schema English, canonical. */
 const sourceText = (leaf: TranslationLeaf) => canonicalText(leaf, leaf.english)

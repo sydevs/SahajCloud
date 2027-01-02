@@ -13,9 +13,8 @@ import { writeFileSync } from 'fs'
 import { dirname, resolve } from 'path'
 import { fileURLToPath } from 'url'
 
-import { extractStatusConfig, type StatusGlobalSpec } from '../src/lib/status'
-
 import { WeMeditateAppStatusSpec } from '../src/globals/WeMeditateAppStatus/WeMeditateAppStatus'
+import { extractStatusConfig, type StatusGlobalSpec } from '../src/lib/status'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 

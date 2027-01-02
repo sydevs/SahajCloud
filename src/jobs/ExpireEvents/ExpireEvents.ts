@@ -1,9 +1,9 @@
-import type { Payload, PayloadRequest, RequestContext, TaskConfig, Where } from 'payload'
+import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 
 import { revalidateAtlasSidebar } from '@/lib/atlasSidebar/cache'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { formatLongDate } from '@/lib/datetime'
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import {
   asNotificationLog,
   buildReminderEntry,
@@ -33,27 +33,11 @@ import { isEventVerificationEnabled } from './featureFlag'
 import { reminderLinks } from './verifyUrl'
 
 /**
- * The job's own name for the shared bookkeeping write. The rule it applies —
- * a derived-bookkeeping write must not re-validate stored data — and the
- * hazards it carries live on `updateEventBookkeeping` (#842).
- */
-/**
  * This job's own allowance, narrower than the shared helper's ceiling. The type
  * is what keeps a fourth field out of a write that skips validation, so it
  * stays here rather than widening to every bookkeeping writer's fields.
  */
 type BookkeepingData = Partial<Pick<Event, '_status' | 'nextCheckAt' | 'verificationStage'>>
-
-async function updateBookkeeping(args: {
-  payload: Payload
-  req: PayloadRequest
-  id: number
-  data: BookkeepingData
-  expect?: Where
-  context?: RequestContext
-}): Promise<boolean> {
-  return updateEventBookkeeping(args)
-}
 
 /**
  * How a stage move lands here: as derived bookkeeping, not as a document save.
@@ -67,7 +51,14 @@ function bookkeepingWrite(payload: Payload, req: PayloadRequest, id: number): Tr
     // The cast is where `transition`'s open patch meets this job's own narrow
     // allowance, which is what keeps a fourth field out of a write that skips
     // validation.
-    updateBookkeeping({ payload, req, id, data: data as BookkeepingData, expect, context })
+    updateEventWithoutPublishing({
+      payload,
+      req,
+      id,
+      data: data as BookkeepingData,
+      expect,
+      context,
+    })
 }
 
 interface ExpireResult {
@@ -125,6 +116,7 @@ async function trashEvent(
   event: Event,
   now: Date,
 ): Promise<void> {
+  // eslint-disable-next-line no-restricted-syntax -- a trash attempt reads the draft in either form (payloadcms/payload#19537), and the row is leaving the site (#1390)
   await payload.update({
     collection: 'events',
     id: event.id,
@@ -178,18 +170,14 @@ async function processEvent(args: {
   // Unreachable in practice — a due pre-adoption event has a run-out schedule,
   // which the finish-check above already claimed.
   if (action.kind === 'await-schedule') {
-    await updateBookkeeping({
-      payload,
-      req,
-      id: event.id,
-      data: {
-        nextCheckAt: resolveNextCheckAt({
-          stage,
-          schedule: event.schedule,
-          inactive: event.inactive,
-        }),
-      },
-    })
+    const reArm: BookkeepingData = {
+      nextCheckAt: resolveNextCheckAt({
+        stage,
+        schedule: event.schedule,
+        inactive: event.inactive,
+      }),
+    }
+    await updateEventWithoutPublishing({ payload, req, id: event.id, data: reArm })
     return
   }
 

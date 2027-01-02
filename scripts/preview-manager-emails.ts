@@ -12,6 +12,7 @@
  */
 
 import type { Payload, PayloadRequest } from 'payload'
+
 import { createElement } from 'react'
 
 import { PAGE } from '@/fixture/content-ids'

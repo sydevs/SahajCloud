@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 
 import { expect } from 'vitest'
 
+import { latestVersionRow } from '@/lib/atomicWrites/latestVersionRow'
 import { EVENT_IMAGE_LIMIT } from '@/lib/utilities/eventImages'
 
 import { testData } from './testData'
@@ -25,14 +26,7 @@ export async function seedLatestVersion(
   patch: Record<string, unknown>,
 ): Promise<void> {
   await payload.db.updateOne({ collection, id, data: patch })
-  const { docs } = await payload.db.findVersions({
-    collection,
-    where: { parent: { equals: id } },
-    sort: '-updatedAt',
-    limit: 1,
-    pagination: false,
-  })
-  const latest = docs[0]
+  const latest = await latestVersionRow(payload, collection, id)
   // Both collections carry drafts, so a row without a version means the seed
   // silently left the document valid and every case using it is vacuous.
   if (!latest) throw new Error(`${collection} ${id} has no version row to seed`)

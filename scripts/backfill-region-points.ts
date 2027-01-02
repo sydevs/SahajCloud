@@ -11,21 +11,22 @@
  * Usage: `pnpm tsx scripts/backfill-region-points.ts [--apply] [--skip 1342]`.
  * Env vars required: DATABASE_URL, PAYLOAD_SECRET, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.
  */
+import type { LocalizedText } from '../src/lib/locales'
+
 import { parseArgs } from 'node:util'
 
 import { createLocalReq } from 'payload'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
+import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 import {
   lookupRegionPlace,
   nameRegion,
   namedFromMapbox,
 } from '../src/collections/Regions/placeNames'
 import { circleBbox, withMinimumSide } from '../src/lib/geography/bbox'
-import type { LocalizedText } from '../src/lib/locales'
 import { isManualMapboxId } from '../src/lib/mapbox/manualLocation'
-import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
   loadEnvFiles()

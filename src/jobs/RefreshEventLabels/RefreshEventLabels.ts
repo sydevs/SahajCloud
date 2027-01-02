@@ -1,6 +1,6 @@
 import type { PayloadRequest, TaskConfig } from 'payload'
 
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 
 /**
  * Restamp the stored `label` of every published class hanging off a region
@@ -35,7 +35,7 @@ async function refreshEventLabels(req: PayloadRequest, regionId: number): Promis
     req,
   })
   for (const { id } of docs) {
-    await updateEventBookkeeping({ payload: req.payload, id, data: {}, req })
+    await updateEventWithoutPublishing({ payload: req.payload, id, data: {}, req })
   }
   return docs.length
 }

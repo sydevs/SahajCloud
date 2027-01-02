@@ -127,7 +127,7 @@ const eventDescriptionEditor = lexicalEditor({
 export const Events: CollectionConfig = {
   slug: 'events',
   labels: { singular: 'Event', plural: 'Events' },
-  // ⚠ Never add `localizeStatus` here: `updateEventWithoutValidation` passes
+  // ⚠ Never add `localizeStatus` here: `updateEventWithoutPublishing` passes
   // `unpublishAllLocales`, which with this flag set writes `_status: 'draft'` for
   // every locale, turning each bookkeeping write into a mass unpublish. Nothing else
   // stops it — `tests/unit/event-localize-status-guard.spec.ts` holds the rule.

@@ -162,6 +162,9 @@ export async function applyVerification(args: {
     // manager who may not update the event reads as a lost race instead of a
     // `Forbidden` and `POST :id/verify` answers 200. No window here to close.
     write: async ({ data, context }) => {
+      // Verifying applies editor content, so it must validate; whether it should
+      // publish a pending draft is a product question.
+      // eslint-disable-next-line no-restricted-syntax -- validates on purpose (#1390)
       verified = await payload.update({
         collection: 'events',
         id: eventId,

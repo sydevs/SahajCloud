@@ -1,6 +1,6 @@
 import type { PayloadRequest, TaskConfig } from 'payload'
 
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import { ExpectedJobFailure } from '@/lib/jobs/expectedFailure'
 import { isValidLocale, localeLanguages, type LocaleCode, type LocalizedText } from '@/lib/locales'
 import { geocodeLocation, lookupAddressNames, type PlaceNames } from '@/lib/mapbox/geocoder'
@@ -106,7 +106,7 @@ export async function localizeEventAddress(args: {
   found ??= await typedTownNames(req, source.city, address)
 
   const names = localizedNames({ offered, source, found })
-  const landed = await updateEventBookkeeping({
+  const landed = await updateEventWithoutPublishing({
     payload,
     id: eventId,
     data: { address: names },

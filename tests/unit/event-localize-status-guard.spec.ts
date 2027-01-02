@@ -1,5 +1,5 @@
 /**
- * `updateEventWithoutValidation` passes `unpublishAllLocales`, the one argument that skips
+ * `updateEventWithoutPublishing` passes `unpublishAllLocales`, the one argument that skips
  * validation of stored data while still writing the main row (#842).
  *
  * On a collection setting `versions.drafts.localizeStatus`, that same argument also writes

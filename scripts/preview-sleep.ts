@@ -13,13 +13,13 @@
  */
 import { execFileSync } from 'node:child_process'
 
-import { previewNumberFromEnvironmentName } from '../src/lib/preview/proxy'
 import {
   type DeploymentState,
   planPreviewSleep,
   type PreviewState,
   type SleepAction,
 } from './preview-sleep-plan'
+import { previewNumberFromEnvironmentName } from '../src/lib/preview/proxy'
 
 const PROJECT_ID = 'bdff2c72-5af2-4da3-9e2c-913f5e9d1b0f'
 const APP_SERVICE = 'SahajCloud'

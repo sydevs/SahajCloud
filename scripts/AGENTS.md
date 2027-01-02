@@ -71,7 +71,7 @@ document and its latest version before you write.
   translation rows: drops a stored auto-title, restamps `label` and the quality count, and lists
   every class offered in more than one language with the language its copy was filed under. ⚠ **A
   dry run until `--apply`**; run against production only on the owner's go-ahead. ⚠ **A draft is
-  left alone, and `updateEventBookkeeping` is not a way around that** — the ⚠ on the script says
+  left alone, and `updateEventWithoutPublishing` is not a way around that** — the ⚠ on the script says
   why, and the copy migration is what names a draft's blank `label`.
 - **`build-region-shapes.ts`** — writes `src/collections/Regions/shapes/`, the outlines the Regions
   `shape` field reads, from Natural Earth admin-0/admin-1 files. Touches no database: commit its

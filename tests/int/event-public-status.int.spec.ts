@@ -3,7 +3,7 @@ import type { Payload, Where } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { applyVerification } from '@/collections/Events/lifecycle/verify'
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
 import type { Event, Manager, Region } from '@/payload-types'
@@ -54,7 +54,7 @@ describe('event public status', () => {
     payload.update({ collection: 'events', id, data: data as never, draft, trash: true })
 
   const bookkeep = (id: number, by: 'community' | 'job:expireEvents', data: Partial<Event>) =>
-    updateEventBookkeeping({
+    updateEventWithoutPublishing({
       payload,
       id,
       data: data as never,

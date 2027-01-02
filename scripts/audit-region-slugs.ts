@@ -16,8 +16,8 @@ import type { Payload } from 'payload'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { relationId } from '../src/lib/utilities/relationId'
 import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
+import { relationId } from '../src/lib/utilities/relationId'
 
 interface RegionRow {
   id: number

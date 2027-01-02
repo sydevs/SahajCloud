@@ -23,7 +23,6 @@ import {
   type TranslationsSlug,
 } from '@/lib/translations/machineFiles'
 
-import { TRANSLATIONS_SCHEMAS } from '../src/globals'
 import {
   applyAnswers,
   fileProblems,
@@ -31,6 +30,7 @@ import {
   styleFor,
   todoEntries,
 } from './translations-machine-check'
+import { TRANSLATIONS_SCHEMAS } from '../src/globals'
 
 const MACHINE_DIR = path.resolve(import.meta.dirname, '../src/lib/translations/machine')
 

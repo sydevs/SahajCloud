@@ -149,6 +149,49 @@ describe('no-restricted-syntax', () => {
   })
 })
 
+/** #1390: the id form bases the write on a manager's pending draft. */
+describe('an event update by id', () => {
+  const SYNTAX = 'no-restricted-syntax'
+  const update = (body: string) =>
+    "import type { Payload } from 'payload'\n\n" +
+    `export const write = (payload: Payload, id: number) => payload.update({ ${body} })\n`
+
+  const BY_ID = update("collection: 'events', id, data: { nextCheckAt: null }")
+
+  it('is refused in shipped code, naming the helper', async () => {
+    const [problem, ...rest] = await reports(SYNTAX, BY_ID, 'src/jobs/Probe/probe.ts')
+
+    expect(rest).toEqual([])
+    expect(problem?.message).toContain('updateEventWithoutPublishing')
+  })
+
+  // Every shipped block restates the rule, so none of them drops this ban.
+  it('is refused in the one file with a block of its own', async () => {
+    expect(await reports(SYNTAX, BY_ID, 'src/fields/jsonField.ts')).toHaveLength(1)
+  })
+
+  // `updateByID` reads the latest version whatever `draft` says, so only the
+  // spelling that means "the draft row" may pass.
+  it('is refused where `draft` is anything but a literal true', async () => {
+    const code = update("collection: 'events', id, draft: false, data")
+
+    expect(await reports(SYNTAX, code, 'src/jobs/Probe/probe.ts')).toHaveLength(1)
+  })
+
+  it.each([
+    ['a draft save', update("collection: 'events', id, draft: true, data")],
+    ['the where form the helper takes', update("collection: 'events', where, data")],
+    ['another collection', update("collection: 'regions', id, data")],
+  ])('leaves %s alone', async (_name, code) => {
+    expect(await reports(SYNTAX, code, 'src/jobs/Probe/probe.ts')).toEqual([])
+  })
+
+  // A spec seeds and asserts through this form on purpose.
+  it('leaves a spec alone', async () => {
+    expect(await reports(SYNTAX, BY_ID, 'tests/int/probe.int.spec.ts')).toEqual([])
+  })
+})
+
 describe('no-restricted-properties', () => {
   const PROPERTIES = 'no-restricted-properties'
   const OFFSET = 'export const offset = (date: Date) => date.getTimezoneOffset()\n'

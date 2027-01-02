@@ -14,7 +14,6 @@
 import type { PayloadRequest } from 'payload'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
-
 import type { ImportRun, SkippedRow } from '@/plugins/eventImport/run'
 
 import { createCaptureTransport } from './mailpit-transport'

@@ -12,8 +12,8 @@
  */
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
-import { managersLogin } from '../src/collections/Managers/login'
 import { loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
+import { managersLogin } from '../src/collections/Managers/login'
 
 async function main(): Promise<void> {
   const [email] = process.argv.slice(2)

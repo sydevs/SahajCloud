@@ -11,15 +11,15 @@
  * app, to check the recurrence, the timezone and any excluded dates.
  */
 
-import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
-import type { LocaleCode } from '@/lib/locales'
-import type { Event } from '@/payload-types'
-
 import { Temporal } from '@js-temporal/polyfill'
-import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
 import { ownedHost } from '@/lib/clients/site'
+import type { LocaleCode } from '@/lib/locales'
 import { isValidLocale } from '@/lib/locales'
+import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
+import type { Event } from '@/payload-types'
+
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
@@ -409,7 +409,6 @@ const SCENARIOS: Scenario[] = [
 ]
 
 async function main() {
-  const nodemailer = (await import('nodemailer')).default
   const { sendRegistrationConfirmation } =
     await import('@/lib/notifications/sendRegistrationConfirmation')
 

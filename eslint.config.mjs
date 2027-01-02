@@ -36,6 +36,18 @@ const NO_JSON_SCHEMA_LITERAL = {
     'Declare a JSON column with jsonField (@/fields/jsonField): it derives the uri, $id and title a hand-built jsonSchema has to repeat (src/collections/AGENTS.md).',
 }
 
+// ⚠ Only a literal `draft: true` opts out. `updateByID` reads the `latest: true` version
+// whatever `draft` says, so `draft: false` would be the same bug with a lint rule blessing it.
+const NO_EVENT_UPDATE_BY_ID = {
+  selector:
+    "CallExpression[callee.property.name='update'] > ObjectExpression:has(> Property[key.name='collection'][value.value='events']):has(> Property[key.name='id']):not(:has(> Property[key.name='draft'][value.raw='true']))",
+  message:
+    'Updating an event by id writes its pending draft into the live row (#1390). Bookkeeping goes through updateEventWithoutPublishing (@/lib/events/); a draft save says `draft: true`.',
+}
+
+// Every block over shipped code carries these, since flat config replaces a rule's options.
+const SHIPPED_SYNTAX = [...ZOD, NO_EVENT_UPDATE_BY_ID]
+
 const NO_TIMEZONE_OFFSET = {
   property: 'getTimezoneOffset',
   message:
@@ -365,7 +377,7 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       ...shipped(),
-      'no-restricted-syntax': ['error', ...ZOD, NO_JSON_SCHEMA_LITERAL],
+      'no-restricted-syntax': ['error', ...SHIPPED_SYNTAX, NO_JSON_SCHEMA_LITERAL],
     },
   },
   ...OWNER_BLOCKS,
@@ -375,7 +387,7 @@ export default defineConfig([
   },
   {
     files: ['src/fields/jsonField.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...ZOD] },
+    rules: { 'no-restricted-syntax': ['error', ...SHIPPED_SYNTAX] },
   },
 
   // Admin component overrides (Payload CMS admin UI)
@@ -422,6 +434,18 @@ export default defineConfig([
       'src/app/(payload)/api/seed/**',
     ],
     rules: { 'no-console': 'off' },
+  },
+
+  // ⚠ Its own block rather than a second glob on the `src/**` one: that block also carries
+  // `shipped()`, and OWNED's bans deliberately stop short of scripts. `no-restricted-syntax`
+  // is restated whole, since flat config replaces a rule's options.
+  {
+    files: ['scripts/**/*.{ts,mjs,cjs}'],
+    rules: {
+      // A script is a CLI: printing is its output.
+      'no-console': 'off',
+      'no-restricted-syntax': ['error', ...SHIPPED_SYNTAX],
+    },
   },
 
   // Seeds: turn off rules for external data scripts. They run only in
@@ -473,7 +497,9 @@ export default defineConfig([
     'build/',
     'coverage/',
     'src/migrations/',
-    'scripts/',
+    // ⚠ Only this file: eslint-config-next registers no plugin for a `.cjs`, so linting
+    // one fails the whole run with an unresolved `jsx-a11y`.
+    'scripts/postinstall.cjs',
     // Auto-generated files
     'src/payload-types.ts',
     'src/payload-generated-schema.ts',

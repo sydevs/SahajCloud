@@ -8,9 +8,9 @@
  */
 
 import type { RegistrationRecipient } from '@/lib/notifications'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import type { Event } from '@/payload-types'
 
-import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
@@ -102,7 +102,6 @@ const SCENARIOS: Scenario[] = [
 ]
 
 async function main() {
-  const nodemailer = (await import('nodemailer')).default
   const { sendRegistrationNotification } =
     await import('@/lib/notifications/sendRegistrationNotification')
   // Shape raw answers exactly as the endpoint does, so the preview cannot drift.
