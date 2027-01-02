@@ -7,6 +7,7 @@ import { latestVersionRow, type VersionRow } from '@/lib/atomicWrites/latestVers
 import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
 import type { LocalizedText } from '@/lib/locales'
 import type { Event } from '@/payload-types'
+import { capture } from '@/plugins/sentry/capture'
 
 /**
  * The ceiling on what a bookkeeping write may touch — the union across every
@@ -131,10 +132,19 @@ async function restorePendingDraft(args: {
 
   const after = await latestVersionRow(payload, 'events', id, req)
   // The write overwrites the row snapshotted above (`updateLatestVersion.js`).
-  // Another row means it appended one instead, leaving the draft where it was —
-  // which is how this goes quiet rather than wrong when Payload's v5 `update`
-  // lands and the restore is retired.
-  if (after?.id !== pending.id) return
+  // Another row means it appended one instead, so the draft is untouched and there
+  // is nothing to restore — the shape Payload's v5 `update` brings, where this whole
+  // helper retires (discussion 15125). Reported, or #1390 returns unannounced.
+  if (after?.id !== pending.id) {
+    capture({
+      message: 'restorePendingDraft: the write appended a version instead of overwriting it',
+      level: 'error',
+      logger: payload.logger,
+      tags: { collection: 'events' },
+      extra: { id, pendingVersionId: pending.id, latestVersionId: after?.id ?? null },
+    })
+    return
+  }
 
   const written = after.version
   const draft = pending.version
