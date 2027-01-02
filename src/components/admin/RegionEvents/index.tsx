@@ -2,6 +2,7 @@ import type { JoinFieldServerComponent } from 'payload'
 
 import { descendantRegionIds, getRegionTree } from '@/lib/atlas/regionTree'
 
+import { CityEvents } from './CityEvents'
 import { RegionEventsTable } from './RegionEventsTable'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
@@ -22,6 +23,12 @@ const RegionEvents: JoinFieldServerComponent = async ({ clientField, id, path, r
   const stored = await readAsRequestUser(req, 'regions', regionId, { level: true })
   if (!stored) return null
 
+  // Payload leaves `type` optional on a server component's `clientField`, and
+  // both tables read it as required.
+  const field = { ...clientField, type: 'join' as const }
+
+  if (stored.level === 'city') return <CityEvents cityId={regionId} field={field} path={path} />
+
   // Events carry no `breadcrumbs`, so the subtree cannot be reached the way the
   // child-level tabs reach theirs. It is resolved here as `region: { in: … }`,
   // the predicate the home's "Total events" tile already counts by.
@@ -29,13 +36,10 @@ const RegionEvents: JoinFieldServerComponent = async ({ clientField, id, path, r
 
   return (
     <RegionEventsTable
-      // A class attaches to a city or a venue, so only those two levels can
-      // hold one directly — and only there does seeding `region` produce a
-      // document the picker's own `filterOptions` would accept.
-      allowCreate={stored.level === 'city' || stored.level === 'venue'}
-      // Payload leaves `type` optional on a server component's `clientField`;
-      // `RelationshipTable` reads it as required.
-      field={{ ...clientField, type: 'join' }}
+      // A class attaches to a city or a venue only, so nowhere else can the
+      // create form start on this region.
+      allowCreate={stored.level === 'venue'}
+      field={field}
       path={path}
       regionId={regionId}
       regionIds={descendantRegionIds(chainById, regionId)}

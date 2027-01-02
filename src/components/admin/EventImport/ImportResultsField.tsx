@@ -1,3 +1,4 @@
+import type { RegionResultRow, ResultRow, ResultStatus } from './importTree'
 import type { JSONFieldServerComponent } from 'payload'
 
 import { mergeFieldStyles } from '@/components/admin/helpers/mergeFieldStyles'
@@ -8,12 +9,7 @@ import type { Manager, Region } from '@/payload-types'
 import { skippedRowsCsv } from '@/plugins/eventImport/csv/template'
 import type { ImportResultRow } from '@/plugins/eventImport/results'
 
-import {
-  type RegionResultRow,
-  type ResultRow,
-  type ResultStatus,
-  ImportResultsTable,
-} from './ImportResultsTable'
+import { ImportResultsTable } from './ImportResultsTable'
 import { csvScheduleSummary, liveScheduleSummary } from './scheduleSummary'
 import { readAsRequestUser } from '../helpers/readAsRequestUser'
 
@@ -27,8 +23,8 @@ const STATUS_WORDS: Record<ResultStatus, [string, string]> = {
 
 /**
  * The import's result, one line per CSV row, with each created class's live
- * status: it may have been published or cleaned up since the import ran — and,
- * above them, the city regions the run created for those classes.
+ * status: it may have been published or cleaned up since the import ran — and
+ * the city regions those rows belong to.
  */
 const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, path, req }) => {
   // ⚠ **Every value is read back from the stored row, never taken from the form.**
@@ -50,6 +46,7 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
   const originalOf = (result: ImportResultRow): number | undefined => result.duplicateOf?.eventId
   const originals = results.flatMap((result) => originalOf(result) ?? [])
   const ids = [...new Set([...created, ...originals])]
+  const regionIds = [...new Set(results.flatMap(({ regionId }) => regionId ?? []))]
 
   // ⚠ **Read past access, on purpose.** Only admins and the managers of the target
   // region can open an import, and these are the classes it created there — so "not
@@ -112,11 +109,11 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
           }),
         ])
       : ([{ docs: [] }, { docs: [] }] as const),
-    // The created regions as they stand now: renamed or deleted since, perhaps.
-    createdRegions.length
+    // The cities as they stand now: renamed or deleted since, perhaps.
+    regionIds.length
       ? req.payload.find({
           collection: 'regions',
-          where: { id: { in: createdRegions.map(({ regionId }) => regionId) } },
+          where: { id: { in: regionIds } },
           depth: 0,
           pagination: false,
           overrideAccess: true,
@@ -153,6 +150,7 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
       eventId: event ? event.id : undefined,
       title: event?.title || result.title,
       city: result.city,
+      regionId: result.regionId,
       schedule: event
         ? liveScheduleSummary(event.schedule, event.inactive)
         : csvScheduleSummary(result.values),
@@ -188,15 +186,20 @@ const ImportResultsField: JSONFieldServerComponent = async ({ clientField, id, p
 
   const skipped = results.filter(({ outcome }) => outcome !== 'created')
   const eventOfRow = new Map(results.map(({ row, eventId }) => [row, eventId]))
-  // Each created city, with the classes its rows made that still exist.
-  const regions: RegionResultRow[] = createdRegions.map(({ regionId, name, parentName, rows }) => {
-    const region = liveRegion.get(regionId)
+  const createdById = new Map(createdRegions.map((region) => [region.regionId, region]))
+  const regions: RegionResultRow[] = regionIds.map((id) => {
+    const region = liveRegion.get(id)
+    const made = createdById.get(id)
     return {
-      id: regionId,
-      name: region?.label || name,
-      parentName,
-      classes: rows.filter((row) => live.has(eventOfRow.get(row) ?? -1)).length,
+      id,
+      name: region?.label || made?.name,
       removed: !region,
+      ...(made && {
+        created: {
+          parentName: made.parentName,
+          classes: made.rows.filter((row) => live.has(eventOfRow.get(row) ?? -1)).length,
+        },
+      }),
     }
   })
 

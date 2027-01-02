@@ -26,6 +26,7 @@ import { default as default_804586ddc29fab665ea98be9cc13e50a } from '@/component
 import { default as default_aab4ebf5529acd7d615f7dc8a0ee17ec } from '@/components/admin/LockedSlugField'
 import { default as default_4f397a384d3833e8da753051b150a9c2 } from '@/components/admin/PillCell'
 import { default as default_4bf3740760c6993814cd4a5b35ee85d0 } from '@/components/admin/LivePreviewNotice'
+import { default as default_138bdfc86a3f5acbd66407364011b9a1 } from '@/components/admin/TreeTable/TreeListView'
 import { default as default_c3b32cae85b800f9348e9cdb8fc7a176 } from '@/components/admin/TagSelector'
 import { default as default_bc10fee3a76719781454f604d687129b } from '@/components/admin/TagAssignmentField'
 import { default as default_85b3a6f55f7eb542fec6b94fa2de1494 } from '@/components/admin/PreviewTarget'
@@ -68,8 +69,7 @@ import { default as default_694d4100fd066d11aca6d41604a80bc0 } from '@/component
 import { default as default_7994614945cfe693dd6db5da6470f962 } from '@/components/admin/RangeSlider'
 import { default as default_ef5838f2c1b8d0747618a584b33f2f1e } from '@/components/admin/AddressSearchField'
 import { default as default_efabfd45ae44c926b547917c01146c1d } from '@/components/admin/RegionEvents'
-import { default as default_46882aaf441d90ba73c38c192dd736ce } from '@/components/admin/RegionAreas'
-import { default as default_0714786db333cfaa96ca249f1baa3349 } from '@/components/admin/NewChildDocumentButton'
+import { default as default_3eb2b2656d64869e712642003499c64d } from '@/components/admin/TreeTable/TreeTableField'
 import { default as default_6ed75a1733b63404e4dd1cd6766b78ef } from '@/components/admin/EventImport/ImportClassesMenuItem'
 import { default as default_ed3b039830992dc45486e37aaf03df7c } from '@/components/admin/EventVerificationNotice'
 import { default as default_ba3eec9b5b146c1571377ed6c34c5b79 } from '@/components/admin/TranslatableField'
@@ -151,6 +151,7 @@ export const importMap = {
   "@/components/admin/LockedSlugField#default": default_aab4ebf5529acd7d615f7dc8a0ee17ec,
   "@/components/admin/PillCell#default": default_4f397a384d3833e8da753051b150a9c2,
   "@/components/admin/LivePreviewNotice#default": default_4bf3740760c6993814cd4a5b35ee85d0,
+  "@/components/admin/TreeTable/TreeListView#default": default_138bdfc86a3f5acbd66407364011b9a1,
   "@/components/admin/TagSelector#default": default_c3b32cae85b800f9348e9cdb8fc7a176,
   "@/components/admin/TagAssignmentField#default": default_bc10fee3a76719781454f604d687129b,
   "@/components/admin/PreviewTarget#default": default_85b3a6f55f7eb542fec6b94fa2de1494,
@@ -193,8 +194,7 @@ export const importMap = {
   "@/components/admin/RangeSlider#default": default_7994614945cfe693dd6db5da6470f962,
   "@/components/admin/AddressSearchField#default": default_ef5838f2c1b8d0747618a584b33f2f1e,
   "@/components/admin/RegionEvents#default": default_efabfd45ae44c926b547917c01146c1d,
-  "@/components/admin/RegionAreas#default": default_46882aaf441d90ba73c38c192dd736ce,
-  "@/components/admin/NewChildDocumentButton#default": default_0714786db333cfaa96ca249f1baa3349,
+  "@/components/admin/TreeTable/TreeTableField#default": default_3eb2b2656d64869e712642003499c64d,
   "@/components/admin/EventImport/ImportClassesMenuItem#default": default_6ed75a1733b63404e4dd1cd6766b78ef,
   "@/components/admin/EventVerificationNotice#default": default_ed3b039830992dc45486e37aaf03df7c,
   "@/components/admin/TranslatableField#default": default_ba3eec9b5b146c1571377ed6c34c5b79,

@@ -18,55 +18,22 @@ import {
 } from '@payloadcms/ui'
 import { formatDate } from '@payloadcms/ui/shared'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
+import { importTreeLines, type RegionResultRow, type ResultRow } from './importTree'
 import { LinkButton } from '../helpers/LinkButton'
 import { refusalMessages, sendJson } from '../helpers/payloadApi'
-import { StackedTable } from '../helpers/stackedTable'
 import { useDrawerLink } from '../helpers/useDrawerLink'
+import { TreeTable } from '../TreeTable'
 
 import './styles.css'
 
-export type ResultStatus = 'draft' | 'duplicate' | 'error' | 'published' | 'removed'
-
-export interface ResultRow {
-  row: number
-  status: ResultStatus
-  eventId?: number
-  title: string
-  city: string
-  /** The schedule in a few words (`scheduleSummary.ts`). */
-  schedule: string
-  /** Who looks after the class (`id` when there is a record to open), or null for nobody. */
-  manager: null | { id?: number; name: string }
-  /** Published with no manager, so the Atlas lists it as unverified. */
-  unverified?: boolean
-  /** Placed at the street or town, not the building: published one at a time, after a look. */
-  approximate?: boolean
-  /** When the class was created (a draft) or first published, as ISO. */
-  at: null | string
-  /** Why a row failed, for `error`. */
-  error?: string
-  /** What a `duplicate` row repeats: an earlier row, or a class (absent once deleted). */
-  duplicateOf?: { row?: number; event?: { id: number; title: string } }
-  /** The town a row was skipped for having no city region. */
-  missingCity?: { name: string }
-}
-
-/** A city region the import created, as it stands now. */
-export interface RegionResultRow {
-  id: number
-  name: string
-  /** The region it was filed under. */
-  parentName: string
-  /** Classes its rows created that still exist. */
-  classes: number
-  /** Deleted since the import. */
-  removed: boolean
-}
-
 /** The end of the missing-city refusal, which the page turns into a link. */
 const CREATE_IT = 'create it first'
+
+/** Said of the cities the run created, where it made any. */
+const CREATED_CITIES =
+  'A city the import created is named as Mapbox names the town. Rename one, or delete it once its classes are gone, from its own page.'
 
 /** Why an approximately placed class takes no checkbox. */
 const APPROXIMATE =
@@ -74,7 +41,8 @@ const APPROXIMATE =
 
 const CONFIRM_MODAL = 'event-import-confirm'
 
-const classes = (count: number) => `${count} draft ${count === 1 ? 'class' : 'classes'}`
+/** A count of classes, with the word the count takes: `2 draft classes`. */
+const classes = (count: number, kind = '') => `${count} ${kind}${count === 1 ? 'class' : 'classes'}`
 
 /**
  * A first line with quieter lines beneath it.
@@ -94,23 +62,20 @@ const lines = (parts: readonly React.ReactNode[]) =>
   )
 
 /**
- * Every row of an import, coloured by what became of it. The created drafts'
- * checkboxes drive the toolbar: publish the ticked ones, delete the unticked
- * ones. Both go through the REST API as the signed-in manager, so their own
- * access to each class decides what is allowed.
+ * Every row of an import under the city it was filed in, coloured by what
+ * became of it. The created drafts' checkboxes drive the toolbar: publish the
+ * ticked ones, delete the unticked ones. Both go through the REST API as the
+ * signed-in manager, so their own access to each class decides what is allowed.
  *
  * ⚠ **Not Payload's `RelationshipTable`.** That table lists one collection's
- * documents, and half these rows — the skipped ones — never became a document.
- *
- * ⚠ **The row colour rides on the row's `data-id`** (`styles.css`), the one
- * per-row hook Payload's `Table` renders, which is why each id leads with its status.
+ * documents, and a skipped row never became one.
  */
 export const ImportResultsTable: React.FC<{
   description: string
   importId: number | string
   label: StaticLabel | undefined
   path: string
-  /** The city regions the run created, listed above the classes. */
+  /** The city regions the rows belong to. */
   regions: RegionResultRow[]
   rows: ResultRow[]
   /** The skipped rows as a file to fix and upload again, or null for none. */
@@ -177,10 +142,7 @@ export const ImportResultsTable: React.FC<{
     )
     const errors = refusalMessages(response.body)
     const done = ((response.body as { docs?: unknown[] } | null)?.docs ?? []).length
-    if (done)
-      toast.success(
-        `${done} ${done === 1 ? 'class' : 'classes'} ${publishing ? 'published' : 'deleted'}.`,
-      )
+    if (done) toast.success(`${classes(done)} ${publishing ? 'published' : 'deleted'}.`)
     for (const error of errors) toast.error(error)
     if (!response.ok && errors.length === 0) toast.error('The change could not be made.')
     refresh()
@@ -248,84 +210,45 @@ export const ImportResultsTable: React.FC<{
     </Button>
   )
 
+  const treeLines = useMemo(() => importTreeLines(rows, regions), [rows, regions])
+
+  /** A column's cells: what a class's row shows, and what a city's row shows. */
+  const cells = (
+    row: (row: ResultRow) => React.ReactNode,
+    city: (line: { region?: RegionResultRow; title: string }) => React.ReactNode = () => null,
+  ) => treeLines.map((line) => ('row' in line ? row(line.row) : city(line)))
+
   return (
     <div className="field-type event-import__results" style={style}>
-      {regions.length > 0 && (
-        <div className="event-import__regions">
-          <FieldLabel label="New City Regions" />
-          <StackedTable
-            appearance="condensed"
-            columns={[
-              {
-                accessor: 'name',
-                cells: regions.map(({ id, name, removed }) =>
-                  removed ? (
-                    name
-                  ) : (
-                    <regionDrawer.Trigger id={id} key={id}>
-                      {name}
-                    </regionDrawer.Trigger>
-                  ),
-                ),
-                heading: 'City',
-              },
-              {
-                accessor: 'parent',
-                cells: regions.map(({ parentName }) => parentName),
-                heading: 'Filed under',
-              },
-              {
-                accessor: 'classes',
-                cells: regions.map(({ classes: count }) =>
-                  count === 1 ? '1 class' : `${count} classes`,
-                ),
-                heading: 'Classes',
-              },
-              {
-                accessor: 'status',
-                cells: regions.map(({ removed }) =>
-                  removed ? 'Deleted after the import' : 'Created by this import',
-                ),
-                heading: 'Status',
-              },
-            ]}
-            rows={regions.map(({ id, removed }) => ({
-              id: `${removed ? 'removed' : 'region'}-${id}`,
-            }))}
-          />
-          <FieldDescription
-            description="Named as Mapbox names the town. Rename one, or delete it once its classes are gone, from its own page."
-            path={`${path}.regions`}
-          />
-        </div>
-      )}
-      <div className="event-import__results-header">
-        <FieldLabel label={label} />
-        <div className="event-import__results-actions">
-          {allDrafts.length > 0 && (
-            <>
-              {/* The table's own select-all sits in its header row, which the
-                  stacked phone layout hides, so the phone is given one here. */}
-              {drafts.length > 0 && (
-                <span className="event-import__select-all">
-                  {pill(allTicked ? 'Clear selection' : `Select all (${drafts.length})`, toggleAll)}
-                </span>
-              )}
-              {pill(`Publish (${toPublish.length})`, () => confirm('publish'), !toPublish.length)}
-              {pill(`Clean Up (${toDelete.length})`, () => confirm('clean-up'), !toDelete.length)}
-            </>
-          )}
-          {skipped > 0 && pill(`Download Skipped Rows (${skipped})`, download)}
-        </div>
-      </div>
-      <StackedTable
-        appearance="condensed"
+      <FieldLabel label={label} />
+      <TreeTable
+        actions={
+          <>
+            {allDrafts.length > 0 && (
+              <>
+                {/* The table's own select-all sits in its header row, which the
+                    stacked phone layout hides, so the phone is given one here. */}
+                {drafts.length > 0 && (
+                  <span className="event-import__select-all">
+                    {pill(
+                      allTicked ? 'Clear selection' : `Select all (${drafts.length})`,
+                      toggleAll,
+                    )}
+                  </span>
+                )}
+                {pill(`Publish (${toPublish.length})`, () => confirm('publish'), !toPublish.length)}
+                {pill(`Clean Up (${toDelete.length})`, () => confirm('clean-up'), !toDelete.length)}
+              </>
+            )}
+            {skipped > 0 && pill(`Download Skipped Rows (${skipped})`, download)}
+          </>
+        }
         columns={[
           ...(drafts.length
             ? [
                 {
                   accessor: 'select',
-                  cells: rows.map(({ approximate, eventId, status }) =>
+                  cells: cells(({ approximate, eventId, status }) =>
                     status === 'draft' && eventId && !approximate ? (
                       <CheckboxInput
                         checked={checked.has(eventId)}
@@ -346,24 +269,40 @@ export const ImportResultsTable: React.FC<{
             : []),
           {
             accessor: 'row',
-            cells: rows.map(({ row }) => row),
+            cells: cells(({ row }) => row),
             heading: 'Row',
           },
           {
             accessor: 'title',
-            cells: rows.map(({ eventId, title }) =>
-              eventId ? eventLink(eventId, title) : title || '—',
+            cells: cells(
+              ({ eventId, title }) => (eventId ? eventLink(eventId, title) : title || '—'),
+              ({ region, title }) =>
+                region && !region.removed ? (
+                  <regionDrawer.Trigger id={region.id}>{title}</regionDrawer.Trigger>
+                ) : (
+                  title
+                ),
             ),
-            heading: 'Title',
+            heading: 'City and class',
           },
           {
+            // The city is the row above, so a class names only its schedule.
             accessor: 'details',
-            cells: rows.map(({ city, schedule }) => lines([city || '—', schedule])),
+            cells: cells(
+              ({ schedule }) => schedule,
+              ({ region }) =>
+                region?.created
+                  ? lines([
+                      `Filed under ${region.created.parentName}`,
+                      classes(region.created.classes),
+                    ])
+                  : null,
+            ),
             heading: 'Details',
           },
           {
             accessor: 'manager',
-            cells: rows.map(({ manager, row }) =>
+            cells: cells(({ manager, row }) =>
               manager?.id !== undefined ? (
                 <managerDrawer.Trigger id={manager.id} key={row}>
                   {manager.name}
@@ -376,13 +315,22 @@ export const ImportResultsTable: React.FC<{
           },
           {
             accessor: 'status',
-            cells: rows.map(statusOf),
+            cells: cells(statusOf, ({ region }) => {
+              if (region?.removed) return 'Deleted after the import'
+              return region?.created ? 'Created by this import' : null
+            }),
             heading: 'Status',
           },
         ]}
-        rows={rows.map(({ row, status }) => ({ id: `${status}-${row}` }))}
+        rows={treeLines}
+        treeColumn="title"
       />
-      <FieldDescription description={description} path={path} />
+      <FieldDescription
+        description={
+          regions.some(({ created }) => created) ? `${description} ${CREATED_CITIES}` : description
+        }
+        path={path}
+      />
       <eventDrawer.Drawer onDelete={refresh} onSave={refresh} />
       <managerDrawer.Drawer onSave={refresh} />
       <regionDrawer.Drawer onDelete={refresh} onSave={refresh} />
@@ -396,8 +344,8 @@ export const ImportResultsTable: React.FC<{
       <ConfirmationModal
         body={
           publishing
-            ? `Publish ${classes(toPublish.length)}? They appear in the Atlas straight away.`
-            : `Delete ${classes(toDelete.length)} that ${toDelete.length === 1 ? 'is' : 'are'} not ticked, including any placed only near the address? This cannot be undone.`
+            ? `Publish ${classes(toPublish.length, 'draft ')}? They appear in the Atlas straight away.`
+            : `Delete ${classes(toDelete.length, 'draft ')} that ${toDelete.length === 1 ? 'is' : 'are'} not ticked, including any placed only near the address? This cannot be undone.`
         }
         confirmLabel={
           publishing ? `Publish (${toPublish.length})` : `Clean Up (${toDelete.length})`

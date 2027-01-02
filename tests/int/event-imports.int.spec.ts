@@ -705,6 +705,7 @@ describe('class imports', () => {
       ])
       const { docs } = await importedClasses(created.id)
       expect(docs.map((event) => relationId(event.region))).toEqual([city!.id, city!.id])
+      expect(after.results?.map(({ regionId }) => regionId)).toEqual([city!.id, city!.id])
 
       // Listed on the import page beside its classes, as it stands now.
       const rendered = (await renderResults({
@@ -714,7 +715,12 @@ describe('class imports', () => {
         req: await reqAs(await testData.authUser(payload, admin)),
       })) as null | { props: { regions: unknown[] } }
       expect(rendered?.props.regions).toEqual([
-        { id: city!.id, name: 'Mysore', parentName: 'Karnataka', classes: 2, removed: false },
+        {
+          id: city!.id,
+          name: 'Mysore',
+          removed: false,
+          created: { parentName: 'Karnataka', classes: 2 },
+        },
       ])
     })
 
@@ -748,6 +754,7 @@ describe('class imports', () => {
         'no city region for "Panaji" under Karnataka — create it first',
       ])
       expect(after.results?.[0]?.missingCity).toEqual({ name: 'Panaji' })
+      expect(after.results?.[0]?.regionId).toBeUndefined()
       expect(await cityHolding('place.panaji')).toBeUndefined()
       expect(after.createdRegions).toEqual([])
     })

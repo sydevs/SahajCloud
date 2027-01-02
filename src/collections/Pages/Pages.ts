@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import type { TreeListConfig } from '@/components/admin/TreeTable/config'
 import { slugField, publicUrlFields } from '@/fields'
 import { weMeditatePreviewUrl } from '@/lib/env'
 import { livePreviewUrl } from '@/lib/livePreview/url'
@@ -22,6 +23,8 @@ export const Pages: CollectionConfig = {
     group: 'Content',
     useAsTitle: 'title',
     defaultColumns: ['title', '_status'],
+    // Draws the list as a tree (`treeListPlugin`).
+    custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
     livePreview: {
       // The real page, not a preview route: `buildPageWebPath` is the composer
       // `webPath` publishes, so the two cannot disagree; a page with no slug has

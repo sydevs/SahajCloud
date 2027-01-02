@@ -1,1 +1,1 @@
-export { TreeTable } from './TreeTable'
+export { TreeTable, type TreeTableRow } from './TreeTable'

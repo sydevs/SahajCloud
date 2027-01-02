@@ -171,7 +171,7 @@ export default fixture('events', [
       title: 'Fixture Monthly Garden Gathering',
       languages: ['en'],
       description: rich('A monthly sitting in the garden room.'),
-      region: REGION_IDS.citySecond,
+      region: REGION_IDS.venueSecond,
       eventType: 'offline',
       address: address(null, '8 Saltmere Green', 'Fixture Saltmere', 51.2, 0.3, 'FX2 4DD'),
       schedule: {
@@ -239,7 +239,7 @@ export default fixture('events', [
       _status: 'published',
       title: 'Fixture Fortnightly Sunday Circle',
       languages: ['en'],
-      region: REGION_IDS.citySecond,
+      region: REGION_IDS.venueDiacritic,
       eventType: 'online',
       onlineUrl: 'https://example.invalid/rooms/fixture-sunday',
       schedule: {
@@ -290,7 +290,7 @@ export default fixture('events', [
       _status: 'published',
       title: 'Fixture Autumn Open Evening',
       languages: ['en'],
-      region: REGION_IDS.citySecond,
+      region: REGION_IDS.venueSecond,
       eventType: 'offline',
       address: address(
         'Fixture Tidewater Library',

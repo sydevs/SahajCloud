@@ -45,6 +45,8 @@ export interface ImportRow {
 
 export interface SkippedRow extends ImportRow {
   reasons: string[]
+  /** The city region the row's town already has, where it got as far as one. */
+  regionId?: number
   missingCity?: MissingCity
   duplicateOf?: DuplicateOf
 }
@@ -54,6 +56,8 @@ export type Skip = Omit<SkippedRow, keyof ImportRow>
 
 export interface CreatedRow extends ImportRow {
   eventId: number
+  /** The city region the class was filed under. */
+  regionId: number
 }
 
 /**

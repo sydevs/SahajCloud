@@ -4,20 +4,19 @@ import { Button } from '@payloadcms/ui'
 
 import { adminCreatePath } from '@/lib/utilities/adminCreatePath'
 
-export interface NewChildDocument {
-  collectionSlug: CollectionSlug
-  label: string
-  /** Query params for the create page, besides `parent`. */
-  params?: Record<string, string>
-}
-
 /** A "New …" button that opens a collection's create page under `parentId`. */
 export const NewChildDocumentButton = ({
   collectionSlug,
   label,
   params,
   parentId,
-}: NewChildDocument & { parentId: number | string }) => (
+}: {
+  collectionSlug: CollectionSlug
+  label: string
+  /** Query params for the create page, besides `parent`. */
+  params?: Record<string, string>
+  parentId: number | string
+}) => (
   <Button
     buttonStyle="secondary"
     el="link"

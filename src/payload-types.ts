@@ -43,7 +43,14 @@ export type EventImportResults = {
    */
   eventId?: number;
   title: string;
+  /**
+   * The town as the file spells it.
+   */
   city: string;
+  /**
+   * The city region the row belongs to, absent where the run never found one.
+   */
+  regionId?: number;
   /**
    * Why a skipped row was skipped.
    */
@@ -885,7 +892,6 @@ export interface Config {
     };
     regions: {
       events: 'events';
-      childrenVenues: 'regions';
     };
     users: {
       submissions: 'user-submissions';
@@ -1630,14 +1636,6 @@ export interface Region {
   bbox?: RegionBbox;
   events?: {
     docs?: (number | Event)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  /**
-   * Venues anywhere beneath this one.
-   */
-  childrenVenues?: {
-    docs?: (number | Region)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -5338,7 +5336,6 @@ export interface RegionsSelect<T extends boolean = true> {
   shape?: T;
   bbox?: T;
   events?: T;
-  childrenVenues?: T;
   generateSlug?: T;
   slug?: T;
   isoCode?: T;

@@ -69,11 +69,11 @@ export async function importRows(
     }
     const outcome = await inTransaction(req, (rowReq) => importRow(rowReq, run, entry, managers))
     if ('reasons' in outcome) {
-      skipRow(run, row, outcome)
+      skipRow(run, row, { ...outcome, regionId: cityOf(run, entry.location) })
       continue
     }
-    run.created.push({ ...row, eventId: outcome.eventId })
-    const { city, regionId } = outcome
+    const { city, eventId, regionId } = outcome
+    run.created.push({ ...row, eventId, regionId })
     if (city) {
       run.cities.set(entry.location.placeId!, regionId)
       run.createdRegions.push({ ...city, rows: [row.row] })
@@ -81,6 +81,13 @@ export async function importRows(
       run.createdRegions.find((created) => created.regionId === regionId)?.rows.push(row.row)
     }
   }
+}
+
+/** The city region a row's town already has, or undefined for none. */
+function cityOf({ cities, target }: ImportRun, { placeId }: GeocodedLocation): number | undefined {
+  // A city target with no Mapbox place of its own takes every town.
+  const takesAny = target.level === 'city' && (!placeId || isManualMapboxId(target.mapboxId))
+  return (placeId ? cities.get(placeId) : undefined) ?? (takesAny ? target.id : undefined)
 }
 
 async function importRow(
@@ -91,21 +98,13 @@ async function importRow(
 ): Promise<Created | Skip> {
   const town = location.placeName ?? row.values.city ?? ''
 
-  // A city target takes only rows in that city; any other town is a mistake.
-  if (
-    run.target.level === 'city' &&
-    !isManualMapboxId(run.target.mapboxId) &&
-    location.placeId &&
-    location.placeId !== run.target.mapboxId
-  ) {
-    return { reasons: [`"${town}" is not in ${run.target.name}`] }
-  }
-
   let city: CreatedCity | undefined
-  let regionId =
-    (location.placeId ? run.cities.get(location.placeId) : undefined) ??
-    (run.target.level === 'city' ? run.target.id : undefined)
+  let regionId = cityOf(run, location)
   if (regionId === undefined) {
+    // A city target takes only rows in that city; any other town is a mistake.
+    if (run.target.level === 'city') {
+      return { reasons: [`"${town}" is not in ${run.target.name}`] }
+    }
     const created = await createCity(req, run, location, town)
     if ('reasons' in created) return created
     city = created

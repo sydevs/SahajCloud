@@ -17,7 +17,10 @@ export interface ImportResultRow {
   /** The class the row created, for an outcome of `created`. */
   eventId?: number
   title: string
+  /** The town as the file spells it. */
   city: string
+  /** The city region the row belongs to, absent where the run never found one. */
+  regionId?: number
   /** Why a row was skipped. */
   reasons?: string[]
   /** The row as uploaded, kept for a skipped row so it can be downloaded and fixed. */
@@ -33,20 +36,22 @@ export function buildResults(
   skipped: readonly SkippedRow[],
 ): ImportResultRow[] {
   return [
-    ...created.map(({ row, values, eventId }) => ({
+    ...created.map(({ row, values, eventId, regionId }) => ({
       row,
       outcome: 'created' as const,
       eventId,
       title: values.title ?? '',
       city: values.city ?? '',
+      regionId,
     })),
-    ...skipped.map(({ row, reasons, values, missingCity, duplicateOf }) => ({
+    ...skipped.map(({ row, reasons, values, regionId, missingCity, duplicateOf }) => ({
       row,
       outcome: duplicateOf ? ('duplicate' as const) : ('error' as const),
       title: values.title ?? '',
       city: values.city ?? '',
       reasons,
       values,
+      ...(regionId === undefined ? {} : { regionId }),
       ...(missingCity ? { missingCity } : {}),
       ...(duplicateOf ? { duplicateOf } : {}),
     })),

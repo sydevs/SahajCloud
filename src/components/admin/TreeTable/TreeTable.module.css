@@ -16,15 +16,16 @@
 .title {
   display: flex;
   align-items: center;
-  gap: calc(var(--base) * 0.25);
-  padding-inline-start: calc(var(--tree-depth) * var(--base) * 1.2);
+  gap: calc(var(--base) * 0.1);
+  /* The toggle and its gap, so a child's toggle sits under its parent's name. */
+  padding-inline-start: calc(var(--tree-depth) * var(--base) * 0.8);
 }
 
 /* As wide as the toggle, so a row without one lines up with its siblings. */
 .toggle,
 .spacer {
   flex: none;
-  inline-size: calc(var(--base) * 0.9);
+  inline-size: calc(var(--base) * 0.7);
 }
 
 .toggle {
@@ -38,6 +39,35 @@
   cursor: pointer;
 }
 
+/* The whole cell expands the row: Payload positions every `td`. */
+.toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 .toggle:hover {
   color: var(--theme-elevation-800);
+}
+
+/* The cell's own links and buttons stay above it. */
+.title :is(a, button):not(.toggle) {
+  position: relative;
+  z-index: 1;
+}
+
+/* The negative margin keeps a row's height the same open and collapsed. */
+.count {
+  flex: none;
+  margin-block: calc(var(--base) * -0.2);
+  margin-inline-start: calc(var(--base) * 0.25);
+}
+
+/* The column picker, above the toolbar, as a relationship table shows it. */
+.columns {
+  padding-block-end: var(--base);
+}
+
+.status {
+  margin-block-start: var(--base);
 }

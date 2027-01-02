@@ -3,7 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { createBreadcrumbsField } from '@payloadcms/plugin-nested-docs'
 import { z } from 'zod'
 
-import type { NewChildDocument } from '@/components/admin/NewChildDocumentButton/NewChildDocumentButton'
+import type { TreeListConfig, TreeTableTab } from '@/components/admin/TreeTable/config'
 import {
   defaultFromQueryParam,
   hideUntilCreated,
@@ -22,7 +22,6 @@ import { deleteChildren } from '@/lib/cascadeDeletion'
 import { serverEnv } from '@/lib/env/server'
 import { livePreviewUrl } from '@/lib/livePreview/url'
 import { isManualMapboxId } from '@/lib/mapbox/manualLocation'
-import type { Region } from '@/payload-types'
 import { ownedRegionFilterOptions, regionManagersFieldAccess } from '@/plugins/access'
 import { virtualFieldInputs } from '@/plugins/virtualFields'
 
@@ -53,15 +52,6 @@ const isManualLocation = (data: Record<string, unknown>): boolean =>
   isManualMapboxId(data?.mapboxId)
 
 /**
- * Shows a child tab once the document exists, and only where a node of one of
- * its `levels` may sit directly beneath this one.
- */
-const childTabVisible =
-  (levels: Region['level'][]) =>
-  (data: Record<string, unknown>): boolean =>
-    hideUntilCreated(data) && levels.some((level) => canParent(data?.level, level))
-
-/**
  * Regions: the nested Sahaj Atlas geo tree. `@payloadcms/plugin-nested-docs`
  * injects `parent` and `breadcrumbs` (configured in payload.config.ts). All
  * fields apply uniformly to every level, venues included.
@@ -73,12 +63,12 @@ export const Regions: CollectionConfig = {
     group: 'Classes',
     useAsTitle: 'label',
     defaultColumns: ['label', 'level'],
-    groupBy: true,
-    // A relationship cell on another list — the Events list's City / Venue
-    // column — batch-fetches this collection whole, which costs a subquery
-    // per join and the public-URL virtuals per page. With this on, that
-    // batch selects `label` alone.
+    // `treeListPlugin` sets this too, but the Events list's City / Venue cell
+    // needs it whatever this list looks like: that cell batch-fetches regions
+    // whole, and with this on it reads `label` alone.
     enableListViewSelectAPI: true,
+    // Draws the list as a tree (`treeListPlugin`).
+    custom: { tree: { parentField: 'parent' } } satisfies TreeListConfig,
     components: {
       // The Events tab's heading carries the same link. The edit menu offers
       // it from every tab.
@@ -103,11 +93,7 @@ export const Regions: CollectionConfig = {
       openByDefault: true,
     },
   },
-  // The venues join is recursive, over every descendant, and only the edit view
-  // reads it. So a region hydrated through a relationship leaves it out, as
-  // Meditations does its `tagAssignments`.
   defaultPopulate: {
-    childrenVenues: false,
     // An outline runs to tens of kilobytes. Only a read that names it gets it.
     shape: false,
     bbox: false,
@@ -381,7 +367,9 @@ export const Regions: CollectionConfig = {
           // On the tab, not on the `ui` field below: a `ui` field's `admin`
           // carries no description, and Payload draws a tab's above its fields.
           admin: {
-            condition: childTabVisible(AREA_LEVELS),
+            // Only where a region or city may sit directly beneath this one.
+            condition: (data) =>
+              hideUntilCreated(data) && AREA_LEVELS.some((level) => canParent(data?.level, level)),
             description: 'Regions and cities anywhere beneath this one.',
           },
           fields: [
@@ -390,46 +378,21 @@ export const Regions: CollectionConfig = {
               // nests each city under its region.
               name: 'areas',
               type: 'ui',
-              admin: { components: { Field: '@/components/admin/RegionAreas' } },
-            },
-          ],
-        },
-        {
-          label: 'Venues',
-          admin: { condition: childTabVisible(['venue']) },
-          fields: [
-            {
-              name: 'addVenue',
-              type: 'ui',
               admin: {
+                disableListColumn: true,
                 custom: {
-                  collectionSlug: 'regions',
-                  label: 'New Venue',
-                  params: { level: 'venue' },
-                } satisfies NewChildDocument,
-                components: { Field: '@/components/admin/NewChildDocumentButton' },
-              },
-            },
-            {
-              name: 'childrenVenues',
-              // The tab already names it.
-              label: false,
-              type: 'join',
-              collection: 'regions',
-              // A breadcrumb trail holds every ancestor, so this selects
-              // descendants at any depth, where `parent` would give only direct
-              // children. Payload indexes the nested column itself.
-              on: 'breadcrumbs.doc',
-              where: { level: { equals: 'venue' } },
-              defaultLimit: 50,
-              admin: {
-                // The native "Add New" button seeds the `on` field
-                // (breadcrumbs.doc), which is useless here. `addVenue`
-                // replaces it.
-                allowCreate: false,
-                // `level` is constant here, so `parent` earns the column.
-                defaultColumns: ['label', 'parent'],
-                description: 'Venues anywhere beneath this one.',
+                  // Every ancestor is in the breadcrumbs, so this matches the whole
+                  // subtree, where `parent` would match direct children alone.
+                  descendantsField: 'breadcrumbs.doc',
+                  emptyLabel: 'No regions or cities here yet.',
+                  levelField: 'level',
+                  // The first level each may hold; the form's Type can still be changed.
+                  createParams: { country: { level: 'region' }, region: { level: 'city' } },
+                  // `level` sorts in REGION_LEVEL_OPTIONS order, so regions lead.
+                  sort: ['level', 'label'],
+                  where: { level: { in: AREA_LEVELS } },
+                } satisfies TreeTableTab,
+                components: { Field: '@/components/admin/TreeTable/TreeTableField' },
               },
             },
           ],

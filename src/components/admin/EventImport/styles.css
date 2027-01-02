@@ -3,23 +3,9 @@
   margin: 0;
 }
 
-/* The result: a header like Payload's relationship table, then the table. */
-.event-import__results-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--base);
+/* The result: its name, then the table's toolbar. */
+.event-import__results > .field-label {
   margin-bottom: calc(var(--base) / 2);
-}
-
-.event-import__results-header .field-label {
-  margin: 0;
-}
-
-.event-import__results-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--base) / 2);
 }
 
 .event-import__results .table table {
@@ -39,7 +25,7 @@
 /*
  * The phone's select-all, beside Publish and Clean Up: stacked, the header row
  * that holds the table's own is hidden. `contents` so the button is a flex item
- * of the actions row, as the pills beside it are. The breakpoint is the one in
+ * of the toolbar, as the pills beside it are. The breakpoint is the one in
  * components/admin/helpers/stackedTable.module.css.
  */
 .event-import__select-all {
@@ -73,11 +59,12 @@
   background: var(--theme-error-100);
 }
 
-.event-import__results tr[data-id^='removed-'] td {
+.event-import__results tr[data-id^='removed-'] td,
+.event-import__results tr[data-id^='city-removed-'] td {
   color: var(--theme-elevation-500);
 }
 
-/* A first line with quieter lines beneath: city over schedule, status over notes. */
+/* A first line with quieter lines beneath: a city's region over its count, a status over notes. */
 .event-import__details {
   display: flex;
   flex-direction: column;
@@ -85,9 +72,4 @@
 
 .event-import__details > :not(:first-child) {
   color: var(--theme-elevation-500);
-}
-
-/* The cities the run created, above the classes they hold. */
-.event-import__regions {
-  margin-bottom: var(--base);
 }

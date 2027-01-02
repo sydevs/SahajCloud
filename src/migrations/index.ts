@@ -88,6 +88,7 @@ import * as migration_20261226_212540_clients_system_meta from './20261226_21254
 import * as migration_20261227_021558_region_label from './20261227_021558_region_label';
 import * as migration_20261231_185110_sitemap_content_changed_at from './20261231_185110_sitemap_content_changed_at';
 import * as migration_20270101_120000_clear_hidden_event_checks from './20270101_120000_clear_hidden_event_checks';
+import * as migration_20270101_201746_clear_tree_list_page_size from './20270101_201746_clear_tree_list_page_size';
 
 export const migrations = [
   {
@@ -539,5 +540,10 @@ export const migrations = [
     up: migration_20270101_120000_clear_hidden_event_checks.up,
     down: migration_20270101_120000_clear_hidden_event_checks.down,
     name: '20270101_120000_clear_hidden_event_checks'
+  },
+  {
+    up: migration_20270101_201746_clear_tree_list_page_size.up,
+    down: migration_20270101_201746_clear_tree_list_page_size.down,
+    name: '20270101_201746_clear_tree_list_page_size'
   },
 ];
