@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/nextjs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { toLogRow } from '@/fields'
-import { ExpireEvents, NIGHTLY_REMINDER_BUDGET } from '@/jobs/ExpireEvents/ExpireEvents'
+import { ExpireEvents } from '@/jobs/ExpireEvents/ExpireEvents'
 import {
   type EventBookkeeping,
   updateEventBookkeeping,
@@ -12,6 +12,7 @@ import {
 import { asNotificationLog, buildVerificationEntry } from '@/lib/eventVerification/log'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
+import { MAIL_DAILY_SHARES } from '@/plugins/email'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
 import { capturedFrom, type CapturedContext } from '../utils/sentryCapture'
@@ -191,14 +192,14 @@ describe('ExpireEvents job', () => {
       region: (await testData.createRegion(payload)).id,
     }
     const longDue = new Date(Date.parse(DUE) - 24 * 60 * 60 * 1000).toISOString()
-    for (let index = 0; index < NIGHTLY_REMINDER_BUDGET; index += 1) {
+    for (let index = 0; index < MAIL_DAILY_SHARES.reminders; index += 1) {
       await createDueEvent(payload, `Long due ${index}`, shared, longDue)
     }
     // Made last, so an unsorted sweep, which runs newest first, would reach it in time.
     const held = await createDueEvent(payload, 'Just due', shared)
 
     const firstNight = await runTask(payload)
-    expect(firstNight.remindersSent).toBe(NIGHTLY_REMINDER_BUDGET)
+    expect(firstNight.remindersSent).toBe(MAIL_DAILY_SHARES.reminders)
     expect(firstNight.held).toBeGreaterThan(0)
     const after = await reload(payload, held.id)
     expect(after).toMatchObject({ nextCheckAt: DUE, verificationStage: 'verified' })

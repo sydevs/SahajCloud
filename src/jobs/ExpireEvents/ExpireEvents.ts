@@ -27,6 +27,7 @@ import { shouldFinish } from '@/lib/schedule/scheduleStatus'
 import type { TransitionWrite } from '@/lib/stateMachine/transition'
 import { transition } from '@/lib/stateMachine/transition'
 import type { Event } from '@/payload-types'
+import { MAIL_DAILY_SHARES } from '@/plugins/email'
 import { capture } from '@/plugins/sentry/capture'
 
 import { isEventVerificationEnabled } from './featureFlag'
@@ -69,12 +70,6 @@ function bookkeepingWrite(payload: Payload, req: PayloadRequest, id: number): Tr
     // validation.
     updateBookkeeping({ payload, req, id, data: data as BookkeepingData, expect, context })
 }
-
-/**
- * How many reminders a run may have sent before the classes still due one wait for tomorrow:
- * this job's share of the mail plan's daily limit (`docs/rules/email.md`).
- */
-export const NIGHTLY_REMINDER_BUDGET = 25
 
 interface ExpireResult {
   /** Due events examined. */
@@ -202,7 +197,7 @@ async function processEvent(args: {
   }
 
   // Still due, so tomorrow's run takes it first, and its next deadline counts from that send.
-  if (result.remindersSent >= NIGHTLY_REMINDER_BUDGET) {
+  if (result.remindersSent >= MAIL_DAILY_SHARES.reminders) {
     result.held++
     return
   }

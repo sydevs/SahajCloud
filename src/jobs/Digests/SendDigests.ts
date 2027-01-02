@@ -8,18 +8,16 @@ import { pickChannel } from '@/lib/notifications'
 import { managerRoles } from '@/lib/notifications/managerRoles'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { DigestWatermarks, Manager, TaskSendDigests } from '@/payload-types'
-import { getEmailBrand, isQuotaError, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
+import {
+  getEmailBrand,
+  isQuotaError,
+  MAIL_DAILY_SHARES,
+  MANAGER_EMAIL_FROM,
+  renderEmail,
+} from '@/plugins/email'
 import { capture } from '@/plugins/sentry/capture'
 
 import { buildDigest, dueSections } from './buildDigest'
-
-/**
- * How many emails one run may send: this job's share of the mail plan's daily limit
- * (`docs/rules/email.md`). Everybody's news is queued first, so what waits is the month's.
- *
- * ⚠ **Per run**, so a run queued by hand the same day sends as many again.
- */
-export const DAILY_DIGEST_BUDGET = 60
 
 /**
  * Send one role's digest, its subject the role's heading then the summary line,
@@ -120,7 +118,7 @@ export const SendDigests: TaskConfig<'sendDigests'> = {
 
     let reached = 0
     for (const { manager, role, tail } of queue) {
-      if (result.sent >= DAILY_DIGEST_BUDGET) break
+      if (result.sent >= MAIL_DAILY_SHARES.digests) break
       reached += 1
       try {
         // A role owing nothing but its month goes to the back of the queue, behind

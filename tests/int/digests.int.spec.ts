@@ -5,10 +5,11 @@ import type { Payload, PayloadRequest } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
-import { DAILY_DIGEST_BUDGET, SendDigests } from '@/jobs/Digests/SendDigests'
+import { SendDigests } from '@/jobs/Digests/SendDigests'
 import { EMPTY_PAGE_RECORD } from '@/lib/clients/verification'
 import { addDays } from '@/lib/eventVerification/periods'
 import { withActor } from '@/lib/stateMachine/actor'
+import { MAIL_DAILY_SHARES } from '@/plugins/email'
 import type { UserSubmission } from '@/payload-types'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
@@ -679,25 +680,25 @@ describe('SendDigests job', () => {
         {},
         { createdAt: new Date(month.getTime() - 60_000).toISOString() },
       )
-      for (let index = 0; index < DAILY_DIGEST_BUDGET; index += 1) {
+      for (let index = 0; index < MAIL_DAILY_SHARES.digests; index += 1) {
         await createManager(`held-${index}@example.com`, monthlyOnly, 'admin')
       }
 
       emailAdapter.clearCapturedEmails()
       const output = await runDigests(payload, month)
-      expect(output).toMatchObject({ failed: 0, sent: DAILY_DIGEST_BUDGET })
+      expect(output).toMatchObject({ failed: 0, sent: MAIL_DAILY_SHARES.digests })
       expect(output.held).toBeGreaterThan(0)
       // One email, with the month's statistics in it rather than in a second.
       const news = emailsTo('news@example.com')
       expect(news).toHaveLength(1)
       expect(String(news[0]!.subject)).toMatch(/statistics · 1 new registration$/)
       const firstDay = capturedFor('held-').length
-      expect(firstDay).toBeLessThan(DAILY_DIGEST_BUDGET)
+      expect(firstDay).toBeLessThan(MAIL_DAILY_SHARES.digests)
 
       await runDigests(payload, addDays(month, 1))
       const recipients = capturedFor('held-').map((email) => String(email.to))
-      expect(recipients).toHaveLength(DAILY_DIGEST_BUDGET)
-      expect(new Set(recipients).size).toBe(DAILY_DIGEST_BUDGET)
+      expect(recipients).toHaveLength(MAIL_DAILY_SHARES.digests)
+      expect(new Set(recipients).size).toBe(MAIL_DAILY_SHARES.digests)
       expect(emailsTo('news@example.com')).toHaveLength(1)
     })
   })
