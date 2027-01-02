@@ -14,8 +14,8 @@ import { capture } from '@/plugins/sentry/capture'
 import { buildDigest } from './buildDigest'
 
 /**
- * How many emails a run may have sent before its month-only digests wait for tomorrow: this
- * job's share of the mail plan's daily limit (`docs/rules/email.md`).
+ * How many emails one run may send: this job's share of the mail plan's daily limit
+ * (`docs/rules/email.md`). Everybody's news is queued first, so what waits is the month's.
  *
  * ⚠ **Per run**, so a run queued by hand the same day sends as many again.
  */
@@ -120,7 +120,7 @@ export const SendDigests: TaskConfig<'sendDigests'> = {
 
     let reached = 0
     for (const { manager, role, withMonthly } of queue) {
-      if (withMonthly && result.sent >= DAILY_DIGEST_BUDGET) break
+      if (result.sent >= DAILY_DIGEST_BUDGET) break
       reached += 1
       try {
         let built = await buildDigest({ manager, req, role, runStart, withMonthly })

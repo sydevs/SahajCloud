@@ -47,7 +47,7 @@ Every failure path captures to Sentry, then throws, so a caller can tell "not se
 Resend's free plan sends 100 emails a day, reset at midnight UTC. On 2027-01-01 the month's 674 digests went out at once, and nobody could sign in until the next day. So the two jobs that send in bulk each have a share (owner decisions, 2027-01-01), and the rest is for mail somebody is waiting for:
 
 - `NIGHTLY_REMINDER_BUDGET` — the classes due a verification reminder. Every later deadline counts from the real send, so one held back loses no time.
-- `DAILY_DIGEST_BUDGET` — only the digests holding nothing but Monthly sections, so a month's take about ten days. News is never held.
+- `DAILY_DIGEST_BUDGET` — every digest one run sends, so a month's take about ten days. The queue puts everybody's news first, so what waits is the month's.
 
 ⚠ **They share one allowance**: a third bulk sender needs a share of its own, taken from these. Raise all of them with the plan.
 
