@@ -208,6 +208,31 @@ describe('ExpireEvents job', () => {
     expect((await reload(payload, held.id)).verificationStage).toBe('reminded')
   })
 
+  /**
+   * 2027-01-01: once the allowance was gone every later refusal reported itself, one entry
+   * per class still due. `sendNotification` swallowed it, so no caught error ever reached
+   * the sweep to stop it.
+   */
+  it('stops on a spent mail quota and leaves the rest for tomorrow', async () => {
+    const shared = {
+      manager: (await testData.createManager(payload)).id,
+      region: (await testData.createRegion(payload)).id,
+    }
+    for (const title of ['Quota 1', 'Quota 2', 'Quota 3']) {
+      await createDueEvent(payload, title, shared)
+    }
+    const sendEmail = vi
+      .spyOn(payload, 'sendEmail')
+      .mockRejectedValue(new Error('Error sending email: 429 daily_quota_exceeded - Spent.'))
+    onTestFinished(() => sendEmail.mockRestore())
+
+    const result = await runTask(payload)
+
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({ failed: 1, remindersSent: 0 })
+    expect(result.held).toBeGreaterThanOrEqual(2)
+  })
+
   // Publish side effects (#603): finishing must NOT unpublish, because a finished event's Atlas
   // page has to keep resolving for late arrivals. The unverified ladder is unchanged and still
   // unpublishes at `expired`.

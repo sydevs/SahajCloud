@@ -27,7 +27,7 @@ import { shouldFinish } from '@/lib/schedule/scheduleStatus'
 import type { TransitionWrite } from '@/lib/stateMachine/transition'
 import { transition } from '@/lib/stateMachine/transition'
 import type { Event } from '@/payload-types'
-import { MAIL_DAILY_SHARES } from '@/plugins/email'
+import { isQuotaError, MAIL_DAILY_SHARES } from '@/plugins/email'
 import { capture } from '@/plugins/sentry/capture'
 
 import { isEventVerificationEnabled } from './featureFlag'
@@ -82,7 +82,7 @@ interface ExpireResult {
   trashed: number
   /** Individual reminders delivered. */
   remindersSent: number
-  /** Due a reminder, and left for tomorrow's run by the budget. */
+  /** Due a reminder, and left for tomorrow's run by the budget or by a spent mail quota. */
   held: number
   /** Events whose processing threw. */
   failed: number
@@ -439,6 +439,12 @@ export const ExpireEvents: TaskConfig<'expireEvents'> = {
         await processEvent({ payload, req, event, now, result })
       } catch (error) {
         result.failed++
+        // Every later send would be refused too, and the adapter has reported this one.
+        // The rest are tomorrow's, longest due first, as the budget's are.
+        if (isQuotaError(error)) {
+          result.held += due.length - result.processed
+          break
+        }
         capture({
           error,
           message: 'ExpireEvents: per-event failure — continuing',

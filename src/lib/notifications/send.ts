@@ -1,6 +1,8 @@
 import type { ReminderPayload, ResolvedRecipient } from './types'
 import type { Payload } from 'payload'
 
+import { isQuotaError } from '@/plugins/email'
+
 import { sendEmailReminder } from './channels/email'
 import { sendStubReminder } from './channels/stubs'
 
@@ -10,6 +12,9 @@ import { sendStubReminder } from './channels/stubs'
  * failed/throwing send is retried (for un-logged recipients only) on the next
  * run. Errors are caught + logged, never thrown, so one bad recipient doesn't
  * abort the batch.
+ *
+ * ⚠ **One refusal is rethrown: a spent mail allowance.** It is the run's, not the
+ * recipient's, so swallowing it leaves every class still due reporting its own failure.
  */
 export async function sendNotification(args: {
   client: Payload
@@ -31,6 +36,7 @@ export async function sendNotification(args: {
       destination: recipient.destination,
       error: error instanceof Error ? error.message : String(error),
     })
+    if (isQuotaError(error)) throw error
     return false
   }
 }

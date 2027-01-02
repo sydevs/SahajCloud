@@ -49,6 +49,8 @@ Resend's free plan sends 100 emails a day, reset at midnight UTC. On 2027-01-01 
 - `MAIL_DAILY_SHARES.reminders` — the classes due a verification reminder. Every later deadline counts from the real send, so one held back loses no time.
 - `MAIL_DAILY_SHARES.digests` — every digest one run sends, so a month's take about ten days. The queue puts everybody's news first, so what waits is the month's.
 
+⚠ **A spent allowance ends a bulk run**, in both jobs: `isQuotaError` says so from the message Payload's adapter builds, and `sendNotification` rethrows that one refusal rather than logging it per recipient. What the run did not reach is tomorrow's, counted as `held`.
+
 ⚠ **One object owns the split** (`src/plugins/email/dailyShares.ts`), because the two jobs never read each other: a third bulk sender takes its share from there, and a raised plan raises every share together.
 
 ### What the wrapper adds to the mapping
