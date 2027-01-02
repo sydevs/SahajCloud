@@ -92,6 +92,32 @@ export function windowStart(watermark: Date | null, frequency: string, runStart:
     : new Date(runStart.getTime() - days * DAY_MS)
 }
 
+/** A section's own watermark, read through the one parse above. */
+const markOf = (manager: Manager, role: ManagerRole, key: NotificationKey): Date | null =>
+  readMark(manager.digestWatermarks?.[role]?.[key])
+
+/**
+ * Which of a role's sections owe a send this morning, and whether every one is Monthly —
+ * the ones `SendDigests` queues behind everybody's news.
+ *
+ * ⚠ **Dueness is decided here, before anything is queried**, so a role with news and a due
+ * month builds one email rather than one per pace.
+ */
+export function dueSections(args: { manager: Manager; role: ManagerRole; runStart: Date }): {
+  keys: NotificationKey[]
+  monthOnly: boolean
+} {
+  const { manager, role, runStart } = args
+  const prefs = manager.notificationPreferences
+  const monthly = (key: NotificationKey) => notificationFrequency(prefs, key) === 'Monthly'
+  // Only a row this hat is shown: a service's managers set no Statistics pace, so the
+  // default must not send them one.
+  const keys = notificationTypesFor([role])
+    .map((type) => type.key)
+    .filter((key) => isDue(notificationFrequency(prefs, key), runStart, markOf(manager, role, key)))
+  return { keys, monthOnly: keys.length > 0 && keys.every(monthly) }
+}
+
 /**
  * What each role is called in a digest's heading and subject, and why its email
  * reaches its reader — the `reason` finishing "You’re getting this because…".
@@ -124,8 +150,6 @@ export interface BuiltDigest {
   email: DigestEmailProps | null
   /** Sections whose own query threw, counted and left out. */
   failed: number
-  /** Whether `withMonthly: false` left out a section that is due. */
-  held: boolean
 }
 
 /** Pills a home draws that an email must still draw as something. */
@@ -216,25 +240,14 @@ export async function buildDigest(args: {
   req: PayloadRequest
   role: ManagerRole
   runStart: Date
-  /** Whether sections on the Monthly pace may join. `SendDigests` rations those. */
-  withMonthly: boolean
 }): Promise<BuiltDigest> {
-  const { manager, req, role, runStart, withMonthly } = args
+  const { manager, req, role, runStart } = args
   const prefs = manager.notificationPreferences
-  const pace = (key: NotificationKey) => notificationFrequency(prefs, key)
-  const mark = (key: NotificationKey) => readMark(manager.digestWatermarks?.[role]?.[key])
-  // Only a row this hat is shown: a service's managers set no Statistics pace,
-  // so the default must not send them one.
-  const rows = new Set(notificationTypesFor([role]).map((type) => type.key))
-  let held = false
-  const due = (key: NotificationKey) => {
-    if (!rows.has(key) || !isDue(pace(key), runStart, mark(key))) return false
-    if (withMonthly || pace(key) !== 'Monthly') return true
-    held = true
-    return false
-  }
+  const keys = new Set(dueSections({ manager, role, runStart }).keys)
+  const due = (key: NotificationKey) => keys.has(key)
   /** A section's "new since" bound: its watermark, or one period back. */
-  const since = (key: NotificationKey) => windowStart(mark(key), pace(key), runStart)
+  const since = (key: NotificationKey) =>
+    windowStart(markOf(manager, role, key), notificationFrequency(prefs, key), runStart)
 
   const scope: OverviewScope = role === 'admin' ? { role } : { managerId: manager.id, role }
   const advance: string[] = []
@@ -329,7 +342,7 @@ export async function buildDigest(args: {
 
   // Nothing to say is not an email.
   if (!statistics.length && !openItems && !registrations) {
-    return { advance, email: null, failed, held }
+    return { advance, email: null, failed }
   }
 
   return {
@@ -348,6 +361,5 @@ export async function buildDigest(args: {
       summary: parts.join(' · '),
     },
     failed,
-    held,
   }
 }

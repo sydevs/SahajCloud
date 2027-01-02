@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { isDue, readMark, windowStart } from '@/jobs/Digests/buildDigest'
+import { dueSections, isDue, readMark, windowStart } from '@/jobs/Digests/buildDigest'
+import { NOTIFICATION_TYPES } from '@/lib/notifications/preferences'
+import type { Manager } from '@/payload-types'
 
 const MONDAY = new Date('2026-11-02T07:00:00Z')
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -69,5 +71,38 @@ describe('digest paces', () => {
     expect(readMark('not a date')).toBeNull()
     expect(due('Monthly', '2026-12-05T07:00:00Z', 'not a date')).toBe(true)
     expect(from('not a date', 'Daily', MONDAY).getTime()).toBe(MONDAY.getTime() - DAY_MS)
+  })
+})
+
+describe('what a role owes this morning', () => {
+  const SILENT = Object.fromEntries(
+    NOTIFICATION_TYPES.map((type) => [type.key, { frequency: 'Never' }]),
+  )
+  const owing = (paces: Record<string, { frequency: string }>) =>
+    dueSections({
+      manager: { notificationPreferences: { ...SILENT, ...paces } } as unknown as Manager,
+      role: 'admin',
+      runStart: MONDAY,
+    })
+
+  it('sends a role owing nothing but its month to the back of the queue', () => {
+    expect(owing({ open_items: { frequency: 'Monthly' } })).toEqual({
+      keys: ['open_items'],
+      monthOnly: true,
+    })
+  })
+
+  it('keeps a role with news out of it, so the month rides the email going out anyway', () => {
+    const due = owing({
+      open_items: { frequency: 'Monthly' },
+      refused_signups: { frequency: 'Daily' },
+    })
+    expect([...due.keys].sort()).toEqual(['open_items', 'refused_signups'])
+    expect(due.monthOnly).toBe(false)
+  })
+
+  /** ⚠ `[].every()` is true, and a quiet role requeued every run never leaves the queue. */
+  it('queues nothing for a role that owes nothing', () => {
+    expect(owing({})).toEqual({ keys: [], monthOnly: false })
   })
 })

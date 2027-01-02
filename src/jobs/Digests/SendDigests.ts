@@ -11,7 +11,7 @@ import type { DigestWatermarks, Manager, TaskSendDigests } from '@/payload-types
 import { getEmailBrand, isQuotaError, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
 import { capture } from '@/plugins/sentry/capture'
 
-import { buildDigest } from './buildDigest'
+import { buildDigest, dueSections } from './buildDigest'
 
 /**
  * How many emails one run may send: this job's share of the mail plan's daily limit
@@ -114,23 +114,22 @@ export const SendDigests: TaskConfig<'sendDigests'> = {
       where: { type: { not_equals: 'inactive' } },
     })
     const queue = (docs as Manager[]).flatMap((manager) =>
-      managerRoles(manager).map((role) => ({ manager, role, withMonthly: false })),
+      managerRoles(manager).map((role) => ({ manager, role, tail: false })),
     )
     result.managers = new Set(queue.map(({ manager }) => manager)).size
 
     let reached = 0
-    for (const { manager, role, withMonthly } of queue) {
+    for (const { manager, role, tail } of queue) {
       if (result.sent >= DAILY_DIGEST_BUDGET) break
       reached += 1
       try {
-        let built = await buildDigest({ manager, req, role, runStart, withMonthly })
-        // The month's sections join an email that is going out anyway. Alone, they go to the
-        // back of the queue, behind everybody's news.
-        if (built.held && built.email) {
-          built = await buildDigest({ manager, req, role, runStart, withMonthly: true })
-        } else if (built.held) {
-          queue.push({ manager, role, withMonthly: true })
+        // A role owing nothing but its month goes to the back of the queue, behind
+        // everybody's news. Due beside news, the month rides the email going out anyway.
+        if (!tail && dueSections({ manager, role, runStart }).monthOnly) {
+          queue.push({ manager, role, tail: true })
+          continue
         }
+        const built = await buildDigest({ manager, req, role, runStart })
         result.sectionsFailed += built.failed
         if (built.email) {
           // Send first, then advance: a send failure throws, leaving the
@@ -138,7 +137,7 @@ export const SendDigests: TaskConfig<'sendDigests'> = {
           // ⚠ Undelivered is not sent: its marks stay, so nothing counts as delivered.
           if (!(await sendDigest({ manager, payload, props: built.email }))) continue
           result.sent += 1
-        } else if (!built.held) {
+        } else {
           result.quiet += 1
         }
         if (!built.advance.length) continue
