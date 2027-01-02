@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { isDue, windowStart } from '@/jobs/Digests/buildDigest'
+import { isDue, readMark, windowStart } from '@/jobs/Digests/buildDigest'
 
 const MONDAY = new Date('2026-11-02T07:00:00Z')
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Due for a section that last went out at `watermark`. */
 const due = (pace: string, now: string, watermark: null | string = null) =>
-  isDue(pace, new Date(now), watermark)
+  isDue(pace, new Date(now), readMark(watermark))
+
+/** The window a section reads from, for a section marked at `watermark`. */
+const from = (watermark: null | string, pace: string, now: Date) =>
+  windowStart(readMark(watermark), pace, now)
 
 describe('digest paces', () => {
   it('never sends Immediate, Never or a pace nothing declares', () => {
@@ -38,22 +42,32 @@ describe('digest paces', () => {
 
   it('trusts a watermark inside two periods, so a late or missed run drops nothing', () => {
     const lastMonth = new Date(MONDAY.getTime() - 31 * DAY_MS).toISOString()
-    expect(windowStart(lastMonth, 'Monthly', MONDAY).toISOString()).toBe(lastMonth)
+    expect(from(lastMonth, 'Monthly', MONDAY).toISOString()).toBe(lastMonth)
     const yesterdayLate = new Date(MONDAY.getTime() - DAY_MS - 60_000).toISOString()
-    expect(windowStart(yesterdayLate, 'Daily', MONDAY).toISOString()).toBe(yesterdayLate)
+    expect(from(yesterdayLate, 'Daily', MONDAY).toISOString()).toBe(yesterdayLate)
   })
 
   // No two runs start on the same millisecond, and a refused send leaves its mark two days old.
   it('keeps both days after one refused send, however the runs drift', () => {
     const twoRunsAgo = new Date(MONDAY.getTime() - 2 * DAY_MS - 900).toISOString()
-    expect(windowStart(twoRunsAgo, 'Daily', MONDAY).toISOString()).toBe(twoRunsAgo)
+    expect(from(twoRunsAgo, 'Daily', MONDAY).toISOString()).toBe(twoRunsAgo)
   })
 
   /** ⚠ The clamp is the point: a section back on after months must not make them all "new". */
   it('clamps to one period when the watermark is missing or older than two', () => {
     const old = new Date(MONDAY.getTime() - 70 * DAY_MS).toISOString()
-    expect(windowStart(old, 'Daily', MONDAY).getTime()).toBe(MONDAY.getTime() - DAY_MS)
-    expect(windowStart(old, 'Monthly', MONDAY).getTime()).toBe(MONDAY.getTime() - 30 * DAY_MS)
-    expect(windowStart(null, 'Weekly', MONDAY).getTime()).toBe(MONDAY.getTime() - 7 * DAY_MS)
+    expect(from(old, 'Daily', MONDAY).getTime()).toBe(MONDAY.getTime() - DAY_MS)
+    expect(from(old, 'Monthly', MONDAY).getTime()).toBe(MONDAY.getTime() - 30 * DAY_MS)
+    expect(from(null, 'Weekly', MONDAY).getTime()).toBe(MONDAY.getTime() - 7 * DAY_MS)
+  })
+
+  /**
+   * ⚠ A JSON column no validator guards. Read as `NaN`, the section was never due again:
+   * `NaN < start` is false, so nothing ever sent and nothing ever rewrote the mark.
+   */
+  it('reads an unreadable mark as no mark at all, in both readers', () => {
+    expect(readMark('not a date')).toBeNull()
+    expect(due('Monthly', '2026-12-05T07:00:00Z', 'not a date')).toBe(true)
+    expect(from('not a date', 'Daily', MONDAY).getTime()).toBe(MONDAY.getTime() - DAY_MS)
   })
 })

@@ -52,15 +52,28 @@ const PACES: Record<SummaryFrequency, { days: number; start(now: Date): Date }> 
 const paceOf = (frequency: string) => (isSummaryFrequency(frequency) ? PACES[frequency] : null)
 
 /**
+ * A stored watermark as a date, `null` where there is none or it cannot be read.
+ *
+ * ⚠ **The one place the column is parsed.** Two readers deciding separately disagreed about
+ * a mark neither could read — `isDue` saw `NaN < start` and never sent the section again,
+ * while `windowStart` clamped and would have. No validator guards a JSON column.
+ */
+export function readMark(watermark: null | string | undefined): Date | null {
+  if (!watermark) return null
+  const at = new Date(watermark)
+  return Number.isNaN(at.getTime()) ? null : at
+}
+
+/**
  * Whether a section still owes this period's send: nothing since the period began, or ever.
  *
  * ⚠ **Not "is today the anchor".** A send the daily budget held back or the mail provider
  * refused stays due the next morning, where an anchor test drops it for a month. It is also
  * what stops a retry or a second run re-sending.
  */
-export function isDue(frequency: string, now: Date, watermark: null | string | undefined): boolean {
+export function isDue(frequency: string, now: Date, watermark: Date | null): boolean {
   const start = paceOf(frequency)?.start(now)
-  return start !== undefined && (!watermark || new Date(watermark) < start)
+  return start !== undefined && (!watermark || watermark < start)
 }
 
 /**
@@ -72,14 +85,11 @@ export function isDue(frequency: string, now: Date, watermark: null | string | u
  * one missed send. Only a section turned back on after months is cut to one
  * period, or it would carry half a year of "new".
  */
-export function windowStart(
-  watermark: null | string | undefined,
-  frequency: string,
-  runStart: Date,
-): Date {
+export function windowStart(watermark: Date | null, frequency: string, runStart: Date): Date {
   const days = paceOf(frequency)?.days ?? 1
-  const mark = new Date(watermark ?? NaN)
-  return mark >= dayStart(runStart, 2 * days) ? mark : new Date(runStart.getTime() - days * DAY_MS)
+  return watermark && watermark >= dayStart(runStart, 2 * days)
+    ? watermark
+    : new Date(runStart.getTime() - days * DAY_MS)
 }
 
 /**
@@ -212,7 +222,7 @@ export async function buildDigest(args: {
   const { manager, req, role, runStart, withMonthly } = args
   const prefs = manager.notificationPreferences
   const pace = (key: NotificationKey) => notificationFrequency(prefs, key)
-  const mark = (key: NotificationKey) => manager.digestWatermarks?.[role]?.[key]
+  const mark = (key: NotificationKey) => readMark(manager.digestWatermarks?.[role]?.[key])
   // Only a row this hat is shown: a service's managers set no Statistics pace,
   // so the default must not send them one.
   const rows = new Set(notificationTypesFor([role]).map((type) => type.key))
