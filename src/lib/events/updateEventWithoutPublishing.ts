@@ -58,7 +58,11 @@ export async function updateEventWithoutPublishing(args: {
    * write landed; without an `expect` only a missing or trashed class answers `false`.
    */
   expect?: Where
-  /** `all` writes a localized field as a locale-keyed object (`address`). */
+  /**
+   * `all` writes a localized field as a locale-keyed object (`address`). ⚠ Beside a caller's own
+   * `req`, it needs `localeIsolatedReq(req)`: Payload assigns the locale onto the request it is
+   * given, for that request's whole life (`src/collections/AGENTS.md`, #609).
+   */
   locale?: 'all'
 }): Promise<boolean> {
   const { payload, id, data, context, expect, locale, req: inherited } = args
