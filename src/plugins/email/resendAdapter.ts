@@ -1,4 +1,5 @@
 import type { EmailAdapter, SendEmailOptions } from 'payload'
+import type { ErrorResponse } from 'resend'
 
 import { resendAdapter as payloadResendAdapter } from '@payloadcms/email-resend'
 
@@ -47,12 +48,23 @@ function toAddressList(
 }
 
 /**
+ * Resend's own names for a spent allowance.
+ *
+ * ⚠ **Typed against the SDK's error union**, so a rename there fails `tsc` here instead of
+ * leaving the two jobs' break quietly dead.
+ */
+const QUOTA_ERRORS = [
+  'daily_quota_exceeded',
+  'monthly_quota_exceeded',
+] as const satisfies readonly ErrorResponse['name'][]
+
+/**
  * Whether Resend refused a send because the account's daily or monthly quota is spent, so
  * every later send will be refused too. Payload's adapter keeps only Resend's error name,
  * inside the message.
  */
 export const isQuotaError = (error: unknown): boolean =>
-  error instanceof Error && /\b(daily|monthly)_quota_exceeded\b/.test(error.message)
+  error instanceof Error && QUOTA_ERRORS.some((name) => error.message.includes(name))
 
 /**
  * Production mail: Payload's own Resend adapter (`@payloadcms/email-resend`), wrapped for
