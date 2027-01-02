@@ -1,13 +1,17 @@
 /**
- * The two writes under `src/lib/atomicWrites/` (#1116).
+ * The two writes under `src/lib/atomicWrites/` (#1116), and the bookkeeping
+ * write built on the second of them (`@/lib/events/`, #1390).
  *
- * Both exist because a background writer reads a row, spends seconds sending an
- * email or rendering a page, and only then writes — so what these pin is what a
- * second writer working on the same row in that window keeps.
+ * The first two exist because a background writer reads a row, spends seconds
+ * sending an email or rendering a page, and only then writes — so what these
+ * pin is what a second writer working on the same row in that window keeps.
+ * The third guards the same row against the manager editing it, which is the
+ * same question asked of a person instead of a job.
  *
- * They are exercised here rather than in the unit lane because neither is a
- * fold: one inserts a row of its own into the log's table, and the other turns
- * on Payload re-selecting the row at write time.
+ * They are exercised here rather than in the unit lane because none is a fold:
+ * one inserts a row of its own into the log's table, the second turns on
+ * Payload re-selecting the row at write time, and the third is about which of
+ * two stored rows each write reads and leaves behind.
  */
 import type { Payload, PayloadRequest } from 'payload'
 
@@ -16,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULT_LOG_LIMIT, asLog, type LogEntry, toLogRow } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
 
@@ -238,6 +243,259 @@ describe('atomic writes', () => {
         }),
       ).toBe(true)
       expect(await stageOf(id)).toBe('reminded')
+    })
+  })
+
+  describe('updateEventWithoutPublishing', () => {
+    const DRAFT_NAME = 'Half-edited Contact'
+    const DUE = '2027-03-01T00:00:00.000Z'
+
+    /** The row Payload's unpublish overwrites, selected the way it selects it. */
+    const latestVersion = async (id: number) => {
+      const { docs } = await payload.db.findVersions<Record<string, unknown>>({
+        collection: 'events',
+        where: { parent: { equals: id } },
+        sort: '-updatedAt',
+        limit: 1,
+        pagination: false,
+      })
+      return docs[0]
+    }
+
+    const liveRow = (id: number) =>
+      payload.findByID({ collection: 'events', id, depth: 0, overrideAccess: true })
+
+    /** A live class: `testData.createEvent` opens one as a draft. */
+    const publishedEvent = async () =>
+      (await testData.createEvent(payload, { title: 'Live', _status: 'published' } as never)).id
+
+    /**
+     * A published class a manager has half-edited. One fixture entry cannot hold
+     * both states, so the pending draft is a second save rather than a seed.
+     */
+    const withPendingDraft = async (id: number, data: Record<string, unknown> = {}) => {
+      await payload.update({
+        collection: 'events',
+        id,
+        draft: true,
+        data: { contactName: DRAFT_NAME, _status: 'draft', ...data } as never,
+        context: { skipVerifyHook: true },
+        overrideAccess: true,
+      })
+      return id
+    }
+
+    it('leaves the live row published and the pending draft where it was', async () => {
+      const id = await withPendingDraft(await publishedEvent())
+      const before = await latestVersion(id)
+      expect(before?.version._status).toBe('draft')
+
+      expect(await updateEventWithoutPublishing({ payload, id, data: { nextCheckAt: DUE } })).toBe(
+        true,
+      )
+
+      const live = await liveRow(id)
+      expect(live._status).toBe('published')
+      expect(live.contactName).toBe('Test Contact')
+
+      const after = await latestVersion(id)
+      expect(after?.id).toBe(before?.id)
+      expect(after?.version._status).toBe('draft')
+      expect(after?.version.contactName).toBe(DRAFT_NAME)
+    })
+
+    // `syncEventFullness` clears the flag on a class with no limit, so `data`
+    // and the row disagree and only the row is right.
+    it('carries onto the draft what the write landed, not what it was sent', async () => {
+      const id = await withPendingDraft(await publishedEvent())
+
+      await updateEventWithoutPublishing({ payload, id, data: { registrationsFull: true } })
+
+      expect((await liveRow(id)).registrationsFull).toBe(false)
+      const after = await latestVersion(id)
+      expect(after?.version.registrationsFull).toBe(false)
+      expect(after?.version.contactName).toBe(DRAFT_NAME)
+    })
+
+    it("publishes the draft's own text afterwards, keeping the bookkeeping", async () => {
+      const id = await withPendingDraft(await publishedEvent())
+      await updateEventWithoutPublishing({ payload, id, data: { nextCheckAt: DUE } })
+
+      await payload.update({
+        collection: 'events',
+        id,
+        data: { _status: 'published' },
+        context: { skipVerifyHook: true },
+        overrideAccess: true,
+      })
+
+      const live = await liveRow(id)
+      expect(live.contactName).toBe(DRAFT_NAME)
+      expect(live.nextCheckAt).toBe(DUE)
+    })
+
+    // Its later saves live in the version row, never in the main one, so the
+    // `where` form reads the text the class was created with.
+    it('keeps the newest draft text on a class that has only ever been a draft', async () => {
+      const event = await testData.createEvent(payload, {
+        title: 'Never Published',
+        _status: 'draft',
+      } as never)
+      await withPendingDraft(event.id)
+
+      await updateEventWithoutPublishing({ payload, id: event.id, data: { nextCheckAt: DUE } })
+
+      const after = await latestVersion(event.id)
+      expect(after?.version._status).toBe('draft')
+      expect(after?.version.contactName).toBe(DRAFT_NAME)
+    })
+
+    // The community's denial is the one write that unpublishes through here.
+    it('keeps the pending draft when the write unpublishes, and restamps it', async () => {
+      const id = await withPendingDraft(await publishedEvent())
+      expect((await latestVersion(id))?.version.publicStatus).toBe('public')
+
+      await updateEventWithoutPublishing({ payload, id, data: { _status: 'draft' } })
+
+      const live = await liveRow(id)
+      expect(live._status).toBe('draft')
+      expect(live.publicStatus).toBe('draft')
+
+      const after = await latestVersion(id)
+      expect(after?.version._status).toBe('draft')
+      expect(after?.version.contactName).toBe(DRAFT_NAME)
+      // Stale at `public`, the next draft save would read the class as live
+      // still (`src/collections/Events/AGENTS.md`).
+      expect(after?.version.publicStatus).toBe('draft')
+    })
+
+    // `LocalizeEventAddress` names a street and town that the manager may be
+    // moving at the same time, so only the same place may be named over.
+    describe('an address write', () => {
+      const PLACE = {
+        mapboxId: 'urn:mbxadr:first-place',
+        street: 'Old Street 1',
+        city: 'Old Town',
+        country: 'RU',
+        latitude: 55.75,
+        longitude: 37.61,
+      }
+
+      const offlineEvent = async () =>
+        (
+          await testData.createEvent(payload, {
+            title: 'Offline',
+            _status: 'published',
+            eventType: 'offline',
+            address: PLACE,
+          } as never)
+        ).id
+
+      const draftAddress = async (id: number, address: Record<string, unknown>) =>
+        withPendingDraft(id, { address: { ...PLACE, ...address } })
+
+      const nameIt = (id: number) =>
+        updateEventWithoutPublishing({
+          payload,
+          id,
+          locale: 'all',
+          data: { address: { street: { en: 'Named Street' }, city: { en: 'Named Town' } } },
+          expect: { 'address.mapboxId': { equals: PLACE.mapboxId } },
+        })
+
+      it("names the draft's street and town while it is at the same place", async () => {
+        const id = await draftAddress(await offlineEvent(), {
+          street: 'Draft Street',
+          postCode: 'W1A 1AA',
+        })
+
+        expect(await nameIt(id)).toBe(true)
+
+        const address = (await latestVersion(id))?.version.address as Record<string, unknown>
+        expect(address.street).toMatchObject({ en: 'Named Street' })
+        expect(address.city).toMatchObject({ en: 'Named Town' })
+        // Replacing the group rather than merging into it drops these.
+        expect(address.postCode).toBe('W1A 1AA')
+        expect(address.latitude).toBe(PLACE.latitude)
+      })
+
+      it('leaves them alone once the manager has moved the class', async () => {
+        const id = await draftAddress(await offlineEvent(), {
+          mapboxId: 'urn:mbxadr:second-place',
+          street: 'Draft Street',
+          city: 'Draft Town',
+        })
+
+        expect(await nameIt(id)).toBe(true)
+
+        const address = (await latestVersion(id))?.version.address as Record<string, unknown>
+        expect(address.street).toMatchObject({ en: 'Draft Street' })
+        expect(address.city).toMatchObject({ en: 'Draft Town' })
+      })
+    })
+
+    it('leaves the version row carrying the write on a class with no pending draft', async () => {
+      const id = await publishedEvent()
+
+      await updateEventWithoutPublishing({ payload, id, data: { nextCheckAt: DUE } })
+
+      const live = await liveRow(id)
+      const after = await latestVersion(id)
+      expect(after?.version._status).toBe('published')
+      expect(after?.version.contactName).toBe(live.contactName)
+      expect(new Date(after?.version.nextCheckAt as string).toISOString()).toBe(DUE)
+    })
+
+    it('writes neither row once the expect no longer matches', async () => {
+      const id = await withPendingDraft(await publishedEvent())
+      // A stage the class was never at, which is what makes the write a lost race.
+      const watermark = (await liveRow(id)).nextCheckAt
+
+      const landed = await updateEventWithoutPublishing({
+        payload,
+        id,
+        data: { nextCheckAt: DUE },
+        expect: { verificationStage: { equals: 'escalated' } },
+      })
+
+      expect(landed).toBe(false)
+      expect((await liveRow(id)).nextCheckAt).toBe(watermark)
+      const after = await latestVersion(id)
+      expect(after?.version.contactName).toBe(DRAFT_NAME)
+    })
+
+    it('raises on a genuine failure and changes neither row', async () => {
+      const id = await withPendingDraft(await publishedEvent())
+
+      await expect(
+        updateEventWithoutPublishing({
+          payload,
+          id,
+          data: { _status: 'not-a-status' } as never,
+        }),
+      ).rejects.toThrow(/invalid/i)
+
+      expect((await liveRow(id))._status).toBe('published')
+      expect((await latestVersion(id))?.version.contactName).toBe(DRAFT_NAME)
+    })
+
+    // Two callers run inside a visitor's transaction, and a rolled-back
+    // registration must take the bookkeeping and the restore with it.
+    it("commits nothing of its own inside a caller's transaction", async () => {
+      const id = await withPendingDraft(await publishedEvent())
+      const watermark = (await liveRow(id)).nextCheckAt
+
+      const transactionID = await payload.db.beginTransaction()
+      if (transactionID === null) throw new Error('the adapter opened no transaction')
+      await updateEventWithoutPublishing({
+        payload,
+        id,
+        data: { nextCheckAt: DUE },
+        req: { payload, transactionID } as unknown as PayloadRequest,
+      })
+      await payload.db.rollbackTransaction(transactionID)
+
+      expect((await liveRow(id)).nextCheckAt).toBe(watermark)
     })
   })
 })

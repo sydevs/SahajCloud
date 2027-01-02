@@ -7,8 +7,8 @@ import type {
 
 import { APIError } from 'payload'
 
-import type { EventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
+import type { EventBookkeeping } from '@/lib/events/updateEventWithoutPublishing'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import { computeCommunityVerdict, isFeedbackOpen } from '@/lib/eventVerification/communityFeedback'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { activeRegistrationWhere } from '@/lib/registrations/active'
@@ -158,7 +158,7 @@ export const syncCommunityFeedback: CollectionAfterChangeHook = async ({
   // `overrideAccess` alone isn't enough (filterOptions still sees `req.user`).
   const systemReq = asSystemReq(req)
   const write = (data: EventBookkeeping, context?: RequestContext, expect?: Where) =>
-    updateEventBookkeeping({
+    updateEventWithoutPublishing({
       payload: req.payload,
       id: eventId,
       data,

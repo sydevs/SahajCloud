@@ -7,8 +7,8 @@ import { toLogRow } from '@/fields'
 import { ExpireEvents } from '@/jobs/ExpireEvents/ExpireEvents'
 import {
   type EventBookkeeping,
-  updateEventBookkeeping,
-} from '@/lib/events/updateEventWithoutValidation'
+  updateEventWithoutPublishing,
+} from '@/lib/events/updateEventWithoutPublishing'
 import { asNotificationLog, buildVerificationEntry } from '@/lib/eventVerification/log'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
@@ -593,7 +593,7 @@ describe('ExpireEvents job', () => {
 
   // ──────────────────────────────────────────────────────────────────────────
   // Invalid stored data (#835) — a row that fails a validator added after it
-  // was written. See `updateEventBookkeeping` for why an update re-validates it.
+  // was written. See `updateEventWithoutPublishing` for why an update re-validates it.
   // ──────────────────────────────────────────────────────────────────────────
   describe('an event whose stored data fails a field validator', () => {
     it('advances one stored without the contact an inactive event must carry', async () => {
@@ -660,7 +660,7 @@ describe('ExpireEvents job', () => {
       await storeInvalidEvent(payload, event.id, { contactPhone: null, contactEmail: null })
 
       const write = (verificationStage: string) =>
-        updateEventBookkeeping({
+        updateEventWithoutPublishing({
           payload,
           id: event.id,
           data: { verificationStage } as EventBookkeeping,
@@ -671,7 +671,7 @@ describe('ExpireEvents job', () => {
 
       // A submitted field is still validated — the stored contact above is not.
       await expect(
-        updateEventBookkeeping({
+        updateEventWithoutPublishing({
           payload,
           id: event.id,
           data: { _status: 'not-a-status' } as unknown as EventBookkeeping,

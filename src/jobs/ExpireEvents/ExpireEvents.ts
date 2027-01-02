@@ -3,7 +3,7 @@ import type { Payload, PayloadRequest, RequestContext, TaskConfig, Where } from 
 import { revalidateAtlasSidebar } from '@/lib/atlasSidebar/cache'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
 import { formatLongDate } from '@/lib/datetime'
-import { updateEventBookkeeping } from '@/lib/events/updateEventWithoutValidation'
+import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import {
   asNotificationLog,
   buildReminderEntry,
@@ -33,17 +33,17 @@ import { isEventVerificationEnabled } from './featureFlag'
 import { reminderLinks } from './verifyUrl'
 
 /**
- * The job's own name for the shared bookkeeping write. The rule it applies —
- * a derived-bookkeeping write must not re-validate stored data — and the
- * hazards it carries live on `updateEventBookkeeping` (#842).
- */
-/**
  * This job's own allowance, narrower than the shared helper's ceiling. The type
  * is what keeps a fourth field out of a write that skips validation, so it
  * stays here rather than widening to every bookkeeping writer's fields.
  */
 type BookkeepingData = Partial<Pick<Event, '_status' | 'nextCheckAt' | 'verificationStage'>>
 
+/**
+ * The job's own name for the shared bookkeeping write. The rule it applies —
+ * a derived-bookkeeping write must not re-validate stored data — and the
+ * hazards it carries live on `updateEventWithoutPublishing` (#842).
+ */
 async function updateBookkeeping(args: {
   payload: Payload
   req: PayloadRequest
@@ -52,7 +52,7 @@ async function updateBookkeeping(args: {
   expect?: Where
   context?: RequestContext
 }): Promise<boolean> {
-  return updateEventBookkeeping(args)
+  return updateEventWithoutPublishing(args)
 }
 
 /**
@@ -125,6 +125,9 @@ async function trashEvent(
   event: Event,
   now: Date,
 ): Promise<void> {
+  // `deletedAt` makes this a trash attempt, which reads the draft whichever form
+  // it takes (payloadcms/payload#19537). The row is leaving the site.
+  // eslint-disable-next-line no-restricted-syntax -- no form escapes it (#1390)
   await payload.update({
     collection: 'events',
     id: event.id,

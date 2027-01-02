@@ -27,7 +27,7 @@ export async function updateIfUnchanged(args: {
   const { payload, collection, id, expect, ...update } = args
 
   // ⚠ **`payload.update`, not the atomic `payload.db.updateOne`.** That form writes the main
-  // table alone, and both callers need what the operation carries: the `afterChange` hook
+  // table alone, and every caller needs what the operation carries: the `afterChange` hook
   // keeping an event's capacity flag in step when a registration's delivery fails, and the
   // version row an unpublish writes. Its own select-then-update stays open for milliseconds.
 

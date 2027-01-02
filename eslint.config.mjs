@@ -36,6 +36,16 @@ const NO_JSON_SCHEMA_LITERAL = {
     'Declare a JSON column with jsonField (@/fields/jsonField): it derives the uri, $id and title a hand-built jsonSchema has to repeat (src/collections/AGENTS.md).',
 }
 
+// The id form of `payload.update` bases the write on the `latest: true` version, which is a
+// manager's pending draft where there is one — so it published unsaved text and unpublished the
+// class (#1390). `draft` is what says which row a write means, so naming it opts out.
+const NO_EVENT_UPDATE_BY_ID = {
+  selector:
+    "CallExpression[callee.property.name='update'] > ObjectExpression:has(> Property[key.name='collection'][value.value='events']):has(> Property[key.name='id']):not(:has(> Property[key.name='draft']))",
+  message:
+    'Updating an event by id writes its pending draft into the live row (#1390). Bookkeeping goes through updateEventWithoutPublishing (@/lib/events/); a write that means the draft names `draft` itself.',
+}
+
 const NO_TIMEZONE_OFFSET = {
   property: 'getTimezoneOffset',
   message:
@@ -365,7 +375,7 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       ...shipped(),
-      'no-restricted-syntax': ['error', ...ZOD, NO_JSON_SCHEMA_LITERAL],
+      'no-restricted-syntax': ['error', ...ZOD, NO_JSON_SCHEMA_LITERAL, NO_EVENT_UPDATE_BY_ID],
     },
   },
   ...OWNER_BLOCKS,
@@ -375,7 +385,7 @@ export default defineConfig([
   },
   {
     files: ['src/fields/jsonField.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...ZOD] },
+    rules: { 'no-restricted-syntax': ['error', ...ZOD, NO_EVENT_UPDATE_BY_ID] },
   },
 
   // Admin component overrides (Payload CMS admin UI)
