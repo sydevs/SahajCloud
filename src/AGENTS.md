@@ -99,8 +99,10 @@ is in its own header comment; what follows is only what no single file can say.
 - **`atomicWrites/`** — the writes a background worker owes a row it read before doing slow work
   (#1116), and `session`, which runs raw SQL inside the request's own transaction for a write
   Payload's adapter cannot make safely (a region's localized `name`). They know no stage, status
-  or verdict. ⚠ `updateIfUnchanged`'s guard is optional: a caller that needs only the bulk form's
-  reads and writes takes the same path as a guarded one (#1390). No barrel.
+  or verdict. `inOwnedTransaction` and `latestVersionRow` are the two pieces such a write keeps
+  reaching for: settling only a transaction this call opened, and reading the raw version row
+  Payload's unpublish overwrites. ⚠ `updateIfUnchanged`'s guard is optional: a caller that needs
+  only the bulk form's reads and writes takes the same path as a guarded one (#1390). No barrel.
 - **`stateMachine/`** — the machinery is here and each machine's table is with its owner. ⚠ **A
   table, its conditions, its openings, a lookup and a claim — nothing else.** No actions, no
   side-effect registry, no nested states, no timers: what a move _does_ stays in the owner's own
