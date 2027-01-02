@@ -237,4 +237,4 @@ Where each lives is decided above (Payload endpoint, root-level endpoint) and in
 | `openapi.json/route.ts`               | `/api/openapi.json`               | filtered OpenAPI spec     |
 | `seed/[script]/route.ts`              | `/api/seed/:script`               | seed trigger, SSE         |
 | `webhooks/cloudflare-stream/route.ts` | `/api/webhooks/cloudflare-stream` | Cloudflare Stream webhook |
-| `webhooks/resend/route.ts`            | `/api/webhooks/resend`            | Resend bounce webhook     |
+| `webhooks/resend/route.ts`            | `/api/webhooks/resend`            | Resend delivery webhook   |

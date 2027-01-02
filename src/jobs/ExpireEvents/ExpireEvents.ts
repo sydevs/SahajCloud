@@ -27,6 +27,7 @@ import { shouldFinish } from '@/lib/schedule/scheduleStatus'
 import type { TransitionWrite } from '@/lib/stateMachine/transition'
 import { transition } from '@/lib/stateMachine/transition'
 import type { Event } from '@/payload-types'
+import { isQuotaError, MAIL_DAILY_SHARES } from '@/plugins/email'
 import { capture } from '@/plugins/sentry/capture'
 
 import { isEventVerificationEnabled } from './featureFlag'
@@ -81,6 +82,8 @@ interface ExpireResult {
   trashed: number
   /** Individual reminders delivered. */
   remindersSent: number
+  /** Due a reminder, and left for tomorrow's run by the budget or by a spent mail quota. */
+  held: number
   /** Events whose processing threw. */
   failed: number
 }
@@ -190,6 +193,12 @@ async function processEvent(args: {
         }),
       },
     })
+    return
+  }
+
+  // Still due, so tomorrow's run takes it first, and its next deadline counts from that send.
+  if (result.remindersSent >= MAIL_DAILY_SHARES.reminders) {
+    result.held++
     return
   }
 
@@ -345,6 +354,8 @@ async function dueEvents(
     // `nextCheckAt` rides along because the per-event `catch` reports it, and the event
     // itself may be exactly what failed to load.
     select: { nextCheckAt: true },
+    // Longest due first, so a class the budget held goes ahead of tonight's.
+    sort: 'nextCheckAt',
     pagination: false,
     overrideAccess: true,
     req,
@@ -379,6 +390,7 @@ export const ExpireEvents: TaskConfig<'expireEvents'> = {
     { name: 'advanced', type: 'number', required: true },
     { name: 'trashed', type: 'number', required: true },
     { name: 'remindersSent', type: 'number', required: true },
+    { name: 'held', type: 'number', required: true },
     { name: 'failed', type: 'number', required: true },
   ],
   schedule: [
@@ -396,6 +408,7 @@ export const ExpireEvents: TaskConfig<'expireEvents'> = {
       advanced: 0,
       trashed: 0,
       remindersSent: 0,
+      held: 0,
       failed: 0,
     }
 
@@ -426,6 +439,12 @@ export const ExpireEvents: TaskConfig<'expireEvents'> = {
         await processEvent({ payload, req, event, now, result })
       } catch (error) {
         result.failed++
+        // Every later send would be refused too, and the adapter has reported this one.
+        // The rest are tomorrow's, longest due first, as the budget's are.
+        if (isQuotaError(error)) {
+          result.held += due.length - result.processed
+          break
+        }
         capture({
           error,
           message: 'ExpireEvents: per-event failure — continuing',

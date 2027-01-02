@@ -12,6 +12,7 @@ import {
 import { asNotificationLog, buildVerificationEntry } from '@/lib/eventVerification/log'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
+import { MAIL_DAILY_SHARES } from '@/plugins/email'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
 import { capturedFrom, type CapturedContext } from '../utils/sentryCapture'
@@ -183,6 +184,53 @@ describe('ExpireEvents job', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+
+  it('holds the latest due past the nightly budget, and reminds them the next night', async () => {
+    const shared = {
+      manager: (await testData.createManager(payload)).id,
+      region: (await testData.createRegion(payload)).id,
+    }
+    const longDue = new Date(Date.parse(DUE) - 24 * 60 * 60 * 1000).toISOString()
+    for (let index = 0; index < MAIL_DAILY_SHARES.reminders; index += 1) {
+      await createDueEvent(payload, `Long due ${index}`, shared, longDue)
+    }
+    // Made last, so an unsorted sweep, which runs newest first, would reach it in time.
+    const held = await createDueEvent(payload, 'Just due', shared)
+
+    const firstNight = await runTask(payload)
+    expect(firstNight.remindersSent).toBe(MAIL_DAILY_SHARES.reminders)
+    expect(firstNight.held).toBeGreaterThan(0)
+    const after = await reload(payload, held.id)
+    expect(after).toMatchObject({ nextCheckAt: DUE, verificationStage: 'verified' })
+
+    await runTask(payload)
+    expect((await reload(payload, held.id)).verificationStage).toBe('reminded')
+  })
+
+  /**
+   * 2027-01-01: once the allowance was gone every later refusal reported itself, one entry
+   * per class still due. `sendNotification` swallowed it, so no caught error ever reached
+   * the sweep to stop it.
+   */
+  it('stops on a spent mail quota and leaves the rest for tomorrow', async () => {
+    const shared = {
+      manager: (await testData.createManager(payload)).id,
+      region: (await testData.createRegion(payload)).id,
+    }
+    for (const title of ['Quota 1', 'Quota 2', 'Quota 3']) {
+      await createDueEvent(payload, title, shared)
+    }
+    const sendEmail = vi
+      .spyOn(payload, 'sendEmail')
+      .mockRejectedValue(new Error('Error sending email: 429 daily_quota_exceeded - Spent.'))
+    onTestFinished(() => sendEmail.mockRestore())
+
+    const result = await runTask(payload)
+
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({ failed: 1, remindersSent: 0 })
+    expect(result.held).toBeGreaterThanOrEqual(2)
   })
 
   // Publish side effects (#603): finishing must NOT unpublish, because a finished event's Atlas
@@ -755,6 +803,7 @@ describe('ExpireEvents job', () => {
         advanced: 0,
         trashed: 0,
         remindersSent: 0,
+        held: 0,
         failed: 0,
       })
       expect(sendEmail).not.toHaveBeenCalled()

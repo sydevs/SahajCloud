@@ -8,12 +8,16 @@ import { pickChannel } from '@/lib/notifications'
 import { managerRoles } from '@/lib/notifications/managerRoles'
 import { headerDisplayName, stripNewlines } from '@/lib/utilities/emailSafeText'
 import type { DigestWatermarks, Manager, TaskSendDigests } from '@/payload-types'
-import { getEmailBrand, MANAGER_EMAIL_FROM, renderEmail } from '@/plugins/email'
+import {
+  getEmailBrand,
+  isQuotaError,
+  MAIL_DAILY_SHARES,
+  MANAGER_EMAIL_FROM,
+  renderEmail,
+} from '@/plugins/email'
 import { capture } from '@/plugins/sentry/capture'
 
-import { buildDigest } from './buildDigest'
-
-const PAGINATION_LIMIT = 200
+import { buildDigest, dueSections } from './buildDigest'
 
 /**
  * Send one role's digest, its subject the role's heading then the summary line,
@@ -77,6 +81,8 @@ export const SendDigests: TaskConfig<'sendDigests'> = {
     { name: 'quiet', type: 'number', required: true },
     { name: 'sectionsFailed', type: 'number', required: true },
     { name: 'failed', type: 'number', required: true },
+    /** Roles left for tomorrow's run, by the budget or by a spent mail quota. */
+    { name: 'held', type: 'number', required: true },
   ],
   schedule: [{ cron: '0 7 * * *', queue: 'nightly' }],
   handler: async ({ req }) => {
@@ -84,85 +90,89 @@ export const SendDigests: TaskConfig<'sendDigests'> = {
     const runStart = runClock(req)
     const result: TaskSendDigests['output'] = {
       failed: 0,
+      held: 0,
       managers: 0,
       quiet: 0,
       sectionsFailed: 0,
       sent: 0,
     }
 
-    // Managers are staff — a bounded set — so the run scans them and reads
+    // Managers are staff — a bounded set — so the run reads them all, and
     // each one's paces in memory rather than querying inside the preferences
     // JSON, which no index reaches.
-    let page = 1
-    let hasNextPage = true
-    while (hasNextPage) {
-      const batch = await payload.find({
-        collection: 'managers',
-        depth: 0,
-        // The two Atlas roles are derived from these joins, which an ordinary
-        // read carries (`docs/rules/access.md`). `joins` stays default because
-        // `virtualRoles` reads only whether `docs` is non-empty.
-        limit: PAGINATION_LIMIT,
-        overrideAccess: true,
-        page,
-        req,
-        where: { type: { not_equals: 'inactive' } },
-      })
+    const { docs } = await payload.find({
+      collection: 'managers',
+      depth: 0,
+      // The two Atlas roles are derived from these joins, which an ordinary
+      // read carries (`docs/rules/access.md`). `joins` stays default because
+      // `virtualRoles` reads only whether `docs` is non-empty.
+      overrideAccess: true,
+      pagination: false,
+      req,
+      where: { type: { not_equals: 'inactive' } },
+    })
+    const queue = (docs as Manager[]).flatMap((manager) =>
+      managerRoles(manager).map((role) => ({ manager, role, tail: false })),
+    )
+    result.managers = new Set(queue.map(({ manager }) => manager)).size
 
-      for (const manager of batch.docs as Manager[]) {
-        const roles = managerRoles(manager)
-        if (!roles.length) continue
-        result.managers += 1
-
-        for (const role of roles) {
-          try {
-            const built = await buildDigest({ manager, req, role, runStart })
-            result.sectionsFailed += built.failed
-            if (built.email) {
-              // Send first, then advance: a send failure throws, leaving the
-              // marks where they were so the whole window retries next run.
-              // ⚠ Undelivered is not sent: its marks stay, so nothing counts as delivered.
-              if (!(await sendDigest({ manager, payload, props: built.email }))) continue
-              result.sent += 1
-            } else {
-              result.quiet += 1
-            }
-            if (!built.advance.length) continue
-
-            const marks = manager.digestWatermarks ?? {}
-            const at = runStart.toISOString()
-            const next: NonNullable<DigestWatermarks> = {
-              ...marks,
-              [role]: { ...marks[role], ...Object.fromEntries(built.advance.map((k) => [k, at])) },
-            }
-            // ⚠ `payload.db.updateOne`, never `update`: bookkeeping on someone
-            // else's row, which must not run their hooks or re-validate legacy
-            // data — and which `access.update: () => false` on the column
-            // exists to stop the manager themselves doing.
-            await payload.db.updateOne({
-              collection: 'managers',
-              data: { digestWatermarks: next },
-              id: manager.id,
-              req: undefined,
-            })
-            // ⚠ Kept in step on the loaded row, so the next role merges into
-            // these marks rather than writing its own over them.
-            manager.digestWatermarks = next
-          } catch (error) {
-            result.failed += 1
-            capture({
-              error,
-              message: 'SendDigests: per-role failure — continuing',
-              extra: { managerId: manager.id, role },
-              logger: payload.logger,
-            })
-          }
+    let reached = 0
+    for (const { manager, role, tail } of queue) {
+      if (result.sent >= MAIL_DAILY_SHARES.digests) break
+      reached += 1
+      try {
+        // A role owing nothing but its month goes to the back of the queue, behind
+        // everybody's news. Due beside news, the month rides the email going out anyway.
+        if (!tail && dueSections({ manager, role, runStart }).monthOnly) {
+          queue.push({ manager, role, tail: true })
+          continue
         }
-      }
+        const built = await buildDigest({ manager, req, role, runStart })
+        result.sectionsFailed += built.failed
+        if (built.email) {
+          // Send first, then advance: a send failure throws, leaving the
+          // marks where they were so the whole window retries next run.
+          // ⚠ Undelivered is not sent: its marks stay, so nothing counts as delivered.
+          if (!(await sendDigest({ manager, payload, props: built.email }))) continue
+          result.sent += 1
+        } else {
+          result.quiet += 1
+        }
+        if (!built.advance.length) continue
 
-      hasNextPage = batch.hasNextPage
-      page++
+        const marks = manager.digestWatermarks ?? {}
+        const at = runStart.toISOString()
+        const next: NonNullable<DigestWatermarks> = {
+          ...marks,
+          [role]: { ...marks[role], ...Object.fromEntries(built.advance.map((k) => [k, at])) },
+        }
+        // ⚠ `payload.db.updateOne`, never `update`: bookkeeping on someone
+        // else's row, which must not run their hooks or re-validate legacy
+        // data — and which `access.update: () => false` on the column
+        // exists to stop the manager themselves doing.
+        await payload.db.updateOne({
+          collection: 'managers',
+          data: { digestWatermarks: next },
+          id: manager.id,
+          req: undefined,
+          returning: false,
+        })
+        // ⚠ Kept in step on the loaded row, so the next role merges into
+        // these marks rather than writing its own over them.
+        manager.digestWatermarks = next
+      } catch (error) {
+        result.failed += 1
+        // Every later send would be refused too, and the adapter has reported this one.
+        if (isQuotaError(error)) break
+        capture({
+          error,
+          message: 'SendDigests: per-role failure — continuing',
+          extra: { managerId: manager.id, role },
+          logger: payload.logger,
+        })
+      }
     }
+    result.held = queue.length - reached
 
     payload.logger.info({ msg: 'SendDigests complete', ...result })
     return { output: result }

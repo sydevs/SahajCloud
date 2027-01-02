@@ -42,6 +42,17 @@ Every failure path captures to Sentry, then throws, so a caller can tell "not se
 
 ⚠ **The capture carries nothing from the message** — no recipient, no subject. A contact send carries a viewer-authored subject, and `user-submissions` is kept out of every project because it holds personal data; copying it into a third-party error tracker would widen where that data lives. The pino line beside each capture already has the detail.
 
+### The plan's daily limit covers sign-in links too, so the bulk jobs ration themselves
+
+Resend's free plan sends 100 emails a day, reset at midnight UTC. On 2027-01-01 the month's 674 digests went out at once, and nobody could sign in until the next day. So the two jobs that send in bulk each have a share (owner decisions, 2027-01-01), and the rest is for mail somebody is waiting for:
+
+- `MAIL_DAILY_SHARES.reminders` — the classes due a verification reminder. Every later deadline counts from the real send, so one held back loses no time.
+- `MAIL_DAILY_SHARES.digests` — every digest one run sends, so a month's take about ten days. The queue puts everybody's news first, so what waits is the month's.
+
+⚠ **A spent allowance ends a bulk run**, in both jobs: `isQuotaError` says so from the message Payload's adapter builds, and `sendNotification` rethrows that one refusal rather than logging it per recipient. What the run did not reach is tomorrow's, counted as `held`.
+
+⚠ **One object owns the split** (`src/plugins/email/dailyShares.ts`), because the two jobs never read each other: a third bulk sender takes its share from there, and a raised plan raises every share together.
+
 ### What the wrapper adds to the mapping
 
 - `replyTo` is flattened to strings first, through `headerDisplayName`, because Payload's adapter keeps only an `Address`'s `address`. The name is quoted when it holds an RFC 5322 specials character — a region manager named `Patil, Rohan` would otherwise be two addresses. An entry with no `address` is dropped with a warning: nodemailer 10 made that field optional.
@@ -240,7 +251,7 @@ There is no "Confirm your email" step (owner decision, 2026-12-04). `_verified` 
 
 ### A permanent bounce flags the address and tells someone who can fix it
 
-Resend posts each delivery event to `POST /api/webhooks/resend`, checked with the SDK's own verifier. A permanent `email.bounced` reaches `recordEmailBounce` (`src/plugins/email/emailBounce.ts`), which stamps the manager's `emailBouncedAt` and sends `BounceNoticeEmail` about everything they look after now: to the nearest region manager for Atlas work — unless that manager's own address still bounces — else support, pages included (owner decisions, 2026-12-04 and 2026-12-07). Whichever email bounced, the address is bad for all of it. Every other event is answered 200 and ignored.
+Resend posts each delivery event to `POST /api/webhooks/resend`, checked with the SDK's own verifier. A permanent `email.bounced` reaches `recordEmailBounce` (`src/plugins/email/emailBounce.ts`), which stamps the manager's `emailBouncedAt` and sends `BounceNoticeEmail` about everything they look after now: to the nearest region manager for Atlas work — unless that manager's own address still bounces — else support, pages included (owner decisions, 2026-12-04 and 2026-12-07). Whichever email bounced, the address is bad for all of it. `email.failed` is reported to Sentry: Resend can accept a send and then refuse it, so the caller already recorded it as delivered. Every other event is answered 200 and ignored.
 
 - ⚠ **Announced once per flagging, and Resend retries a 500**, so the stamp is claimed first by a conditional UPDATE and given back only when no notice was sent at all — a retry must not announce again to whoever the first attempt reached. A redelivery announces nothing.
 - ⚠ **"Does this address still bounce?" has one answer**, `hasBouncedEmail` (`src/lib/notifications/emailBounced.ts`): the stamp is set, and no `lastLoginAt` sits at or after it. The contacts table, the region-manager skip above and the claim all read it. A second reader answering from the raw stamp sent a region's notices to support for good, and swallowed the next bounce.

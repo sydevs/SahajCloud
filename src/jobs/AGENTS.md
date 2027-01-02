@@ -43,9 +43,11 @@ monthly` only drains a row already past its `waitUntil`.
 - **`SendDigests`** (#1070) — one email per manager **per role**, carrying only the sections whose
   own notification pace is due that morning. ⚠ **One schedule, not three.** Daily, Weekly and
   Monthly are decided from the run's own clock (`PACES` in `src/jobs/Digests/buildDigest.ts`),
-  because three schedules would send three emails to one manager on a Monday the 1st. A "new
-  since" section reads from `Managers.digestWatermarks`, which the run advances per role and key —
-  so a retry re-sends nothing.
+  because three schedules would send three emails to one manager on a Monday the 1st. ⚠ **Due means
+  not sent yet this period, never "today is the 1st"**: a month's digests go out over several
+  mornings (`docs/rules/email.md`, the daily limit). A "new since" section reads from
+  `Managers.digestWatermarks`, which the run advances per role and key — so a retry re-sends
+  nothing.
 - **`RecordAtlasSnapshot`** — the only history a stage count has, since the stage is overwritten in
   place on the event, so it is what a dashboard tile's "+X in 30 days" line compares against. ⚠ **A
   tile shows no change line at all with no snapshot that old**, never "+0": a freshly deployed

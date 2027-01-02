@@ -537,14 +537,14 @@ and Sentry for new errors, and watch Postgres and R2 usage.
 
 ## Cost Monitoring
 
-| Service   | Plan             | Expected cost |
-| --------- | ---------------- | ------------- |
-| Railway   | Standard usage   | $5–20/month   |
-| Postgres  | Railway built-in | included      |
-| R2        | 10GB+ storage    | $1–5/month    |
-| Resend    | 3k emails/month  | $0/month      |
-| Sentry    | Free tier        | $0/month      |
-| **Total** |                  | **$6–25/mo**  |
+| Service   | Plan                  | Expected cost |
+| --------- | --------------------- | ------------- |
+| Railway   | Standard usage        | $5–20/month   |
+| Postgres  | Railway built-in      | included      |
+| R2        | 10GB+ storage         | $1–5/month    |
+| Resend    | 3k a month, 100 a day | $0/month      |
+| Sentry    | Free tier             | $0/month      |
+| **Total** |                       | **$6–25/mo**  |
 
 Railway bills per-minute resource usage (CPU, memory, bandwidth). Production typically runs
 $10–15/month. Watch usage in the Railway dashboard (resource usage, Postgres disk, deploy

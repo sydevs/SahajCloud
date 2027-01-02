@@ -5,7 +5,8 @@
  * Templates live in `src/emails/`; all email glue lives here in the plugin.
  */
 
-export { resendAdapter } from './resendAdapter'
+export { MAIL_DAILY_SHARES } from './dailyShares'
+export { isQuotaError, resendAdapter } from './resendAdapter'
 export { buildSmtpTransportOptions, warnEmailDisabled } from './smtp'
 
 export { renderEmail } from './render'
