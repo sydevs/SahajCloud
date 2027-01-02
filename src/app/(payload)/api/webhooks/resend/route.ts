@@ -1,10 +1,11 @@
 /**
  * POST /api/webhooks/resend
  *
- * Resend's delivery events. Only a permanent bounce does anything: it flags the
- * manager's address and, for a responsibility email, tells someone who can
- * correct it (`recordEmailBounce`). Only production subscribes, so elsewhere
- * the route answers 503 for want of a secret.
+ * Resend's delivery events. A permanent bounce flags the manager's address and,
+ * for a responsibility email, tells someone who can correct it
+ * (`recordEmailBounce`). A send that fails after Resend accepted it is reported.
+ * Only production subscribes, so elsewhere the route answers 503 for want of a
+ * secret.
  *
  * Verification and parsing live in `src/plugins/email/resendWebhook.ts`.
  */
