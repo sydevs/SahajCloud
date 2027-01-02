@@ -52,44 +52,34 @@ const PACES: Record<SummaryFrequency, { days: number; start(now: Date): Date }> 
 const paceOf = (frequency: string) => (isSummaryFrequency(frequency) ? PACES[frequency] : null)
 
 /**
- * Whether a section still owes this period's send: nothing has gone out since the period began.
+ * Whether a section still owes this period's send: nothing since the period began, or ever.
  *
  * ⚠ **Not "is today the anchor".** A send the daily budget held back or the mail provider
  * refused stays due the next morning, where an anchor test drops it for a month. It is also
  * what stops a retry or a second run re-sending.
- *
- * With no watermark, an account made inside the period waits for the next one, unless the
- * period begins today.
  */
-export function isDue(
-  frequency: string,
-  now: Date,
-  { createdAt, watermark }: { createdAt: string; watermark: null | string | undefined },
-): boolean {
+export function isDue(frequency: string, now: Date, watermark: null | string | undefined): boolean {
   const start = paceOf(frequency)?.start(now)
-  if (!start) return false
-  if (watermark) return new Date(watermark) < start
-  return start.getTime() === dayStart(now).getTime() || new Date(createdAt) < start
+  return start !== undefined && (!watermark || new Date(watermark) < start)
 }
 
 /**
  * The start of a pace's window: the watermark, or one period back when there is
  * none or it is more than two periods old.
  *
- * ⚠ **The watermark is trusted inside two periods**, so a late or missed run
- * still covers everything since the last send. Only a section turned back on
- * after months is cut to one period, or it would carry half a year of "new".
+ * ⚠ **The watermark is trusted inside two periods, counted in days**: a run
+ * starting milliseconds later than the last would otherwise drop a day after
+ * one missed send. Only a section turned back on after months is cut to one
+ * period, or it would carry half a year of "new".
  */
 export function windowStart(
   watermark: null | string | undefined,
   frequency: string,
   runStart: Date,
 ): Date {
-  const period = (paceOf(frequency)?.days ?? 1) * DAY_MS
+  const days = paceOf(frequency)?.days ?? 1
   const mark = new Date(watermark ?? NaN)
-  return mark.getTime() > runStart.getTime() - 2 * period
-    ? mark
-    : new Date(runStart.getTime() - period)
+  return mark >= dayStart(runStart, 2 * days) ? mark : new Date(runStart.getTime() - days * DAY_MS)
 }
 
 /**
@@ -124,6 +114,8 @@ export interface BuiltDigest {
   email: DigestEmailProps | null
   /** Sections whose own query threw, counted and left out. */
   failed: number
+  /** Whether `withMonthly: false` left out a section that is due. */
+  held: boolean
 }
 
 /** Pills a home draws that an email must still draw as something. */
@@ -224,10 +216,13 @@ export async function buildDigest(args: {
   // Only a row this hat is shown: a service's managers set no Statistics pace,
   // so the default must not send them one.
   const rows = new Set(notificationTypesFor([role]).map((type) => type.key))
-  const due = (key: NotificationKey) =>
-    rows.has(key) &&
-    (withMonthly || pace(key) !== 'Monthly') &&
-    isDue(pace(key), runStart, { createdAt: manager.createdAt, watermark: mark(key) })
+  let held = false
+  const due = (key: NotificationKey) => {
+    if (!rows.has(key) || !isDue(pace(key), runStart, mark(key))) return false
+    if (withMonthly || pace(key) !== 'Monthly') return true
+    held = true
+    return false
+  }
   /** A section's "new since" bound: its watermark, or one period back. */
   const since = (key: NotificationKey) => windowStart(mark(key), pace(key), runStart)
 
@@ -323,7 +318,9 @@ export async function buildDigest(args: {
   }
 
   // Nothing to say is not an email.
-  if (!statistics.length && !openItems && !registrations) return { advance, email: null, failed }
+  if (!statistics.length && !openItems && !registrations) {
+    return { advance, email: null, failed, held }
+  }
 
   return {
     advance,
@@ -341,5 +338,6 @@ export async function buildDigest(args: {
       summary: parts.join(' · '),
     },
     failed,
+    held,
   }
 }

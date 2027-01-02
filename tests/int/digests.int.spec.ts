@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { DAILY_DIGEST_BUDGET, SendDigests } from '@/jobs/Digests/SendDigests'
 import { EMPTY_PAGE_RECORD } from '@/lib/clients/verification'
+import { addDays } from '@/lib/eventVerification/periods'
 import { withActor } from '@/lib/stateMachine/actor'
 import type { UserSubmission } from '@/payload-types'
 
@@ -636,7 +637,7 @@ describe('SendDigests job', () => {
    */
   describe('the daily budget', () => {
     const first = firstOfMonthOnOrAfter(firstOfMonthOnOrAfter(new Date()))
-    const nextDay = new Date(first.getTime() + 24 * 60 * 60 * 1000)
+    const nextDay = addDays(first, 1)
     const monthlyOnly = {
       event_registration: { frequency: 'Never', method: '' },
       new_proposals: { frequency: 'Never', method: '' },
@@ -655,7 +656,8 @@ describe('SendDigests job', () => {
         .mockRejectedValue(new Error('Error sending email: 429 daily_quota_exceeded - Spent.'))
 
       const output = await runDigests(payload, first)
-      expect(output).toMatchObject({ failed: 1, sent: 0, stoppedBy: 'quota' })
+      expect(output).toMatchObject({ failed: 1, sent: 0 })
+      expect(output.held).toBeGreaterThan(0)
       expect(send).toHaveBeenCalledTimes(1)
       send.mockRestore()
 
@@ -664,7 +666,7 @@ describe('SendDigests job', () => {
     })
 
     it('sends sign-ups first, holds the month’s digests past the budget, then catches up', async () => {
-      // Oldest, and the scan runs newest first: without a pass of its own this
+      // Oldest, and the run reads newest first: queued with the month's digests, this
       // sign-up would be reached only after the budget was gone.
       const managerId = await createManager('news@example.com', {
         ...monthlyOnly,
@@ -683,7 +685,8 @@ describe('SendDigests job', () => {
 
       emailAdapter.clearCapturedEmails()
       const output = await runDigests(payload, month)
-      expect(output).toMatchObject({ sent: DAILY_DIGEST_BUDGET, stoppedBy: 'budget' })
+      expect(output).toMatchObject({ failed: 0, sent: DAILY_DIGEST_BUDGET })
+      expect(output.held).toBeGreaterThan(0)
       // One email, with the month's statistics in it rather than in a second.
       const news = emailsTo('news@example.com')
       expect(news).toHaveLength(1)
@@ -691,11 +694,11 @@ describe('SendDigests job', () => {
       const firstDay = capturedFor('held-').length
       expect(firstDay).toBeLessThan(DAILY_DIGEST_BUDGET)
 
-      await runDigests(payload, new Date(month.getTime() + 24 * 60 * 60 * 1000))
+      await runDigests(payload, addDays(month, 1))
       const recipients = capturedFor('held-').map((email) => String(email.to))
       expect(recipients).toHaveLength(DAILY_DIGEST_BUDGET)
       expect(new Set(recipients).size).toBe(DAILY_DIGEST_BUDGET)
       expect(emailsTo('news@example.com')).toHaveLength(1)
-    }, 120_000)
+    })
   })
 })

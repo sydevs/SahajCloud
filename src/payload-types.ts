@@ -11676,6 +11676,7 @@ export interface TaskExpireEvents {
     advanced: number;
     trashed: number;
     remindersSent: number;
+    held: number;
     failed: number;
   };
 }
@@ -11763,7 +11764,7 @@ export interface TaskSendDigests {
     quiet: number;
     sectionsFailed: number;
     failed: number;
-    stoppedBy?: string | null;
+    held: number;
   };
 }
 /**

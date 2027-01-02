@@ -12,7 +12,7 @@ vi.mock('@/plugins/sentry/capture', () => ({ capture }))
 
 const { serverEnv } = await import('@/lib/env')
 const { getEmailBrand } = await import('@/plugins/email/brand')
-const { resendAdapter } = await import('@/plugins/email/resendAdapter')
+const { isQuotaError, resendAdapter } = await import('@/plugins/email/resendAdapter')
 const { MANAGER_EMAIL_FROM, USER_EMAIL_FROM } = await import('@/plugins/email/senders')
 
 const env = serverEnv as { RESEND_API_KEY?: string }
@@ -103,6 +103,22 @@ describe('resendAdapter failures', () => {
     await expect(buildAdapter().sendEmail(baseMessage)).rejects.toThrow()
 
     expect(capture).toHaveBeenCalledTimes(1)
+  })
+
+  // The digest run stops on this, and reads it out of the official adapter's own wording.
+  it.each([
+    ['daily_quota_exceeded', true],
+    ['monthly_quota_exceeded', true],
+    ['rate_limit_exceeded', false],
+  ])('tells a spent quota from any other refusal: %s', async (name, spent) => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ message: 'No.', name, statusCode: 429 }), { status: 429 }),
+    )
+    const error = await buildAdapter()
+      .sendEmail(baseMessage)
+      .catch((thrown: unknown) => thrown)
+
+    expect(isQuotaError(error)).toBe(spent)
   })
 })
 

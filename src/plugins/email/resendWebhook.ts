@@ -51,9 +51,9 @@ function verifyDelivery(
 }
 
 /**
- * Verify and read one delivery. A late failure is reported; everything else but a
- * permanent bounce is answered 200 and ignored, so Resend stops retrying it. A verified body is Resend's
- * own, so it is read as the SDK types it.
+ * Verify and read one delivery. A late failure is reported, and everything else but a
+ * permanent bounce is answered 200 and ignored, so Resend stops retrying it. A
+ * verified body is Resend's own, so it is read as the SDK types it.
  *
  * ⚠ **A throw from `onBounce` answers 500**, so Resend retries the delivery.
  * `onBounce` must therefore be safe to run twice for one bounce

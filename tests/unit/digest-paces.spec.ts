@@ -5,11 +5,9 @@ import { isDue, windowStart } from '@/jobs/Digests/buildDigest'
 const MONDAY = new Date('2026-11-02T07:00:00Z')
 const DAY_MS = 24 * 60 * 60 * 1000
 
-const LONG_AGO = '2026-01-01T00:00:00.000Z'
-
-/** Due for an account made long ago, whose section last went out at `watermark`. */
-const due = (pace: string, now: string, watermark: null | string = null, createdAt = LONG_AGO) =>
-  isDue(pace, new Date(now), { createdAt, watermark })
+/** Due for a section that last went out at `watermark`. */
+const due = (pace: string, now: string, watermark: null | string = null) =>
+  isDue(pace, new Date(now), watermark)
 
 describe('digest paces', () => {
   it('never sends Immediate, Never or a pace nothing declares', () => {
@@ -34,11 +32,8 @@ describe('digest paces', () => {
     expect(due('Monthly', '2026-12-01T07:00:00Z', '2026-11-12T07:00:00Z')).toBe(true)
   })
 
-  it('starts a new account on the next anchor, not the morning after it was made', () => {
-    const made = '2026-12-04T10:00:00.000Z'
-    expect(due('Monthly', '2026-12-05T07:00:00Z', null, made)).toBe(false)
-    expect(due('Monthly', '2027-01-02T07:00:00Z', null, made)).toBe(true)
-    expect(due('Daily', '2026-12-04T11:00:00Z', null, made)).toBe(true)
+  it.each(['Daily', 'Weekly', 'Monthly'])('sends a first %s section the next morning', (pace) => {
+    expect(due(pace, '2026-12-05T07:00:00Z')).toBe(true)
   })
 
   it('trusts a watermark inside two periods, so a late or missed run drops nothing', () => {
@@ -46,6 +41,12 @@ describe('digest paces', () => {
     expect(windowStart(lastMonth, 'Monthly', MONDAY).toISOString()).toBe(lastMonth)
     const yesterdayLate = new Date(MONDAY.getTime() - DAY_MS - 60_000).toISOString()
     expect(windowStart(yesterdayLate, 'Daily', MONDAY).toISOString()).toBe(yesterdayLate)
+  })
+
+  // No two runs start on the same millisecond, and a refused send leaves its mark two days old.
+  it('keeps both days after one refused send, however the runs drift', () => {
+    const twoRunsAgo = new Date(MONDAY.getTime() - 2 * DAY_MS - 900).toISOString()
+    expect(windowStart(twoRunsAgo, 'Daily', MONDAY).toISOString()).toBe(twoRunsAgo)
   })
 
   /** ⚠ The clamp is the point: a section back on after months must not make them all "new". */
