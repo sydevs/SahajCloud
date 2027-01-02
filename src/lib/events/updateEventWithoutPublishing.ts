@@ -141,10 +141,19 @@ async function restorePendingDraft(args: {
   const overlay: Record<string, unknown> = {}
 
   for (const key of sent) {
-    // The draft stays a draft; `address` merges rather than replaces, and may decline.
+    // The draft stays a draft.
     if (key === '_status') continue
-    const value = key === 'address' ? namedPlace(draft.address, written.address) : written[key]
-    if (value !== undefined) overlay[key] = value
+    if (key === 'address') {
+      const into = draft.address as Record<string, unknown> | null | undefined
+      const from = written.address as Record<string, unknown> | null | undefined
+      // A different `mapboxId` means the manager moved the class while the geocode was in
+      // flight, so those names belong to the old place. Merging rather than replacing keeps
+      // the draft's own coordinates, postcode and venue name.
+      if (into && from && into.mapboxId === from.mapboxId)
+        overlay.address = { ...into, street: from.street, city: from.city }
+      continue
+    }
+    if (written[key] !== undefined) overlay[key] = written[key]
   }
 
   // A draft over a live row reports the live row's visibility, which is what the
@@ -163,18 +172,4 @@ async function restorePendingDraft(args: {
       version: { ...draft, ...overlay },
     },
   })
-}
-
-/**
- * The draft's own address carrying the street and town the write named, or nothing.
- *
- * A different `mapboxId` means the manager moved the class while the geocode was in flight, so
- * those names belong to the old place. Merging rather than replacing keeps the draft's own
- * coordinates, postcode and venue name.
- */
-function namedPlace(draft: unknown, written: unknown): Record<string, unknown> | undefined {
-  const into = draft as Record<string, unknown> | null | undefined
-  const from = written as Record<string, unknown> | null | undefined
-  if (!into || !from || into.mapboxId !== from.mapboxId) return undefined
-  return { ...into, street: from.street, city: from.city }
 }
