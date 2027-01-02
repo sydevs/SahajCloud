@@ -551,6 +551,13 @@ describe('syncCommunityFeedback', () => {
         }),
       ),
       findByID: vi.fn().mockResolvedValue({ id: 7, verificationStage: stage, systemMeta: {} }),
+      // The write owns a transaction and snapshots the class's newest version,
+      // so that a manager's pending draft survives it (#1390). Neither is this
+      // spec's subject: no transaction, and no version to put back.
+      db: {
+        beginTransaction: vi.fn(async () => null),
+        findVersions: vi.fn(async () => ({ docs: [] })),
+      },
     } as unknown as Payload
 
     await syncCommunityFeedback({

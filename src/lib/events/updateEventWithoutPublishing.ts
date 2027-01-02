@@ -7,8 +7,8 @@ import type { LocalizedText } from '@/lib/locales'
 import type { Event } from '@/payload-types'
 
 /**
- * The ceiling on what a bookkeeping write may touch — the union across all
- * three writers. It is not any one caller's allowance: each narrows `data` to
+ * The ceiling on what a bookkeeping write may touch — the union across every
+ * writer. It is not any one caller's allowance: each narrows `data` to
  * the fields it owns, so a write skipping validation cannot reach a field its
  * caller has no business touching.
  */
@@ -103,8 +103,8 @@ export async function updateEventWithoutPublishing(args: {
       unpublishAllLocales: true,
       // No caller wants the updated doc, and the default depth is 2 — so the
       // post-write afterRead would populate `region`, `manager`, `submitter` and
-      // up to seven `images` per write, then discard them. Two of the three
-      // callers run inside a visitor's transaction.
+      // up to seven `images` per write, then discard them. Two callers run
+      // inside a visitor's transaction.
       depth: 0,
       req,
     })
@@ -161,9 +161,11 @@ async function restorePendingDraft(args: {
   const { payload, id, req, pending, sent } = args
 
   const after = await latestVersion(payload, id, req)
-  // The write landed, so Payload has just written this row. Rolling the write
-  // back beats committing it over a draft this call can no longer put back.
-  if (!after) throw new Error(`Event ${id} lost its version row mid-write`)
+  // The write overwrites the row snapshotted above (`updateLatestVersion.js`).
+  // Another row means it appended one instead, leaving the draft where it was —
+  // which is how this goes quiet rather than wrong when Payload's v5 `update`
+  // lands and the restore is retired.
+  if (after?.id !== pending.id) return
 
   const written = after.version
   const draft = pending.version
