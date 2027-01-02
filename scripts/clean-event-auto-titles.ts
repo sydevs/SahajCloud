@@ -18,10 +18,10 @@ import { createLocalReq } from 'payload'
 
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
+import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 import { isAutoFilledTitle } from '../src/lib/eventQuality'
 import { resolveTitleTemplates } from '../src/lib/eventTitle/autoTitle'
 import { localeForLanguage } from '../src/lib/locales'
-import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
   loadEnvFiles()
@@ -103,6 +103,7 @@ async function main(): Promise<void> {
             ),
           }
         : {}
+      // eslint-disable-next-line no-restricted-syntax -- it re-saves editor content, so it must validate, and the loop above leaves a class whose latest version is a draft alone
       await payload.update({
         collection: 'events',
         id: plan.id,

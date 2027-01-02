@@ -436,6 +436,18 @@ export default defineConfig([
     rules: { 'no-console': 'off' },
   },
 
+  // ⚠ Its own block rather than a second glob on the `src/**` one: that block also carries
+  // `shipped()`, and OWNED's bans deliberately stop short of scripts. `no-restricted-syntax`
+  // is restated whole, since flat config replaces a rule's options.
+  {
+    files: ['scripts/**/*.{ts,mjs,cjs}'],
+    rules: {
+      // A script is a CLI: printing is its output.
+      'no-console': 'off',
+      'no-restricted-syntax': ['error', ...SHIPPED_SYNTAX],
+    },
+  },
+
   // Seeds: turn off rules for external data scripts. They run only in
   // development, never in production.
   {
@@ -485,7 +497,9 @@ export default defineConfig([
     'build/',
     'coverage/',
     'src/migrations/',
-    'scripts/',
+    // ⚠ Only this file: eslint-config-next registers no plugin for a `.cjs`, so linting
+    // one fails the whole run with an unresolved `jsx-a11y`.
+    'scripts/postinstall.cjs',
     // Auto-generated files
     'src/payload-types.ts',
     'src/payload-generated-schema.ts',

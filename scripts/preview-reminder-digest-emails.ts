@@ -8,16 +8,15 @@
  *   pnpm tsx scripts/preview-reminder-digest-emails.ts
  */
 
-import type { DigestEmailProps, DigestRegistrationGroup, ItemTableRow } from '@/emails/DigestEmail'
-import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
-import type { LocaleCode } from '@/lib/locales'
-import type { Event, Manager } from '@/payload-types'
-
 import { Temporal } from '@js-temporal/polyfill'
-import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
+import type { DigestEmailProps, DigestRegistrationGroup, ItemTableRow } from '@/emails/DigestEmail'
 import { SPAM_SIGNUPS_PATH } from '@/lib/atlasOverview/refusals'
 import { openItem, type OpenItemEvent, type OpenItemRow } from '@/lib/atlasOverview/status'
+import type { LocaleCode } from '@/lib/locales'
+import type { EmailClient } from '@/lib/notifications/sendRegistrationConfirmation'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
+import type { Event, Manager } from '@/payload-types'
 
 import { createCaptureTransport } from './mailpit-transport'
 
@@ -457,7 +456,6 @@ function digestScenarios(
 }
 
 async function main() {
-  const nodemailer = (await import('nodemailer')).default
   const { sendSessionReminder } =
     await import('@/jobs/RegistrationNotifications/sendSessionReminder')
   const { sendDigest } = await import('@/jobs/Digests/SendDigests')

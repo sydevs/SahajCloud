@@ -15,9 +15,9 @@ import type {
   ReminderAudience,
   ReminderLevel,
 } from '@/emails/EventVerificationEmail'
+import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import type { Event } from '@/payload-types'
 
-import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 import { createCaptureTransport } from './mailpit-transport'
 
 // Shell env wins, then .env.local, then .env (see seeds/env.ts).
@@ -199,6 +199,7 @@ async function persistSampleEvent(): Promise<SampleData> {
   // notice banner and RecordTable show realistic data (skipVerifyHook
   // keeps these).
   const ref = (id: number, name: string) => ({ id, name })
+  // eslint-disable-next-line no-restricted-syntax -- a local preview script seeding the class it just created, which carries no pending draft
   await payload.update({
     collection: 'events',
     id: event.id,
@@ -284,7 +285,6 @@ async function persistSampleEvent(): Promise<SampleData> {
 
 async function main() {
   const { createElement } = await import('react')
-  const nodemailer = (await import('nodemailer')).default
   const { EventVerificationEmail } = await import('@/emails/EventVerificationEmail')
   const { renderEmail } = await import('@/plugins/email')
   const { reminderLinks } = await import('@/jobs/ExpireEvents/verifyUrl')

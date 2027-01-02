@@ -13,13 +13,14 @@
  * `railway run --service SahajCloud -- env DATABASE_URL=<Postgres DATABASE_PUBLIC_URL>`.
  */
 import type { AuditedClient } from './challenge-mounts'
+
 import { loadEnvFiles } from '@/lib/utilities/loadEnvFiles'
 
+import { refusedMounts, storedMounts } from './challenge-mounts'
+import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 import { challengeParentAllowlist } from '../src/endpoints/atlas/challenge/allowlist'
 import { originOf } from '../src/lib/utilities/url'
 import { normalizeHost } from '../src/plugins/usage/originEnforcement'
-import { refusedMounts, storedMounts } from './challenge-mounts'
-import { exitAfterFlush, loadPayloadWithoutSchemaChanges } from './lib/payloadBoot'
 
 async function main(): Promise<void> {
   loadEnvFiles()
