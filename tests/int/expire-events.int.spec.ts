@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/nextjs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { toLogRow } from '@/fields'
-import { ExpireEvents } from '@/jobs/ExpireEvents/ExpireEvents'
+import { ExpireEvents, NIGHTLY_REMINDER_BUDGET } from '@/jobs/ExpireEvents/ExpireEvents'
 import {
   type EventBookkeeping,
   updateEventBookkeeping,
@@ -183,6 +183,28 @@ describe('ExpireEvents job', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+
+  it('holds the latest due past the nightly budget, and reminds them the next night', async () => {
+    const shared = {
+      manager: (await testData.createManager(payload)).id,
+      region: (await testData.createRegion(payload)).id,
+    }
+    const longDue = new Date(Date.parse(DUE) - 24 * 60 * 60 * 1000).toISOString()
+    for (let index = 0; index < NIGHTLY_REMINDER_BUDGET; index += 1) {
+      await createDueEvent(payload, `Long due ${index}`, shared, longDue)
+    }
+    // Made last, so an unsorted sweep, which runs newest first, would reach it in time.
+    const held = await createDueEvent(payload, 'Just due', shared)
+
+    const firstNight = await runTask(payload)
+    expect(firstNight.remindersSent).toBe(NIGHTLY_REMINDER_BUDGET)
+    expect(firstNight.held).toBeGreaterThan(0)
+    const after = await reload(payload, held.id)
+    expect(after).toMatchObject({ nextCheckAt: DUE, verificationStage: 'verified' })
+
+    await runTask(payload)
+    expect((await reload(payload, held.id)).verificationStage).toBe('reminded')
   })
 
   // Publish side effects (#603): finishing must NOT unpublish, because a finished event's Atlas
@@ -755,6 +777,7 @@ describe('ExpireEvents job', () => {
         advanced: 0,
         trashed: 0,
         remindersSent: 0,
+        held: 0,
         failed: 0,
       })
       expect(sendEmail).not.toHaveBeenCalled()

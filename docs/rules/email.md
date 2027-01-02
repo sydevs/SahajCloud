@@ -42,6 +42,15 @@ Every failure path captures to Sentry, then throws, so a caller can tell "not se
 
 ⚠ **The capture carries nothing from the message** — no recipient, no subject. A contact send carries a viewer-authored subject, and `user-submissions` is kept out of every project because it holds personal data; copying it into a third-party error tracker would widen where that data lives. The pino line beside each capture already has the detail.
 
+### The plan's daily limit covers sign-in links too, so the bulk jobs ration themselves
+
+Resend's free plan sends 100 emails a day, reset at midnight UTC. On 2027-01-01 the month's 674 digests went out at once, and nobody could sign in until the next day. So the two jobs that send in bulk each have a share (owner decisions, 2027-01-01), and the rest is for mail somebody is waiting for:
+
+- `NIGHTLY_REMINDER_BUDGET` — the classes due a verification reminder. Every later deadline counts from the real send, so one held back loses no time.
+- `DAILY_DIGEST_BUDGET` — only the digests holding nothing but Monthly sections, so a month's take about ten days. News is never held.
+
+⚠ **They share one allowance**: a third bulk sender needs a share of its own, taken from these. Raise all of them with the plan.
+
 ### What the wrapper adds to the mapping
 
 - `replyTo` is flattened to strings first, through `headerDisplayName`, because Payload's adapter keeps only an `Address`'s `address`. The name is quoted when it holds an RFC 5322 specials character — a region manager named `Patil, Rohan` would otherwise be two addresses. An entry with no `address` is dropped with a warning: nodemailer 10 made that field optional.

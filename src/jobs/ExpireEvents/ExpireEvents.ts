@@ -70,6 +70,12 @@ function bookkeepingWrite(payload: Payload, req: PayloadRequest, id: number): Tr
     updateBookkeeping({ payload, req, id, data: data as BookkeepingData, expect, context })
 }
 
+/**
+ * How many reminders a run may have sent before the classes still due one wait for tomorrow:
+ * this job's share of the mail plan's daily limit (`docs/rules/email.md`).
+ */
+export const NIGHTLY_REMINDER_BUDGET = 25
+
 interface ExpireResult {
   /** Due events examined. */
   processed: number
@@ -81,6 +87,8 @@ interface ExpireResult {
   trashed: number
   /** Individual reminders delivered. */
   remindersSent: number
+  /** Due a reminder, and left for tomorrow's run by the budget. */
+  held: number
   /** Events whose processing threw. */
   failed: number
 }
@@ -190,6 +198,12 @@ async function processEvent(args: {
         }),
       },
     })
+    return
+  }
+
+  // Still due, so tomorrow's run takes it first, and its next deadline counts from that send.
+  if (result.remindersSent >= NIGHTLY_REMINDER_BUDGET) {
+    result.held++
     return
   }
 
@@ -345,6 +359,8 @@ async function dueEvents(
     // `nextCheckAt` rides along because the per-event `catch` reports it, and the event
     // itself may be exactly what failed to load.
     select: { nextCheckAt: true },
+    // Longest due first, so a class the budget held goes ahead of tonight's.
+    sort: 'nextCheckAt',
     pagination: false,
     overrideAccess: true,
     req,
@@ -379,6 +395,7 @@ export const ExpireEvents: TaskConfig<'expireEvents'> = {
     { name: 'advanced', type: 'number', required: true },
     { name: 'trashed', type: 'number', required: true },
     { name: 'remindersSent', type: 'number', required: true },
+    { name: 'held', type: 'number', required: true },
     { name: 'failed', type: 'number', required: true },
   ],
   schedule: [
@@ -396,6 +413,7 @@ export const ExpireEvents: TaskConfig<'expireEvents'> = {
       advanced: 0,
       trashed: 0,
       remindersSent: 0,
+      held: 0,
       failed: 0,
     }
 
