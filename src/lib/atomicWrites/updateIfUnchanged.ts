@@ -39,7 +39,7 @@ export async function updateIfUnchanged(args: {
   const { docs, errors } = (await payload.update({
     ...update,
     collection,
-    where: expect ? { and: [{ id: { equals: id } }, expect] } : { id: { equals: id } },
+    where: { and: [{ id: { equals: id } }, ...(expect ? [expect] : [])] },
   } as never)) as { docs: unknown[]; errors: { message: string }[] }
 
   // A lost race is reported, never thrown: the caller has already done its outside work and

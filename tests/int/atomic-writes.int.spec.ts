@@ -17,9 +17,11 @@ import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
 import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
 import { withActor } from '@/lib/stateMachine/actor'
+import type { Event } from '@/payload-types'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
-import { testData } from '../utils/testData'
+import { latestVersionRow } from '../utils/storeInvalidEvent'
+import { type FixtureOverrides, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
 const entry = (key: string): LogEntry => ({
@@ -43,13 +45,13 @@ describe('atomic writes', () => {
     await cleanup()
   })
 
-  const newEvent = async () => (await testData.createEvent(payload, { title: 'Atomic' })).id
+  const newEvent = async (overrides: FixtureOverrides<Event> = {}) =>
+    (await testData.createEvent(payload, { title: 'Atomic', ...overrides })).id
 
-  const storedLog = async (id: number) =>
-    asLog(
-      (await payload.findByID({ collection: 'events', id, depth: 0, overrideAccess: true }))
-        .activityLog,
-    )
+  const liveRow = (id: number) =>
+    payload.findByID({ collection: 'events', id, depth: 0, overrideAccess: true })
+
+  const storedLog = async (id: number) => asLog((await liveRow(id)).activityLog)
 
   /**
    * Put the log into a known state before the case appends to it. An ordinary
@@ -163,9 +165,7 @@ describe('atomic writes', () => {
   })
 
   describe('updateIfUnchanged', () => {
-    const stageOf = async (id: number) =>
-      (await payload.findByID({ collection: 'events', id, depth: 0, overrideAccess: true }))
-        .verificationStage
+    const stageOf = async (id: number) => (await liveRow(id)).verificationStage
 
     it('writes while the row still holds what the caller read', async () => {
       const id = await newEvent()
@@ -244,30 +244,16 @@ describe('atomic writes', () => {
     const DRAFT_NAME = 'Half-edited Contact'
     const DUE = '2027-03-01T00:00:00.000Z'
 
-    /** The row Payload's unpublish overwrites, selected the way it selects it. */
-    const latestVersion = async (id: number) => {
-      const { docs } = await payload.db.findVersions<Record<string, unknown>>({
-        collection: 'events',
-        where: { parent: { equals: id } },
-        sort: '-updatedAt',
-        limit: 1,
-        pagination: false,
-      })
-      return docs[0]
-    }
-
-    const liveRow = (id: number) =>
-      payload.findByID({ collection: 'events', id, depth: 0, overrideAccess: true })
+    const latestVersion = (id: number) => latestVersionRow(payload, 'events', id)
 
     /** A live class: `testData.createEvent` opens one as a draft. */
-    const publishedEvent = async () =>
-      (await testData.createEvent(payload, { title: 'Live', _status: 'published' } as never)).id
+    const publishedEvent = () => newEvent({ title: 'Live', _status: 'published' })
 
     /**
      * A published class a manager has half-edited. One fixture entry cannot hold
      * both states, so the pending draft is a second save rather than a seed.
      */
-    const withPendingDraft = async (id: number, data: Record<string, unknown> = {}) => {
+    const withPendingDraft = async (id: number, data: FixtureOverrides<Event> = {}) => {
       await payload.update({
         collection: 'events',
         id,
@@ -331,15 +317,13 @@ describe('atomic writes', () => {
     // Its later saves live in the version row, never in the main one, so the
     // `where` form reads the text the class was created with.
     it('keeps the newest draft text on a class that has only ever been a draft', async () => {
-      const event = await testData.createEvent(payload, {
-        title: 'Never Published',
-        _status: 'draft',
-      } as never)
-      await withPendingDraft(event.id)
+      const id = await withPendingDraft(
+        await newEvent({ title: 'Never Published', _status: 'draft' }),
+      )
 
-      await updateEventWithoutPublishing({ payload, id: event.id, data: { nextCheckAt: DUE } })
+      await updateEventWithoutPublishing({ payload, id, data: { nextCheckAt: DUE } })
 
-      const after = await latestVersion(event.id)
+      const after = await latestVersion(id)
       expect(after?.version._status).toBe('draft')
       expect(after?.version.contactName).toBe(DRAFT_NAME)
     })
@@ -375,17 +359,10 @@ describe('atomic writes', () => {
         longitude: 37.61,
       }
 
-      const offlineEvent = async () =>
-        (
-          await testData.createEvent(payload, {
-            title: 'Offline',
-            _status: 'published',
-            eventType: 'offline',
-            address: PLACE,
-          } as never)
-        ).id
+      const offlineEvent = () =>
+        newEvent({ title: 'Offline', _status: 'published', eventType: 'offline', address: PLACE })
 
-      const draftAddress = async (id: number, address: Record<string, unknown>) =>
+      const draftAddress = (id: number, address: FixtureOverrides<Event['address']>) =>
         withPendingDraft(id, { address: { ...PLACE, ...address } })
 
       const nameIt = (id: number) =>

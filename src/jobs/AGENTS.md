@@ -34,11 +34,10 @@ monthly` only drains a row already past its `waitUntil`.
   night. `updateEventWithoutPublishing` (`src/lib/events/`) skips validation while still writing the
   main row and the `latest: true` version row together. A tightened Events validator therefore no
   longer strands existing rows — but it also no longer stops these writes.
-  ⚠ **It writes by `where`, and puts a pending draft back afterwards** (#1390). The `id` form reads
-  the `latest: true` version, so a bookkeeping write on a class a manager had half-edited published
-  that unsaved text and then unpublished the class. The `where` form reads the main row instead,
-  and the flag above makes Payload overwrite the pending draft in its place — so the helper
-  snapshots that version row and restores it, carrying the bookkeeping the write landed.
+  ⚠ **A bookkeeping write leaves a manager's pending draft alone** (#1390): the helper snapshots
+  the newest version row and puts it back, since the flag above makes Payload overwrite it. Lint
+  refuses a new `payload.update` on `events` by id — the shape that published a manager's unsaved
+  text and then unpublished the class.
   ⚠ **That helper is shared, and what it excludes is the point** (#842). The `registrationsFull`
   sync and the community-feedback tallies write through it too: both run in unguarded
   `afterChange` hooks, so a refused Events write killed a visitor's registration or vote outright.

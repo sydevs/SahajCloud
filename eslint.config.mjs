@@ -36,9 +36,7 @@ const NO_JSON_SCHEMA_LITERAL = {
     'Declare a JSON column with jsonField (@/fields/jsonField): it derives the uri, $id and title a hand-built jsonSchema has to repeat (src/collections/AGENTS.md).',
 }
 
-// The id form of `payload.update` bases the write on the `latest: true` version, which is a
-// manager's pending draft where there is one — so it published unsaved text and unpublished the
-// class (#1390). ⚠ Only a literal `draft: true` opts out: `updateByID` reads that version
+// ⚠ Only a literal `draft: true` opts out. `updateByID` reads the `latest: true` version
 // whatever `draft` says, so `draft: false` would be the same bug with a lint rule blessing it.
 const NO_EVENT_UPDATE_BY_ID = {
   selector:
@@ -46,6 +44,9 @@ const NO_EVENT_UPDATE_BY_ID = {
   message:
     'Updating an event by id writes its pending draft into the live row (#1390). Bookkeeping goes through updateEventWithoutPublishing (@/lib/events/); a draft save says `draft: true`.',
 }
+
+// Every block over shipped code carries these, since flat config replaces a rule's options.
+const SHIPPED_SYNTAX = [...ZOD, NO_EVENT_UPDATE_BY_ID]
 
 const NO_TIMEZONE_OFFSET = {
   property: 'getTimezoneOffset',
@@ -376,7 +377,7 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       ...shipped(),
-      'no-restricted-syntax': ['error', ...ZOD, NO_JSON_SCHEMA_LITERAL, NO_EVENT_UPDATE_BY_ID],
+      'no-restricted-syntax': ['error', ...SHIPPED_SYNTAX, NO_JSON_SCHEMA_LITERAL],
     },
   },
   ...OWNER_BLOCKS,
@@ -386,7 +387,7 @@ export default defineConfig([
   },
   {
     files: ['src/fields/jsonField.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...ZOD, NO_EVENT_UPDATE_BY_ID] },
+    rules: { 'no-restricted-syntax': ['error', ...SHIPPED_SYNTAX] },
   },
 
   // Admin component overrides (Payload CMS admin UI)

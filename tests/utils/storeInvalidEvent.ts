@@ -7,6 +7,26 @@ import { EVENT_IMAGE_LIMIT } from '@/lib/utilities/eventImages'
 import { testData } from './testData'
 
 /**
+ * The raw version row Payload's own unpublish overwrites, selected the way
+ * `versions/updateLatestVersion.js` selects it. Raw, so localized values come
+ * back locale-keyed, as a write back through `db.updateVersion` wants them.
+ */
+export async function latestVersionRow(
+  payload: Payload,
+  collection: 'events' | 'meditations',
+  id: number,
+) {
+  const { docs } = await payload.db.findVersions<Record<string, unknown>>({
+    collection,
+    where: { parent: { equals: id } },
+    sort: '-updatedAt',
+    limit: 1,
+    pagination: false,
+  })
+  return docs[0]
+}
+
+/**
  * Write a document into a state its own validators refuse, underneath Payload.
  *
  * The `latest: true` version row is written with the main row on purpose: a
@@ -25,14 +45,7 @@ export async function seedLatestVersion(
   patch: Record<string, unknown>,
 ): Promise<void> {
   await payload.db.updateOne({ collection, id, data: patch })
-  const { docs } = await payload.db.findVersions({
-    collection,
-    where: { parent: { equals: id } },
-    sort: '-updatedAt',
-    limit: 1,
-    pagination: false,
-  })
-  const latest = docs[0]
+  const latest = await latestVersionRow(payload, collection, id)
   // Both collections carry drafts, so a row without a version means the seed
   // silently left the document valid and every case using it is vacuous.
   if (!latest) throw new Error(`${collection} ${id} has no version row to seed`)

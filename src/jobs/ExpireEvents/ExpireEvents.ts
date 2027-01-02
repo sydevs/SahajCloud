@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest, RequestContext, TaskConfig, Where } from 'payload'
+import type { Payload, PayloadRequest, TaskConfig } from 'payload'
 
 import { revalidateAtlasSidebar } from '@/lib/atlasSidebar/cache'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
@@ -40,22 +40,6 @@ import { reminderLinks } from './verifyUrl'
 type BookkeepingData = Partial<Pick<Event, '_status' | 'nextCheckAt' | 'verificationStage'>>
 
 /**
- * The job's own name for the shared bookkeeping write. The rule it applies —
- * a derived-bookkeeping write must not re-validate stored data — and the
- * hazards it carries live on `updateEventWithoutPublishing` (#842).
- */
-async function updateBookkeeping(args: {
-  payload: Payload
-  req: PayloadRequest
-  id: number
-  data: BookkeepingData
-  expect?: Where
-  context?: RequestContext
-}): Promise<boolean> {
-  return updateEventWithoutPublishing(args)
-}
-
-/**
  * How a stage move lands here: as derived bookkeeping, not as a document save.
  *
  * A stage write must not re-validate the stored event, or a manager's
@@ -67,7 +51,14 @@ function bookkeepingWrite(payload: Payload, req: PayloadRequest, id: number): Tr
     // The cast is where `transition`'s open patch meets this job's own narrow
     // allowance, which is what keeps a fourth field out of a write that skips
     // validation.
-    updateBookkeeping({ payload, req, id, data: data as BookkeepingData, expect, context })
+    updateEventWithoutPublishing({
+      payload,
+      req,
+      id,
+      data: data as BookkeepingData,
+      expect,
+      context,
+    })
 }
 
 interface ExpireResult {
@@ -179,18 +170,14 @@ async function processEvent(args: {
   // Unreachable in practice — a due pre-adoption event has a run-out schedule,
   // which the finish-check above already claimed.
   if (action.kind === 'await-schedule') {
-    await updateBookkeeping({
-      payload,
-      req,
-      id: event.id,
-      data: {
-        nextCheckAt: resolveNextCheckAt({
-          stage,
-          schedule: event.schedule,
-          inactive: event.inactive,
-        }),
-      },
-    })
+    const reArm: BookkeepingData = {
+      nextCheckAt: resolveNextCheckAt({
+        stage,
+        schedule: event.schedule,
+        inactive: event.inactive,
+      }),
+    }
+    await updateEventWithoutPublishing({ payload, req, id: event.id, data: reArm })
     return
   }
 

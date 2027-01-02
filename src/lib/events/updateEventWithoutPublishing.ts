@@ -61,12 +61,12 @@ export async function updateEventWithoutPublishing(args: {
   /** `all` writes a localized field as a locale-keyed object (`address`). */
   locale?: 'all'
 }): Promise<boolean> {
-  const { payload, id, data, context, expect, locale } = args
+  const { payload, id, data, context, expect, locale, req: inherited } = args
 
   // The snapshot, the write and the restore are one transaction, or a throw
   // between them leaves the draft overwritten. `LocalizeEventAddress` passes no
   // `req`, and a transaction needs one to hang on.
-  const req = args.req ?? (await createLocalReq({}, payload))
+  const req = inherited ?? (await createLocalReq({}, payload))
   const owned = await initTransaction(req)
 
   try {
@@ -166,18 +166,10 @@ async function restorePendingDraft(args: {
   const overlay: Record<string, unknown> = {}
 
   for (const key of sent) {
+    // The draft stays a draft; `address` merges rather than replaces, and may decline.
     if (key === '_status') continue
-    if (key === 'address') {
-      const into = draft.address as Record<string, unknown> | null | undefined
-      const from = written.address as Record<string, unknown> | null | undefined
-      // A different `mapboxId` means the manager has moved the class while the
-      // geocode was in flight, and those names belong to the old place.
-      if (into && from && into.mapboxId === from.mapboxId) {
-        overlay.address = { ...into, street: from.street, city: from.city }
-      }
-      continue
-    }
-    overlay[key] = written[key]
+    const value = key === 'address' ? namedPlace(draft.address, written.address) : written[key]
+    if (value !== undefined) overlay[key] = value
   }
 
   // A draft over a live row reports the live row's visibility, which is what the
@@ -196,4 +188,18 @@ async function restorePendingDraft(args: {
       version: { ...draft, ...overlay },
     },
   })
+}
+
+/**
+ * The draft's own address carrying the street and town the write named, or nothing.
+ *
+ * A different `mapboxId` means the manager moved the class while the geocode was in flight, so
+ * those names belong to the old place. Merging rather than replacing keeps the draft's own
+ * coordinates, postcode and venue name.
+ */
+function namedPlace(draft: unknown, written: unknown): Record<string, unknown> | undefined {
+  const into = draft as Record<string, unknown> | null | undefined
+  const from = written as Record<string, unknown> | null | undefined
+  if (!into || !from || into.mapboxId !== from.mapboxId) return undefined
+  return { ...into, street: from.street, city: from.city }
 }
