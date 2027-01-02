@@ -1,8 +1,9 @@
-import type { Payload, PayloadRequest, RequestContext, TypeWithVersion, Where } from 'payload'
+import type { Payload, PayloadRequest, RequestContext, Where } from 'payload'
 
 import { createLocalReq } from 'payload'
 
 import { inOwnedTransaction } from '@/lib/atomicWrites/inOwnedTransaction'
+import { latestVersionRow, type VersionRow } from '@/lib/atomicWrites/latestVersionRow'
 import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
 import type { LocalizedText } from '@/lib/locales'
 import type { Event } from '@/payload-types'
@@ -34,9 +35,6 @@ export type EventBookkeeping = Partial<
     city?: LocalizedText
   }
 }
-
-/** A raw version row: localized values are locale-keyed, as `db` stores them. */
-type VersionRow = TypeWithVersion<Record<string, unknown>>
 
 /**
  * Write derived bookkeeping onto an event without publishing it or re-validating the document.
@@ -78,7 +76,7 @@ export async function updateEventWithoutPublishing(args: {
     // version.** That version is a manager's pending draft where there is one, so the id form
     // published unsaved text and then unpublished the class (#1390). The flag below makes
     // `saveVersion` overwrite that draft in place (#841), which is what the snapshot answers.
-    const pending = await latestVersion(payload, id, req)
+    const pending = await latestVersionRow(payload, 'events', id, req)
 
     const landed = await updateIfUnchanged({
       payload,
@@ -116,26 +114,6 @@ export async function updateEventWithoutPublishing(args: {
 }
 
 /**
- * The row Payload's unpublish overwrites in place, selected the way it selects
- * it (`versions/updateLatestVersion.js`) — so the snapshot is that same row.
- */
-async function latestVersion(
-  payload: Payload,
-  id: number,
-  req: PayloadRequest,
-): Promise<VersionRow | undefined> {
-  const { docs } = await payload.db.findVersions<Record<string, unknown>>({
-    collection: 'events',
-    where: { parent: { equals: id } },
-    sort: '-updatedAt',
-    limit: 1,
-    pagination: false,
-    req,
-  })
-  return docs[0]
-}
-
-/**
  * Put the manager's pending draft back, carrying the bookkeeping the write landed.
  *
  * The overlay is taken from the written row rather than from `data`, because a hook may change
@@ -151,7 +129,7 @@ async function restorePendingDraft(args: {
 }): Promise<void> {
   const { payload, id, req, pending, sent } = args
 
-  const after = await latestVersion(payload, id, req)
+  const after = await latestVersionRow(payload, 'events', id, req)
   // The write overwrites the row snapshotted above (`updateLatestVersion.js`).
   // Another row means it appended one instead, leaving the draft where it was —
   // which is how this goes quiet rather than wrong when Payload's v5 `update`

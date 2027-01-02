@@ -2,29 +2,10 @@ import type { Payload } from 'payload'
 
 import { expect } from 'vitest'
 
+import { latestVersionRow } from '@/lib/atomicWrites/latestVersionRow'
 import { EVENT_IMAGE_LIMIT } from '@/lib/utilities/eventImages'
 
 import { testData } from './testData'
-
-/**
- * The raw version row Payload's own unpublish overwrites, selected the way
- * `versions/updateLatestVersion.js` selects it. Raw, so localized values come
- * back locale-keyed, as a write back through `db.updateVersion` wants them.
- */
-export async function latestVersionRow(
-  payload: Payload,
-  collection: 'events' | 'meditations',
-  id: number,
-) {
-  const { docs } = await payload.db.findVersions<Record<string, unknown>>({
-    collection,
-    where: { parent: { equals: id } },
-    sort: '-updatedAt',
-    limit: 1,
-    pagination: false,
-  })
-  return docs[0]
-}
 
 /**
  * Write a document into a state its own validators refuse, underneath Payload.

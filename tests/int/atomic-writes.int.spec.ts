@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { DEFAULT_LOG_LIMIT, asLog, type LogEntry, toLogRow } from '@/fields'
 import { appendLogEntry } from '@/lib/atomicWrites/appendLogEntry'
+import { latestVersionRow } from '@/lib/atomicWrites/latestVersionRow'
 import { updateIfUnchanged } from '@/lib/atomicWrites/updateIfUnchanged'
 import { updateEventWithoutPublishing } from '@/lib/events/updateEventWithoutPublishing'
 import { EVENT_MACHINE } from '@/lib/eventVerification/machine'
@@ -20,7 +21,6 @@ import { withActor } from '@/lib/stateMachine/actor'
 import type { Event } from '@/payload-types'
 
 import { setLifecycleState } from '../utils/lifecycleFixtures'
-import { latestVersionRow } from '../utils/storeInvalidEvent'
 import { type FixtureOverrides, testData } from '../utils/testData'
 import { createTestEnvironment } from '../utils/testHelpers'
 
