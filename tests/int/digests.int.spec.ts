@@ -2,7 +2,7 @@ import type { EmailTestAdapter } from '../utils/emailTestAdapter'
 import type { FixtureOverrides } from '../utils/testData'
 import type { Payload, PayloadRequest } from 'payload'
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { SUBMISSION_MACHINE } from '@/collections/UserSubmissions/machine'
 import { DAILY_DIGEST_BUDGET, SendDigests } from '@/jobs/Digests/SendDigests'
@@ -653,13 +653,13 @@ describe('SendDigests job', () => {
       await createManager('quota-b@example.com', monthlyOnly, 'admin')
       const send = vi
         .spyOn(payload, 'sendEmail')
-        .mockRejectedValue(new Error('Error sending email: 429 daily_quota_exceeded - Spent.'))
+        .mockRejectedValueOnce(new Error('Error sending email: 429 daily_quota_exceeded - Spent.'))
+      onTestFinished(() => send.mockRestore())
 
       const output = await runDigests(payload, first)
       expect(output).toMatchObject({ failed: 1, sent: 0 })
       expect(output.held).toBeGreaterThan(0)
       expect(send).toHaveBeenCalledTimes(1)
-      send.mockRestore()
 
       await runDigests(payload, nextDay)
       expect(capturedFor('quota-')).toHaveLength(2)
